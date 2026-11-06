@@ -33,3 +33,6 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# ObjectBox host native library copied by the plugin for local JVM tests
+objectbox-jni-*.dll

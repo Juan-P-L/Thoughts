@@ -17,8 +17,8 @@ Source root: `app/src/main/kotlin/com/thoughts/app/`.
 | Package | Responsibility |
 | --- | --- |
 | `ui/` | Compose screens, theme, and stateless UI building blocks. |
-| `data/` | ObjectBox entities, DAOs, DataStore preferences, and repository implementations. |
-| `domain/` | Pure Kotlin models, use cases, and repository interfaces. No Android or AI runtime types. |
+| `data/` | ObjectBox entities (`data/objectbox/entity`), mappers (`data/objectbox/mapper`), repository implementations (`data/repository`), Hilt modules (`data/di`), and DataStore preferences. |
+| `domain/` | Pure Kotlin models, enums, use cases, and repository interfaces. No ObjectBox, Android, Hilt, or AI runtime types. |
 | `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, and retrieval. |
 | `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `ai`, `settings`). |
 
@@ -53,6 +53,59 @@ directly.
   after `enableEdgeToEdge()`.
 - Screens stay in `ui/<area>/*Screen.kt` and are stateless placeholders in this slice; no ViewModel,
   repository, domain, or AI type is introduced by the shell.
+
+## Persistence Layer
+
+- `domain/model/` holds pure-Kotlin `data class` models and enums: `Note`, `Tag`, `NoteTag`,
+  `Chunk`, `Embedding`, `AiJob`, `AiResult`, `AiSource`, `ModelPack`, `IndexManifest`, plus the
+  `NoteOrigin`, `IndexState`, `AiAction`, `AiScope`, `AiJobState`, `ModelPackRole`,
+  `ModelPackRuntime`, `ModelPackFormat` and `ModelPackState` enums. Timestamps are UTC epoch
+  milliseconds (`Long`). `domain/repository/` holds the suspending CRUD interfaces and
+  `TagNameConflictException`.
+- `data/objectbox/entity/` holds the ten `@Entity` classes. They mirror the domain fields and are the
+  only place ObjectBox annotations appear:
+  - `NoteEntity`, `TagEntity`, `NoteTagEntity`, `ChunkEntity`, `EmbeddingEntity`, `AiJobEntity`,
+    `AiResultEntity`, `AiSourceEntity`, `ModelPackEntity`, `IndexManifestEntity`.
+  - Indexes: `Note.updatedAt`, `Note.deletedAt`, `Chunk.noteId`, `Embedding.chunkId`,
+    `Embedding.modelId`, `NoteTag.noteId`, `NoteTag.tagId`, `AiResult.jobId`,
+    `AiSource.resultId`, `ModelPack.role`. `TagEntity.normalizedName` is `@Unique` and stores the
+    trimmed, lower-cased name used for case-insensitive identity; the display `name` is kept.
+  - The note-tag relation is an explicit `NoteTagEntity`, not `ToMany`/`ToOne`. `AiJob.sourceNoteIds`
+    is a `LongArray` property mapped to `List<Long>`; the embedding vector is a nullable
+    `FloatArray` property because HNSW requires a vector-typed property.
+  - Enums are persisted as their `name` strings (`ObjectBox 5.4.2` does not persist Kotlin enums
+    directly); mappers convert them back with `valueOf`.
+- `data/objectbox/mapper/` holds `toEntity()`/`toDomain()` extension functions. The embedding mapper
+  rejects a vector that is null, not exactly 768 floats, or whose `dimensions` is not 768 before any
+  row reaches ObjectBox.
+- `data/repository/` implements every interface. All operations are `suspend` and run on the injected
+  `@IoDispatcher`; multi-entity writes use `store.callInTx` so an exception rolls the transaction
+  back. Transactional invariants: note purge (note + note-tags + chunks + embeddings, AI provenance
+  untouched), tag delete (tag + note-tags, notes kept), chunk replacement (old chunks and their
+  embeddings removed), tag create/update uniqueness checks, and note-tag deduplication. Embedding
+  generation, HNSW queries and indexing state transitions are not implemented here.
+- `data/di/DatabaseModule.kt` provides the single `BoxStore`
+  (`MyObjectBox.builder().androidContext(context).build()`) and a `@Qualifier` `@IoDispatcher`
+  (`Dispatchers.IO`). The provider is `@Singleton` and lazy: nothing injects it at startup, so the
+  database file is only created when a feature first uses a repository.
+  `data/di/RepositoryModule.kt` `@Binds`s every domain repository interface to its implementation.
+  `DataStore` stays reserved for preferences; the app never opens a second database.
+- Repositories expose suspending CRUD only. No Flow/reactive query surface and no HNSW query API
+  exist yet; the UI feature that needs observation adds it.
+- Schema/source policy:
+  - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
+    `com.android.legacy-kapt`. The model file is committed and is the schema baseline; never
+    hand-edit or delete it. Schema changes happen only through annotations.
+  - HNSW: `EmbeddingEntity.vector` is annotated
+    `@HnswIndex(dimensions = 768, distanceType = VectorDistanceType.COSINE)`. Generated
+    `MyObjectBox.java` carries `.hnswParams(768, ..., HnswDistanceType.Cosine, ...)`;
+    `default.json` records the indexed vector property but not its dimensions/distance.
+  - The ObjectBox plugin copies the host native library for local unit tests
+    (`app/objectbox-jni-windows-x64.dll` on Windows). It is generated and git-ignored via
+    `objectbox-jni-*.dll`; do not commit it.
+- JVM ObjectBox tests (`app/src/test/kotlin/com/thoughts/app/data/ObjectBoxTestBase.kt`) open a real
+  store in a temporary directory, close it before deleting the files, and provide `reopenStore()`
+  against the same directory. They run under `testDebugUnitTest` with no emulator.
 
 ## Runtime Boundaries
 
@@ -94,7 +147,8 @@ directly.
 
 ## Verification Surfaces
 
-- Unit tests: `./gradlew testDebugUnitTest`.
+- Unit tests: `./gradlew testDebugUnitTest`. This includes the ObjectBox JVM repository suite,
+  which needs the plugin-copied host native library but no emulator or device.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
 - Screenshot tests: `./gradlew updateDebugScreenshotTestDefaultTestSuite` regenerates references
   under `app/src/screenshotTestDefaultDebug/reference/`, and
