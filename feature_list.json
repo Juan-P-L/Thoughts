@@ -1,0 +1,488 @@
+[
+  {
+    "id": "bootstrap-android-project",
+    "area": "bootstrap",
+    "title": "Bootstrap the Android project",
+    "user_visible_behavior": "A debug APK builds and launches a Compose screen with the project dependencies and minimum SDK configured.",
+    "depends_on": [],
+    "status": "not_started",
+    "verification": [
+      "./gradlew assembleDebug succeeds.",
+      "App launches on the emulator and shows a placeholder Thoughts screen.",
+      "./init.sh runs the baseline without error."
+    ],
+    "evidence": [],
+    "notes": "Kotlin, Jetpack Compose, Material 3, Hilt, ObjectBox, LiteRT-LM, MediaPipe Tasks. minSdk 29. See docs/technical-discovery.md."
+  },
+  {
+    "id": "app-navigation-shell",
+    "area": "app-shell",
+    "title": "Add the app navigation shell",
+    "user_visible_behavior": "The app exposes Notes, Transform, Ask AI, and Settings destinations with stable navigation and placeholder content.",
+    "depends_on": [
+      "bootstrap-android-project"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Compose UI test navigates to every destination.",
+      "Back navigation returns to the previous screen.",
+      "Screenshot test covers the empty shell."
+    ],
+    "evidence": [],
+    "notes": "Three primary destinations plus Settings; editor and transform prompt are nested screens. See DESIGN.md."
+  },
+  {
+    "id": "objectbox-domain-storage",
+    "area": "data",
+    "title": "Persist the domain model in ObjectBox",
+    "user_visible_behavior": "Notes, tags, note-tag relations, chunks, embeddings, AI jobs, AI results, AI sources, model packs, and the index manifest persist locally with repository CRUD.",
+    "depends_on": [
+      "bootstrap-android-project"
+    ],
+    "status": "not_started",
+    "verification": [
+      "ObjectBox tests cover create, read, update, and delete for Note and Tag.",
+      "A note-tag relation survives a database reopen.",
+      "The embedding vector property and HNSW annotation compile."
+    ],
+    "evidence": [],
+    "notes": "No Room. Use ObjectBox annotations and DataStore for simple preferences. See docs/domain-model.md."
+  },
+  {
+    "id": "note-editor-crud",
+    "area": "notes",
+    "title": "Create and edit Markdown notes",
+    "user_visible_behavior": "The user creates, edits, and deletes a note with title, Markdown body, autosave, and undo delete.",
+    "depends_on": [
+      "app-navigation-shell",
+      "objectbox-domain-storage"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Compose UI test creates and edits a note.",
+      "The note survives an app restart.",
+      "Delete undo restores the note and removes it after the undo window."
+    ],
+    "evidence": [],
+    "notes": "Basic Markdown: headings, bold, italic, lists, checklists, links, code. See DESIGN.md."
+  },
+  {
+    "id": "tag-management-and-filtering",
+    "area": "notes",
+    "title": "Manage tags and filter notes",
+    "user_visible_behavior": "The user adds and removes tags and filters the note list by one or more tags.",
+    "depends_on": [
+      "objectbox-domain-storage",
+      "note-editor-crud"
+    ],
+    "status": "not_started",
+    "verification": [
+      "UI test adds and removes a tag.",
+      "Tag names resolve case-insensitively.",
+      "Filtering by one and two tags returns the expected notes."
+    ],
+    "evidence": [],
+    "notes": "Tags are free-form and are the only organization mechanism. See CONTEXT.md."
+  },
+  {
+    "id": "home-search",
+    "area": "search",
+    "title": "Search notes from the home screen",
+    "user_visible_behavior": "The user searches note titles and bodies and combines the query with tag filters; results are ranked lexically.",
+    "depends_on": [
+      "note-editor-crud",
+      "tag-management-and-filtering"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Unit tests rank title and body matches.",
+      "UI test shows matching notes and an empty state.",
+      "Combining query and tag filter narrows results."
+    ],
+    "evidence": [],
+    "notes": "Home search is lexical-only; Ask AI uses hybrid retrieval. See docs/technical-discovery.md."
+  },
+  {
+    "id": "export-import-backup",
+    "area": "data",
+    "title": "Export and import a backup",
+    "user_visible_behavior": "The user exports notes, tags, timestamps, and AI provenance to a ZIP via SAF and restores it on the same device.",
+    "depends_on": [
+      "note-editor-crud",
+      "tag-management-and-filtering"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Round-trip test preserves notes, tags, timestamps, and provenance.",
+      "A malformed ZIP is rejected with an actionable error.",
+      "Import queues reindexing."
+    ],
+    "evidence": [],
+    "notes": "Use Storage Access Framework; no storage permission. See docs/build-brief.md."
+  },
+  {
+    "id": "model-pack-download",
+    "area": "ai-setup",
+    "title": "Download and verify model packs",
+    "user_visible_behavior": "The user downloads the LLM and embedding model packs with progress, resume, storage preflight, checksum verification, and retry.",
+    "depends_on": [
+      "app-navigation-shell"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Mock HTTP tests cover progress, resume, checksum mismatch, and retry.",
+      "Storage preflight blocks an unsafe download.",
+      "Notes remain usable if the download is skipped or fails."
+    ],
+    "evidence": [],
+    "notes": "Host models on a project-controlled HTTPS URL; Gemma and EmbeddingGemma are gated on Hugging Face. About 0.7 GB installed; about 1.5 GB free during download."
+  },
+  {
+    "id": "ai-readiness-states",
+    "area": "ai-setup",
+    "title": "Expose AI readiness and model warm-up",
+    "user_visible_behavior": "The app shows notes-only, degraded, ready, and model-warming states; AI actions are disabled with a setup call to action when not ready.",
+    "depends_on": [
+      "model-pack-download"
+    ],
+    "status": "not_started",
+    "verification": [
+      "State machine tests cover all readiness transitions.",
+      "UI tests cover notes-only, degraded, ready, and warming states.",
+      "The engine warm-up state is visible before the first AI action."
+    ],
+    "evidence": [],
+    "notes": "AI Readiness is defined in CONTEXT.md and docs/domain-model.md. First model load can take several seconds."
+  },
+  {
+    "id": "note-chunking-and-index-state",
+    "area": "indexing",
+    "title": "Chunk notes and track index state",
+    "user_visible_behavior": "Saving or editing a note produces chunks with offsets, hashes, and lexical metadata, and exposes the note's index state.",
+    "depends_on": [
+      "objectbox-domain-storage",
+      "note-editor-crud"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Unit tests cover paragraph-boundary chunking, overlap, offsets, and hashes.",
+      "Index state moves from stale to indexing to indexed.",
+      "Editing a note marks it stale and schedules reindexing."
+    ],
+    "evidence": [],
+    "notes": "Chunk size 150-250 words, about 15% overlap, 512-token embedding limit. See docs/technical-discovery.md."
+  },
+  {
+    "id": "embedding-pipeline",
+    "area": "indexing",
+    "title": "Embed chunks with EmbeddingGemma",
+    "user_visible_behavior": "Chunks are embedded on device with MediaPipe Text Embedder and EmbeddingGemma 300M and stored as float vectors in ObjectBox.",
+    "depends_on": [
+      "objectbox-domain-storage",
+      "model-pack-download",
+      "ai-readiness-states",
+      "note-chunking-and-index-state"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Fake embedder tests cover success and failure paths.",
+      "Instrumented test loads the real .task file from app storage.",
+      "Indexing runs in WorkManager and respects cancellation."
+    ],
+    "evidence": [],
+    "notes": "Verify the .task can load outside assets; use RETRIEVAL_DOCUMENT and RETRIEVAL_QUERY formatting and float vectors."
+  },
+  {
+    "id": "hnsw-semantic-retrieval",
+    "area": "retrieval",
+    "title": "Search chunks with ObjectBox HNSW",
+    "user_visible_behavior": "A question returns the nearest chunks from the ObjectBox HNSW index with distance scores.",
+    "depends_on": [
+      "embedding-pipeline"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Recall@k is compared with brute-force cosine on a fixture set.",
+      "Dimension mismatch and empty-index cases are handled.",
+      "Latency is measured at 1k, 5k, and 10k vectors."
+    ],
+    "evidence": [],
+    "notes": "Use @HnswIndex(dimensions = 768, distanceType = COSINE). Tune neighborsPerNode and indexingSearchCount."
+  },
+  {
+    "id": "lexical-scorer",
+    "area": "retrieval",
+    "title": "Score chunks lexically",
+    "user_visible_behavior": "The app computes a bilingual BM25-lite lexical score over chunk text and titles without a full-text database.",
+    "depends_on": [
+      "note-chunking-and-index-state"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Unit tests cover tokenization, stopwords, title boost, and length normalization.",
+      "Exact names and dates are found in a bilingual fixture set.",
+      "Recall is compared with a simple FTS5 prototype if needed."
+    ],
+    "evidence": [],
+    "notes": "ObjectBox has no FTS or BM25. If quality is insufficient, add a SQLite FTS5 sidecar later. See docs/risks-and-open-questions.md."
+  },
+  {
+    "id": "hybrid-ranking",
+    "area": "retrieval",
+    "title": "Combine lexical and semantic ranking",
+    "user_visible_behavior": "The app normalizes lexical and HNSW scores, applies a relevance threshold, deduplicates by note, and returns the top chunks.",
+    "depends_on": [
+      "hnsw-semantic-retrieval",
+      "lexical-scorer"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Unit tests cover normalization, weights, threshold, and deduplication.",
+      "A bilingual evaluation set compares lexical-only, semantic-only, and hybrid recall@5.",
+      "No-context queries return an empty retrieval result."
+    ],
+    "evidence": [],
+    "notes": "Start with 0.4 lexical and 0.6 semantic, and top 5-8 chunks for the 2k context budget."
+  },
+  {
+    "id": "transform-note-selection",
+    "area": "ai-actions",
+    "title": "Select notes for Transform",
+    "user_visible_behavior": "The user selects one or more notes, sees the selected count, chooses a preset, and opens the transform prompt.",
+    "depends_on": [
+      "note-editor-crud",
+      "tag-management-and-filtering"
+    ],
+    "status": "not_started",
+    "verification": [
+      "UI test selects, deselects, and selects all notes.",
+      "Preset chips are visible and selectable.",
+      "The bottom action reflects the selected count."
+    ],
+    "evidence": [],
+    "notes": "Presets: Summarize, Key insights, Action items, Timeline, Generate note. See DESIGN.md."
+  },
+  {
+    "id": "summarize-selection",
+    "area": "ai-actions",
+    "title": "Summarize selected notes",
+    "user_visible_behavior": "The user summarizes selected notes with the on-device model and sees a streamed editable preview that can be saved or discarded.",
+    "depends_on": [
+      "ai-readiness-states",
+      "note-chunking-and-index-state",
+      "embedding-pipeline",
+      "transform-note-selection"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Fake LLM tests cover streaming, cancellation, save, and discard.",
+      "Device test with Gemma produces a summary and records first-token latency.",
+      "Saving creates a Generated Note with provenance."
+    ],
+    "evidence": [],
+    "notes": "Use LiteRT-LM with a single-thread executor. Long selections use map-reduce. See docs/technical-discovery.md."
+  },
+  {
+    "id": "transform-presets",
+    "area": "ai-actions",
+    "title": "Run transform presets",
+    "user_visible_behavior": "Key insights, action items, and timeline presets produce distinct previews using the same streaming and save flow.",
+    "depends_on": [
+      "summarize-selection"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Prompt snapshot tests cover each preset.",
+      "UI test switches presets and previews remain editable.",
+      "Saving and discarding work for each preset."
+    ],
+    "evidence": [],
+    "notes": "Presets are constrained prompt templates, not separate capabilities. See CONTEXT.md."
+  },
+  {
+    "id": "generate-note-from-selection",
+    "area": "ai-actions",
+    "title": "Generate a note from selected notes",
+    "user_visible_behavior": "The user adds an optional instruction and generates a new note with a suggested title from selected notes.",
+    "depends_on": [
+      "summarize-selection"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Fake LLM tests cover title suggestion and instruction handling.",
+      "Saving creates a Generated Note with origin AI and provenance.",
+      "Discarding leaves the library unchanged."
+    ],
+    "evidence": [],
+    "notes": "Output is Markdown and must be editable before saving. See docs/domain-model.md."
+  },
+  {
+    "id": "ask-ai-chat-ui",
+    "area": "ask-ai",
+    "title": "Build the Ask AI chat UI",
+    "user_visible_behavior": "Ask AI shows the All notes scope, user and AI messages, streaming output, a stop action, and a clear-session action.",
+    "depends_on": [
+      "ai-readiness-states",
+      "hybrid-ranking"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Compose UI test renders messages and streaming state.",
+      "Stop cancels generation and clears the partial reply.",
+      "Leaving the screen discards the Ask Session."
+    ],
+    "evidence": [],
+    "notes": "Ask sessions are ephemeral. Sources are hidden by default. See DESIGN.md and CONTEXT.md."
+  },
+  {
+    "id": "ask-ai-grounded-answer",
+    "area": "ask-ai",
+    "title": "Answer questions from retrieved notes",
+    "user_visible_behavior": "Ask AI retrieves top chunks, answers only from that context, and shows sources on demand; when no context is relevant it refuses instead of inventing.",
+    "depends_on": [
+      "hybrid-ranking",
+      "ask-ai-chat-ui"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Fake retrieval and LLM tests cover grounded answers, source mapping, and refusal.",
+      "A bilingual evaluation set measures groundedness and source precision.",
+      "Sources expand and open the source note."
+    ],
+    "evidence": [],
+    "notes": "Use a strict context-only system prompt and the insufficient-information path."
+  },
+  {
+    "id": "save-answer-as-note",
+    "area": "ask-ai",
+    "title": "Save an Ask AI answer as a note",
+    "user_visible_behavior": "The user saves an Ask AI answer as a Generated Note with provenance, or discards it without changing the library.",
+    "depends_on": [
+      "ask-ai-grounded-answer"
+    ],
+    "status": "not_started",
+    "verification": [
+      "UI test saves and discards an answer.",
+      "Saved notes have origin AI and AI Sources.",
+      "The answer text is editable before saving."
+    ],
+    "evidence": [],
+    "notes": "Only an answer can be saved; the Ask Session itself is not persisted."
+  },
+  {
+    "id": "generated-note-provenance",
+    "area": "notes",
+    "title": "Show generated-note provenance",
+    "user_visible_behavior": "Generated notes show an AI badge and source count; opening provenance lists source notes, and deleted sources are marked unavailable.",
+    "depends_on": [
+      "summarize-selection",
+      "generate-note-from-selection",
+      "save-answer-as-note"
+    ],
+    "status": "not_started",
+    "verification": [
+      "UI tests show the AI badge and source count.",
+      "Deleting a source note marks the provenance entry unavailable.",
+      "Editing a generated note keeps origin AI."
+    ],
+    "evidence": [],
+    "notes": "Use AI Sources with a title snapshot. See docs/domain-model.md."
+  },
+  {
+    "id": "ai-settings-and-diagnostics",
+    "area": "settings",
+    "title": "Show AI settings and local diagnostics",
+    "user_visible_behavior": "Settings shows AI readiness, model versions, index state, storage usage, reindex, and recent local diagnostics.",
+    "depends_on": [
+      "ai-readiness-states",
+      "hnsw-semantic-retrieval",
+      "generated-note-provenance"
+    ],
+    "status": "not_started",
+    "verification": [
+      "UI test covers each settings section.",
+      "Reindex rebuilds the index and reports progress.",
+      "Diagnostics never contain note content or questions."
+    ],
+    "evidence": [],
+    "notes": "Local-only observability. See docs/technical-discovery.md."
+  },
+  {
+    "id": "offline-and-no-network-guard",
+    "area": "quality",
+    "title": "Enforce offline inference",
+    "user_visible_behavior": "After model setup, all AI actions work in airplane mode and make zero network requests.",
+    "depends_on": [
+      "model-pack-download",
+      "embedding-pipeline",
+      "summarize-selection",
+      "ask-ai-grounded-answer"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Airplane-mode acceptance script covers summarize and Ask AI.",
+      "A network interceptor or strict test confirms zero AI requests.",
+      "The app remains usable in Notes-Only Mode."
+    ],
+    "evidence": [],
+    "notes": "The only allowed network operation is the one-time model download. See docs/build-brief.md."
+  },
+  {
+    "id": "index-rebuild-and-resilience",
+    "area": "quality",
+    "title": "Recover from index and model failures",
+    "user_visible_behavior": "Corrupt or missing model packs, killed indexing, and storage-full conditions leave notes usable and expose retry or reindex actions.",
+    "depends_on": [
+      "embedding-pipeline",
+      "ai-settings-and-diagnostics"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Fault-injection tests cover corrupt checksum, missing pack, app kill, and storage full.",
+      "The app returns to a usable readiness state.",
+      "Reindex recovers a damaged index."
+    ],
+    "evidence": [],
+    "notes": "See docs/domain-model.md edge cases and docs/risks-and-open-questions.md."
+  },
+  {
+    "id": "accessibility-and-design-pass",
+    "area": "quality",
+    "title": "Meet the design and accessibility baseline",
+    "user_visible_behavior": "Core flows follow DESIGN.md and pass accessibility checks for touch targets, contrast, TalkBack, font scale, and narrow widths.",
+    "depends_on": [
+      "app-navigation-shell",
+      "note-editor-crud",
+      "home-search",
+      "transform-note-selection",
+      "ask-ai-chat-ui"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Accessibility scanner and TalkBack manual pass on core flows.",
+      "Screenshots verify 320dp width and 1.3x and 2x font scale.",
+      "No status or selection relies on color alone."
+    ],
+    "evidence": [],
+    "notes": "See DESIGN.md accessibility baseline."
+  },
+  {
+    "id": "mvp-offline-acceptance",
+    "area": "quality",
+    "title": "Validate the offline MVP on the reference device",
+    "user_visible_behavior": "The full loop works on the Redmi Note 8 Pro in airplane mode: create and index notes, transform a selection, ask a grounded question, save a generated note, and export or import a backup.",
+    "depends_on": [
+      "offline-and-no-network-guard",
+      "index-rebuild-and-resilience",
+      "accessibility-and-design-pass"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Manual acceptance script passes on the reference device in airplane mode.",
+      "Benchmark records TTFT, full answer time, peak RAM, index time, and retrieval latency.",
+      "Go/no-go thresholds from docs/build-brief.md are evaluated and documented."
+    ],
+    "evidence": [],
+    "notes": "This is the MVP gate. Do not mark passing without device evidence."
+  }
+]

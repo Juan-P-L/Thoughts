@@ -1,0 +1,72 @@
+# Project Agent Instructions
+
+Thoughts is a native Android notes app with fully offline, on-device AI for summarization, grounded questions across the note library, and generated notes from existing notes.
+
+## Read First
+
+- `CONTEXT.md` - domain language and rejected terms.
+- `docs/build-brief.md` - product goals, non-goals, MVP slice, and validation.
+- `docs/domain-model.md` - entities, relationships, states, and edge cases.
+- `docs/risks-and-open-questions.md` - current risks and blockers.
+- `docs/technical-discovery.md` - stack, models, retrieval, storage, and constraints.
+- `DESIGN.md` - visual direction, core screens, and accessibility baseline.
+
+Read optional docs only when relevant:
+
+- `docs/adr/` - when a decision might contradict an accepted decision.
+- `docs/user-and-access-model.md` - only if a future change introduces accounts, sharing, or roles. The MVP has none.
+
+## Current Stack
+
+- Kotlin and Jetpack Compose, Material 3, `minSdk 29`.
+- LiteRT-LM with Gemma 3 1B IT INT4 QAT for generation.
+- MediaPipe Text Embedder with EmbeddingGemma 300M for embeddings.
+- ObjectBox with HNSW for storage and vector search.
+- No backend, accounts, sync, or cloud AI.
+
+## Startup Workflow
+
+Before writing code:
+
+1. Confirm the working directory with `pwd`.
+2. Read `PROGRESS.md` for the current verified state and next step.
+3. Read `feature_list.json` and pick the first ready `not_started` feature in list order whose dependencies are `passing`.
+4. Run `./init.sh`.
+5. If baseline verification fails, fix the baseline before adding new feature work.
+
+## Working Rules
+
+- Work on one feature at a time.
+- Do not mark a feature `passing` just because code was added.
+- Keep changes inside the selected feature scope unless a blocker requires a narrow supporting fix.
+- Do not silently change verification rules during implementation.
+- Do not reopen product discovery unless the discovery docs are missing or contradictory enough to block the work.
+- Keep inference offline after the one-time model download.
+- Do not add cloud AI, accounts, sync, voice, images, rich-text editing, or folders. They are explicit non-goals.
+- Treat every AI result as a draft until the user saves it.
+- Update durable repo artifacts instead of relying on chat summaries.
+
+## Required Artifacts
+
+- `feature_list.json`: source of truth for feature state.
+- `PROGRESS.md`: current verified state and lightweight session log.
+- `init.sh`: standard startup and verification path.
+
+## Definition Of Done
+
+A feature is done only when all are true:
+
+- target behavior is implemented,
+- required verification actually ran,
+- evidence is recorded in `feature_list.json` or `PROGRESS.md`,
+- the repository remains restartable from the standard startup path,
+- relevant docs are updated if product behavior, domain rules, API, or verification changed.
+
+## End Of Session
+
+Before ending a session:
+
+1. Update `PROGRESS.md`.
+2. Update `feature_list.json`.
+3. Record unresolved risks or blockers.
+4. Leave the repo clean enough for the next session to run `./init.sh` immediately.
