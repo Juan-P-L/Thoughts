@@ -1,0 +1,163 @@
+# Domain Model
+
+## Core Concepts
+
+### Note
+The user's primary content unit. Fields: `id`, `title`, `bodyMarkdown`, `origin` (`USER` or `AI`), `createdAt`, `updatedAt`, `deletedAt`, `indexState`, and optional `aiResultId`.
+
+### Tag
+A free-form label attached to notes. Tag names are unique case-insensitively per device. Tags are the only organization mechanism in the MVP.
+
+### NoteTag
+Join between Note and Tag. A note can have many tags; a tag can be used by many notes.
+
+### Chunk
+A contiguous fragment of a Note used for retrieval. Fields: `id`, `noteId`, `ordinal`, `text`, `startOffset`, `endOffset`, `contentHash`, `indexVersion`. Chunks are disposable and rebuilt from the note.
+
+### Embedding
+The vector representation of a Chunk for a specific embedding model. Fields: `chunkId`, `modelId`, `dimensions` (768 for EmbeddingGemma 300M in the MVP), `vector`, `createdAt`.
+
+### Model Pack
+A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `runtime` (`LITERT_LM` or `MEDIAPIPE_TEXT`), `format` (`LITERTLM` or `TASK`), `version`, `fileName`, `sizeBytes`, `sha256`, `sourceUrl`, `license`, `installedAt`, `state`.
+
+### AI Readiness
+The product-level state derived from model packs and the index: `NOTES_ONLY`, `READY`, or `DEGRADED`.
+
+### AI Job
+One user-triggered AI operation. Fields: `id`, `action` (`SUMMARIZE`, `PRESET`, `GENERATE`, `ASK`), `scope` (`SELECTION` or `LIBRARY`), `sourceNoteIds`, `presetId`, `userPrompt`, `llmModelVersion`, `embeddingModelVersion`, `promptTemplateVersion`, `createdAt`, `state`, `error`.
+
+### AI Result
+The output of an AI Job. Fields: `id`, `jobId`, `contentMarkdown`, `createdAt`, `savedNoteId`, `completedAt`. An AI Result is not a Note until the user saves it.
+
+### AI Source
+A reference from an AI Result to the Note and optional Chunk that supported it. Fields: `resultId`, `noteId`, `chunkId`, `rank`, `excerpt`, `noteTitleSnapshot`.
+
+### Generated Note
+A Note with `origin = AI`, created from an accepted AI Result. Its provenance is stored as AI Sources so it remains traceable even if a source note is later deleted.
+
+### Ask Session
+The in-memory state of an Ask AI conversation. It holds the current question, streamed answer, and retrieved sources. It is not persisted; only an answer can be saved as a Generated Note.
+
+### Index Manifest
+Metadata about the current index: `embeddingModelId`, `chunkingVersion`, `lexicalScorerVersion`, `hnswIndexVersion`, `lastFullIndexAt`, `lastIndexedNoteAt`.
+
+### App Settings
+Local preferences: onboarding completion, AI setup state, theme mode, UI language override, last export time.
+
+## Relationships
+
+- A Note has zero or more Chunks. A Chunk belongs to exactly one Note.
+- A Chunk has exactly one Embedding per embedding model version.
+- A Note has zero or more Tags through NoteTag.
+- An AI Job targets one or more Source Notes (selection scope) or the whole Library (Ask AI).
+- An AI Result belongs to one AI Job and has zero or more AI Sources.
+- A Generated Note is created from one AI Result and keeps provenance links to the AI Sources.
+- A Model Pack is independent of notes; it is referenced by AI Readiness and AI Jobs.
+- An Ask Session is ephemeral and is owned by the UI state, not by the database.
+
+## States and Lifecycles
+
+### Note State
+- `Active`: visible in the Library.
+- `Deleted`: soft-deleted during the undo window; hidden from lists and retrieval.
+- Purged: permanently removed after the undo window.
+- Generated Note flow: `Draft` (AI Result preview) -> `Saved` (Active Note) or `Discarded`.
+
+Rules:
+- Saving a Generated Note creates a normal Note with `origin = AI`, snapshots the source titles, and stores AI Sources.
+- Editing a Saved Generated Note keeps `origin = AI` and its provenance.
+- Deleting a source note does not delete generated notes. The provenance entry becomes "source deleted" using the title snapshot.
+- Deleting a note removes its chunks and embeddings transactionally.
+
+### Index State
+- `NOT_INDEXED`: no chunks or embeddings for the note.
+- `INDEXING`: chunks are written and embeddings are being computed.
+- `INDEXED`: chunks, embeddings, and lexical metadata are current.
+- `STALE`: the note changed after indexing.
+- `FAILED`: indexing failed; retry is available.
+
+Rules:
+- Creating or editing a note marks it `STALE` and queues indexing.
+- Reindexing a note replaces its chunks and embeddings atomically; it never mixes versions.
+- Importing notes marks them `NOT_INDEXED` and queues indexing.
+- Changing the embedding model or chunking version forces a full rebuild.
+- The index is disposable: deleting it never deletes notes.
+
+### Model Pack State
+- `ABSENT`: not downloaded.
+- `DOWNLOADING`: download in progress, resumable.
+- `VERIFYING`: checksum and size validation.
+- `INSTALLED`: ready to load.
+- `CORRUPT`: validation failed; the pack must be downloaded again.
+- `FAILED`: download or install failed; retry is available.
+
+Rules:
+- AI Readiness is `READY` only when both the LLM and embedding packs are `INSTALLED` and the index is usable.
+- `NOTES_ONLY` applies when no usable pack is installed. `DEGRADED` applies when at least one pack is installed but AI cannot run, for example because the embedding pack is corrupt or the index failed.
+- Replacing the LLM pack does not require reindexing. Replacing the embedding pack does.
+- The app never loads a pack whose size or SHA-256 does not match the manifest.
+
+### AI Job State
+- `QUEUED`: accepted but not started.
+- `RETRIEVING`: only for Ask AI; hybrid retrieval is running.
+- `GENERATING`: the model is producing output.
+- `STREAMING`: output is being delivered to the UI.
+- `COMPLETED`: the full result is available.
+- `CANCELLED`: the user stopped the job; partial output is discarded.
+- `FAILED`: an error occurred; the user can retry.
+
+Rules:
+- Only one AI Job runs at a time on the device.
+- A job reads a snapshot of its source notes at start. Later edits do not change the running job.
+- Cancelling stops generation and discards the partial AI Result.
+- If the app is killed, the job is marked `FAILED` on next launch; no AI Result is saved.
+
+### Ask Session State
+- `IDLE` -> `RETRIEVING` -> `GENERATING` -> `ANSWERED`, with `CANCELLED` and `FAILED` as terminal states.
+- Starting a new question replaces the previous exchange in the session.
+- Leaving the Ask AI screen discards the session.
+
+### AI Readiness
+- `NOTES_ONLY`: no usable model pack. Notes features work; AI entry points are disabled with a setup call to action.
+- `READY`: both packs installed and the index is usable. All AI actions are enabled.
+- `DEGRADED`: one pack is missing/corrupt or the index is stale/failed. AI actions are disabled or show a repair action; notes remain usable.
+
+## Important Scenarios
+
+### Capture and Index
+The user creates a note. The app saves the note and its tags, marks the index `STALE`, and queues a background job. The job chunks the note, writes lexical metadata, computes embeddings, and marks the note `INDEXED`. The UI shows a subtle index state, not a blocking spinner.
+
+### Summarize a Selection
+The user selects one or more notes and chooses Summarize. The app reads a snapshot, builds a grounded prompt, streams the result into a preview, and shows Save as Note / Discard. Saving creates a Generated Note with provenance. Discarding leaves the Library unchanged.
+
+### Transform Preset
+The user selects notes and a preset (key insights, action items, timeline). The app uses the same preview and save flow as Summarize. The preset only changes the prompt; it does not change the job or result model.
+
+### Generate a New Note
+The user selects notes, writes an optional instruction, and generates. The result is a draft note with a suggested title. The user edits it if needed and saves it as a Generated Note.
+
+### Ask AI Across the Library
+The user asks a question. The app retrieves chunks with hybrid search, builds a context block with note titles and IDs, and streams a grounded answer. Sources are hidden by default and expandable. If no chunk passes the relevance threshold, the app returns a fixed "insufficient information" answer without calling the model. The user may save the answer as a note.
+
+### Model Setup
+The user opens AI setup, sees the total size and license, starts the download, and can leave the screen while it runs. The app verifies the checksum, installs both packs, runs a small readiness check, and enables AI actions. If the download fails, the user can retry or continue in Notes-Only Mode.
+
+### Import
+The user imports an export bundle. The app validates the manifest, restores notes and tags, marks imported notes `NOT_INDEXED`, and queues indexing. Generated-note provenance is restored if the source notes are present; otherwise the provenance is marked unavailable.
+
+## Edge Cases
+
+- A note is empty or contains only whitespace: it is saved but not indexed for retrieval until it has content; the title falls back to "Untitled".
+- A note is longer than the model context: Summarize and presets use a map-reduce flow (chunk summaries, then a final synthesis). Ask AI retrieves only the most relevant chunks.
+- A tag name differs only by case: it resolves to the existing tag.
+- A tag is renamed or deleted: note associations follow the rename; deletion removes the association, not the notes.
+- A note is edited while an AI Job runs: the job keeps its snapshot; the result is still valid for that snapshot and is marked with the snapshot time.
+- A source note is deleted after a Generated Note is saved: the generated note remains; the source entry shows "source deleted".
+- Storage is nearly full during download or indexing: the app blocks the operation, explains the required space, and offers cleanup or retry.
+- The process is killed during download: the download resumes or restarts according to the downloader's capabilities.
+- The process is killed during indexing: the note stays `STALE` or `FAILED` and is retried on next launch.
+- The model pack is corrupt: it is marked `CORRUPT`, AI Readiness becomes `NOTES_ONLY` or `DEGRADED` depending on whether the other pack is usable, and the user is offered a re-download.
+- The embedding model changes: the entire index is rebuilt; notes remain available during the rebuild.
+- The user switches the UI language: note content is unchanged; new AI responses follow the new UI language.
+- The device has no network on first launch: Notes-Only Mode works; model setup explains that a one-time connection is required.
+- The device is in airplane mode after setup: all notes and AI actions work; the app never attempts a network call.

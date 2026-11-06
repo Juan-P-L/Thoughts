@@ -1,0 +1,101 @@
+# Context
+
+## Glossary
+
+### Note
+A user-authored Markdown document stored locally. A note is the primary unit of capture, search, selection, and AI input.
+
+### Generated Note
+A note created from an AI result after the user reviews and accepts it. It is a normal Note with `origin = AI` and provenance links to the notes used as sources.
+
+### Source Note
+A note whose content was used as input for an AI job or cited in an AI answer.
+
+### Tag
+A free-form label attached to notes. Tags are the only organization mechanism in the MVP.
+
+### AI Action
+A user-triggered operation that uses the local language model: summarize, run a transform preset, generate a new note, or ask a grounded question.
+
+### Transform Preset
+A fixed, named prompt that shapes an AI action over selected notes (for example, key insights, action items, timeline). A preset is not a separate AI capability; it is a constrained prompt template.
+
+### Ask AI
+A grounded question-answering flow over the whole note library. It retrieves relevant chunks, generates an answer from them, and exposes the source notes on demand.
+
+### Library
+The complete set of active notes on the device. Ask AI always operates on the Library in the MVP.
+
+### Chunk
+A contiguous fragment of a note produced for retrieval. Chunks are the unit that is embedded, indexed, and retrieved. A note has zero or more chunks.
+
+### Embedding
+A numeric vector representing the meaning of a chunk. It is produced by the local embedding model and stored locally.
+
+### Retrieval
+The process of selecting the most relevant chunks for a question by combining keyword search and semantic similarity. Retrieval happens before generation.
+
+### Hybrid Retrieval
+Retrieval that combines a lexical score (token-overlap or BM25-lite over note text) with a semantic score (embedding cosine similarity). The MVP uses hybrid retrieval.
+
+### Grounded Answer
+An Ask AI answer that is generated only from retrieved note content. If retrieval finds no usable context, the app must say that the notes do not contain enough information instead of inventing an answer.
+
+### Citation / Source
+A reference from an AI answer or generated note back to the source notes (and optionally chunks) that supported it. Citations are hidden by default and expandable on demand.
+
+### AI Job
+One execution of an AI Action, with a source snapshot, a state, and an optional error. Only one AI Job runs at a time.
+
+### AI Job State
+The lifecycle state of an AI Job: queued, retrieving, generating, streaming, completed, cancelled, or failed.
+
+### AI Result
+The unsaved output of an AI Job. It becomes a Generated Note only when the user accepts it.
+
+### Ask Session
+The ephemeral state of an Ask AI conversation. It is not persisted; only an answer can be saved as a Generated Note.
+
+### Model Pack
+A versioned, downloadable bundle containing one on-device model file plus metadata (size, checksum, license, version). The app needs two packs: a language model pack and an embedding model pack.
+
+### Model Pack State
+The lifecycle state of a model pack: absent, downloading, verifying, installed, corrupt, or failed.
+
+### AI Readiness
+The app state that describes whether AI actions can run: notes-only, ready, or degraded. AI actions are disabled unless both model packs are installed and the index is usable.
+
+### Index
+The local search structures derived from notes: chunks, embeddings, lexical metadata, and the HNSW vector index. The index is disposable and can be rebuilt from notes.
+
+### Index State
+The per-note or global state of the search index: not indexed, indexing, indexed, stale, or failed.
+
+### Reference Device
+The physical device used for performance and acceptance validation: Xiaomi Redmi Note 8 Pro with 6 GB RAM. Development and automated tests run on the emulator.
+
+### Notes-Only Mode
+The app state in which note capture, editing, tags, search, export, and import work fully, but AI actions are unavailable because a model pack is missing or invalid.
+
+## Rejected / Ambiguous Terms
+
+### AI Note
+Use `Generated Note` instead. "AI note" is ambiguous: it could mean any note touched by AI, a note used as AI input, or a note produced by AI.
+
+### Folder
+Not used. The MVP organizes notes with `Tag`. A folder model implies a single-parent hierarchy and is out of scope.
+
+### Summary
+Use `Generated Note` for a saved summary and `AI Result` for an unsaved preview. "Summary" alone hides whether the content is persisted.
+
+### Chat History
+Use `Ask Session` for the ephemeral conversation state. Ask sessions are not persisted in the MVP; only an answer can be saved as a Generated Note.
+
+### Cloud / Sync
+Not used. The product has no backend, accounts, or synchronization. Model packs are downloaded once; inference never uses the network.
+
+### Document
+Use `Note` instead. "Document" suggests files or rich-text formats that the MVP does not support.
+
+### Status
+Avoid as a standalone term. Use the specific state: `AI Readiness`, `Index State`, `Model Pack State`, or `AI Job State`.

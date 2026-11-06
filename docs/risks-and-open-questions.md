@@ -1,0 +1,126 @@
+# Risks and Open Questions
+
+## Blocking Next Phase
+
+### Language Model Performance on the Reference Device
+Gemma 3 1B IT INT4 QAT is the selected model, but its real latency, memory, thermal behavior, and Spanish/English quality on the Redmi Note 8 Pro are unproven. Benchmark it before implementing AI features; Qwen3-0.6B is the fallback if it fails.
+
+### GPU/OpenCL Support on the Reference Device
+The Mali-G76 MP4 may not expose the OpenCL path expected by the LiteRT-LM GPU backend. CPU fallback must be validated, and the performance targets must be rechecked if CPU-only is the only viable path.
+
+### Lexical Retrieval Quality Without BM25
+ObjectBox has no full-text search or BM25. The custom Kotlin lexical scorer must be good enough to support hybrid retrieval in Spanish and English. If it is not, the next step is a SQLite FTS5 sidecar, which adds a second database and synchronization complexity.
+
+### Model Hosting and Licenses
+The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for Gemma 3 1B, EmbeddingGemma 300M, and ObjectBox. The hosting location, pinned-version policy, and ObjectBox Beta License review are not decided.
+
+## Implementation-Time Questions
+
+- HNSW parameters (`neighborsPerNode`, `indexingSearchCount`, vector cache size) and measured recall@k.
+- Lexical scorer algorithm: tokenization, stopwords, stemming, title boost, length normalization, and candidate generation.
+- Whether the lexical scorer is good enough or a SQLite FTS5 sidecar is needed.
+- Context budget: 2,048 tokens with the 529 MB build versus a larger 4k variant.
+- MediaPipe Text Embedder formatting, L2 normalization, and float output for HNSW.
+- ObjectBox schema, migration, and license review.
+- Exact Hilt version and compatibility with LiteRT-LM metadata; whether to use Hilt or Koin.
+- Navigation Compose versus Navigation 3.
+- Markdown rendering approach: minimal in-house renderer versus a Compose Markdown library.
+- Exact export/import schema and versioning of the ZIP manifest.
+- Delete undo duration and whether a trash can is worth adding after the MVP.
+- How AI Readiness is surfaced on the home screen without adding noise.
+- Whether the initial full index requires charging or only a non-low battery.
+- Reindex policy when the embedding model or chunking version changes.
+- Localization fallback behavior and the default language for first launch.
+- Screenshot testing tool (Paparazzi, Roborazzi, or Compose preview screenshots).
+- Baseline Profiles and Macrobenchmark setup for startup and frame timing.
+
+## Later / Not MVP
+
+- Cloud sync, backup, multi-device continuity, and accounts.
+- Collaboration, sharing, comments, and multi-user permissions.
+- Voice input, audio notes, images, OCR, vision, and file attachments.
+- Rich-text WYSIWYG, block editor, folders, plugins, note version history, and trash.
+- Editor AI actions (rewrite, continue, improve) and automatic title/tag suggestions.
+- Web, desktop, iOS, tablet-first and foldable-optimized layouts.
+- Custom model import UI, model training, and fine-tuning.
+- Analytics, telemetry, and cloud crash reporting.
+- Persisted Ask AI sessions and cross-session memory.
+- Model pack updates and in-app update checks.
+- Export to PDF, DOCX, or third-party note formats.
+
+## Assumptions
+
+- One person uses one device; there are no accounts or shared resources.
+- A one-time model download of about 0.7 GB is acceptable; about 1.5 GB free is recommended during download and verification.
+- Gemma 3 1B IT INT4 QAT fits in 6 GB of RAM with the app and EmbeddingGemma 300M, using CPU or GPU.
+- The 529 MB Gemma build uses a 2,048-token KV cache; the MVP designs prompts for 2k, not 4k.
+- EmbeddingGemma 300M through MediaPipe Text Embedder is sufficient for Spanish/English retrieval.
+- ObjectBox HNSW plus a Kotlin lexical scorer provides acceptable hybrid retrieval; if not, a SQLite FTS5 sidecar is the fallback.
+- The MVP target scale is up to 2,000 notes and 10,000 chunks; beyond that, performance needs a new assessment.
+- The reference device can run the selected model without OOM or sustained thermal throttling that breaks the experience.
+- Spanish and English are sufficient for the MVP; other languages can be added later without changing the domain model.
+- The visual direction from the Stitch concepts is inspiration only; fictional cloud, Gemini, and sync claims are not requirements.
+
+## Risks
+
+### Model Quality in Spanish
+A small model may produce shallow summaries, mix languages, or ignore grounding instructions. Mitigation: benchmark Gemma 3 1B against Qwen3-0.6B, tune prompts, use low temperature for grounded tasks, and keep the "insufficient information" path.
+
+### Latency and Thermal Throttling
+Long generations on a mid-range device may take too long, heat the device, and drain the battery. Mitigation: cap output length, stream tokens, support cancellation, benchmark on the reference device, and consider CPU/GPU trade-offs.
+
+### Hallucinations and Trust
+Even with grounding, the model can invent details. Mitigation: strict context-only prompts, sources on demand, a clear "generated by AI" badge, and an explicit refusal when retrieval is weak.
+
+### Download Abandonment
+A download of about 0.7 GB is still a commitment. Mitigation: show size and license up front, allow Notes-Only Mode, support background download and resume, verify checksums, and make retry easy.
+
+### Storage Pressure
+Model packs plus ObjectBox data plus exports can exhaust storage on a 6 GB device. Mitigation: preflight storage checks, show usage in Settings, block unsafe operations, and never bundle models in the APK.
+
+### Index Drift and Corruption
+Edits, imports, model changes, or process kills can leave stale or partial indexes. Mitigation: content hashes, atomic chunk replacement, index manifest versions, explicit rebuild, and retrieval that tolerates missing chunks.
+
+### Background Work Restrictions
+Android may defer or kill indexing work. Mitigation: WorkManager with retries, incremental indexing, a visible index state, and an explicit reindex action.
+
+### GPU Driver Variability
+OpenCL support and performance vary by OEM and driver. Mitigation: CPU default or automatic fallback, runtime capability checks, and no GPU-only features.
+
+### Model License and Availability
+Model files or URLs can change, and licenses may restrict redistribution or commercial use. Mitigation: pin revisions, store the license in the manifest, keep the model out of the APK, and record attribution.
+
+### ObjectBox License
+ObjectBox's published terms are an ObjectBox Beta License, not Apache 2.0. The course prototype can use it, but public distribution or open-sourcing requires a license review of the exact version.
+
+### Lexical Retrieval Without FTS
+ObjectBox has no BM25 or full-text index. A custom scorer may miss exact names, dates, or multi-word phrases. Mitigation: build a bilingual evaluation set, measure recall, and keep the SQLite FTS5 sidecar as a documented fallback.
+
+### HNSW Approximation
+HNSW is approximate; recall depends on parameters and data distribution. Mitigation: measure recall@k, tune `neighborsPerNode` and `indexingSearchCount`, and keep a brute-force fallback for small libraries or debugging.
+
+### Two Native AI Runtimes
+LiteRT-LM and MediaPipe Text Embedder are separate native stacks. Mitigation: isolate each behind an interface, initialize off the main thread, and test their coexistence on the reference device.
+
+### Data Loss Without Cloud Backup
+The app is local-only; a lost device or cleared data loses notes unless the user exported. Mitigation: prominent export/import, clear backup guidance, and no misleading sync affordances.
+
+### Scope Creep
+The Stitch concepts suggest voice, images, sync, and editor AI actions that are not in the MVP. Mitigation: keep the non-goals explicit and review new requests against the vertical slice.
+
+## Research Tasks
+
+1. Benchmark Gemma 3 1B IT INT4 QAT and Qwen3-0.6B: first token, tokens/s, full summary/answer time, peak RAM, thermal behavior, and Spanish/English quality on the reference device.
+2. Benchmark EmbeddingGemma 300M in MediaPipe Text Embedder: embedding latency, memory, 512-token behavior, and retrieval quality in Spanish and English.
+3. Create a bilingual evaluation set of 20-30 questions with expected source notes; measure recall@k, source precision, and groundedness for lexical-only, semantic-only, and hybrid retrieval.
+4. Prototype the Kotlin lexical scorer and measure its quality; decide whether a SQLite FTS5 sidecar is needed.
+5. Tune ObjectBox HNSW parameters and measure recall, latency, and memory.
+6. Verify MediaPipe Text Embedder query/document formatting and L2 normalization.
+7. Prototype the model download with resume, checksum verification, storage preflight, and app-kill recovery.
+8. Test incremental and full indexing under WorkManager constraints, including Doze and low battery.
+9. Measure ObjectBox database and HNSW index size for 2,000 notes and 10,000 chunks.
+10. Test CPU versus GPU inference and confirm the Mali-G76 OpenCL path or the CPU fallback.
+11. Run a thermal and battery test for repeated summaries and Ask AI sessions.
+12. Tune Spanish and English prompt templates for grounding, refusal, and output length.
+13. Validate export/import round-trip with tags, timestamps, and generated-note provenance.
+14. Review the ObjectBox Beta License, the Gemma license, and the EmbeddingGemma license for the intended use.

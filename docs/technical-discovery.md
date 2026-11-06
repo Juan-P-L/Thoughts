@@ -1,0 +1,193 @@
+# Technical Discovery
+
+## Product Surface
+
+- Native Android app built with Kotlin and Jetpack Compose.
+- Phone-first MVP: portrait layouts, 16 dp margins, 48 dp touch targets. Tablet and foldable two-pane layouts are out of scope for the MVP, but layouts must not break at 320 dp width or with large font scales.
+- `minSdk 29` (Android 10). `compileSdk` and `targetSdk` use the latest stable Android SDK at implementation time.
+- Spanish and English UI through Android resources; AI responses follow the UI language.
+- No web, desktop, iOS, or backend surface.
+
+## Candidate Stack
+
+| Concern | Decision | Notes |
+| --- | --- | --- |
+| UI | Jetpack Compose + Material 3 | Compose BOM, Material 3, dynamic color optional. |
+| Navigation | Navigation Compose | Stable and sufficient for phone flows; Navigation 3 can be evaluated later. |
+| Architecture | MVVM + unidirectional data flow | Immutable UI state, `StateFlow`, use cases for AI, indexing, and retrieval. |
+| DI | Hilt | Standard Android integration; confirm version compatibility with LiteRT-LM metadata. |
+| Persistence | ObjectBox | Notes, tags, chunks, embeddings, AI jobs, model packs, provenance, local metrics. Kotlin annotations and reactive Flow queries. |
+| Vector search | ObjectBox HNSW | `@HnswIndex(dimensions = 768, distanceType = VectorDistanceType.COSINE)` on the chunk embedding property. |
+| Lexical retrieval | Kotlin BM25-lite scorer over ObjectBox data | ObjectBox has no FTS/BM25; tokenize and rank candidates in Kotlin. |
+| Preferences | DataStore | Onboarding, AI setup, theme, language override. |
+| Background work | WorkManager | Incremental indexing, full reindex, model verification, retries. |
+| LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load `gemma3-1b-it-int4.litertlm` from an absolute device path. CPU default; GPU optional with CPU fallback. |
+| Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.task` file. Use `TextFormatContext` for retrieval query/document formatting. |
+| Micro-framework | Kotlin coroutines + Flow | Streaming tokens, cancellation, structured concurrency. |
+| Serialization | Kotlinx Serialization | Model pack manifest and export/import metadata. |
+| Export/import | Storage Access Framework | User-chosen ZIP location; no storage permission required. |
+| Markdown | Minimal in-house renderer or lightweight Compose Markdown library | MVP supports headings, bold, italic, lists, checklists, links, code, and paragraphs. |
+| Download | `DownloadManager` or a resumable HTTP client | Download to app-specific external files, verify size and SHA-256, pass the absolute path to the runtime. |
+
+MediaPipe LLM Inference (`.task`) is the legacy alternative for the language model. The official Android guide now routes to LiteRT-LM, and LiteRT-LM is the production path for new projects. The MVP uses LiteRT-LM. The `.task` build of Gemma 3 1B exists and can be used if the course explicitly requires MediaPipe LLM Inference.
+
+Suggested module shape for the MVP: a single `app` module with package boundaries (`data`, `domain`, `ai`, `feature.notes`, `feature.ai`, `feature.settings`) or a small multi-module split (`:core:data`, `:core:ai`, `:app`). Do not over-modularize before the workflow is proven.
+
+## On-Device Model Candidates
+
+The models are chosen by size, license, and Spanish/English quality on the reference device. The selected stack is about 0.7 GB of model files; about 1.5 GB free is recommended while downloading and verifying.
+
+### Language Model
+
+| Candidate | Approx. size | License | Role |
+| --- | --- | --- | --- |
+| Gemma 3 1B IT INT4 QAT `.litertlm` | 529 MB | Gemma license | Selected. CPU memory around 1.0 GB in the published benchmark; 2,048-token KV cache in the 529 MB build. |
+| Qwen3-0.6B `.litertlm` | ~0.6 GB | Apache 2.0 | Fallback if Gemma quality or license is a problem. |
+| Gemma 4 E2B IT `.litertlm` | ~2.6 GB | Gemma license | Too large for the target device. |
+| Gemma 2 2B `.task` | ~1.5 GB or more | Gemma license | Not recommended: larger download and higher memory pressure on a 6 GB device. |
+
+### Embedding Model
+
+| Candidate | Approx. size | Dimensions | Max tokens | Notes |
+| --- | --- | --- | --- | --- |
+| EmbeddingGemma 300M `.task` | 179 MB | 768 | 512 | Selected. Multilingual, supported by MediaPipe Text Embedder, good Spanish/English retrieval. |
+| Universal Sentence Encoder | ~100 MB | 512 | 256 | English-centric; not suitable for the bilingual MVP. |
+
+### Runtime Rules
+
+- The LLM model file lives outside the APK and outside `assets/`. The app passes an absolute path to `EngineConfig`.
+- `Engine.initialize()` runs on a dedicated single-thread executor, never on the main thread.
+- One executor owns the engine and conversation; creation, streaming, cancellation, and closing run on it.
+- Close the conversation before the engine, each exactly once. Never close an engine whose `initialize` failed.
+- GPU backend requires `libvndksupport.so` and `libOpenCL.so` manifest entries with `android:required="false"`. If OpenCL is unavailable, fall back to CPU.
+- Cache the loaded engine for the app session and reuse it across screens.
+- Do not bundle the model in the APK. `DownloadManager` can write to `getExternalFilesDir(null)`; `EngineConfig` accepts that absolute path.
+- MediaPipe Text Embedder is initialized once on a background thread. Use the same instance for document and query embeddings.
+- Set `quantize = false` for embeddings stored in HNSW so ObjectBox receives float vectors. Use L2 normalization if the model does not already normalize.
+- Use `TextFormatContext` with `RETRIEVAL_DOCUMENT` and the note title for chunks, and `RETRIEVAL_QUERY` for questions. This is required for EmbeddingGemma quality.
+
+## Retrieval and Generation
+
+### Chunking
+
+- Split notes on paragraph and sentence boundaries into chunks of roughly 150-250 words, with about 15% overlap.
+- Store character offsets and a content hash per chunk.
+- EmbeddingGemma 300M supports 512 tokens; split or truncate longer chunks before embedding.
+- Keep the chunking version in the Index Manifest. A version change forces a rebuild.
+
+### Hybrid Retrieval
+
+ObjectBox provides HNSW vector search but not full-text search or BM25. The hybrid is built from two independent scores:
+
+1. **Lexical score.** Tokenize the question and chunk text (lowercase, Spanish/English stopwords, simple stemming not required for the MVP). Use ObjectBox string conditions (`contains` with case-insensitive matching) to gather candidate chunks for the query terms, then compute a BM25-lite score in Kotlin using term frequency, title boost, and length normalization. If the candidate set is too small, fall back to scoring all chunks; 10,000 chunks is still small enough for an on-device scan.
+2. **Semantic score.** Embed the question with MediaPipe Text Embedder and call ObjectBox `nearestNeighbors(queryVector, k)` on the HNSW index. Use cosine distance and retrieve more candidates than the final context needs.
+3. Normalize both score sets and combine them with configurable weights (start with 0.4 lexical / 0.6 semantic).
+4. Apply a minimum relevance threshold, deduplicate by note, and keep the top 5-8 chunks, with at most 3 chunks per note.
+5. Build a context block with note titles, note IDs, and chunk text. The model must answer only from this block.
+
+If the Kotlin lexical scorer does not reach the retrieval-quality target, add a SQLite FTS5 sidecar for lexical candidates in a later iteration. The MVP does not carry a second database.
+
+### ObjectBox HNSW Configuration
+
+- Store the embedding as a `FloatArray` property with `@HnswIndex(dimensions = 768, distanceType = VectorDistanceType.COSINE)`.
+- Start with `neighborsPerNode = 30` and `indexingSearchCount = 100`; tune with the bilingual evaluation set.
+- Insert embeddings inside a transaction during note indexing.
+- Delete the old embedding object before inserting the new one when a chunk changes.
+- Keep the vector cache hint modest for the target device; do not rely on the 2 GB default.
+- Measure recall@k and query latency on the reference device; HNSW is approximate.
+
+### Prompting
+
+- System instruction: answer in the UI language, use only the supplied notes, do not invent facts, and say when the notes do not contain enough information.
+- Ask AI: include note titles and IDs in the context so sources can be mapped back. Sources are hidden by default and expandable.
+- Summarize and presets: use the selected notes as context. If the selection exceeds the context budget, use a map-reduce flow: summarize chunks, then synthesize a final result.
+- Generated Note: produce Markdown with a suggested title. The user edits and accepts it before it is saved.
+- Keep prompts in code as versioned templates; snapshot the template version in each AI Job for debugging.
+
+### Context Budget
+
+- Start with a 2,048-token context budget for the 529 MB Gemma 3 1B INT4 QAT build. Reserve space for the system prompt, context, and output.
+- Retrieve 5-8 chunks to fit the 2k budget. If a 4,096-token variant is selected, re-benchmark memory and latency before increasing the context.
+- Estimate tokens with a simple character/word heuristic during the MVP; replace it with the model tokenizer only if quality or truncation issues appear.
+- Cap output length per action (for example, 400-600 tokens for summaries, 300-500 for answers) to keep latency predictable.
+
+## Data and Storage
+
+- ObjectBox database: notes, tags, note-tag relations, chunks, embeddings, AI jobs, AI results, AI sources, model packs, index manifest, local metrics.
+- HNSW index on the chunk embedding property; ObjectBox handles persistence and reactive queries.
+- DataStore for simple app preferences that do not belong to the domain model.
+- Model files: app-specific external storage under a versioned `models/` directory.
+- Exports: a ZIP containing `manifest.json`, `notes/*.md`, and metadata for tags, timestamps, origin, and AI provenance.
+- Estimated local data for 2,000 notes (about 300 words each): text under 10 MB, chunks about 15 MB, 10,000 embeddings at 768 float dimensions about 30 MB, ObjectBox overhead included in a budget under 100 MB. The model pack dominates storage at about 0.7 GB.
+- All timestamps stored in UTC and rendered in the device time zone. Note bodies are UTF-8.
+
+## Integrations
+
+- No backend, no accounts, no sync, no analytics, and no cloud AI.
+- The only network operation is the one-time model pack download. The MVP installs one pinned model version and does not check for updates; model updates are a later feature. Downloads use HTTPS with pinned manifest URLs and SHA-256 verification.
+- Model hosting: a versioned JSON manifest plus files on Hugging Face (pinned revision) or a project release asset. The manifest includes role, runtime, format, version, size, SHA-256, URL, license, and minimum app version.
+- No cleartext traffic. The `INTERNET` permission is used only for model downloads.
+
+## Authentication and Authorization
+
+- No accounts or login. One local user per device.
+- Access is enforced by the Android app sandbox. No app-level roles or permissions.
+- Model files and notes are private to the app. Export/import uses the Storage Access Framework and explicit user action.
+- There is no revocation or expiry model because there are no shared resources. Deleting the app or clearing its data removes local notes and models.
+
+## Deployment and Operations
+
+- Course/personal prototype: debug and release APKs sideloaded manually onto the reference device.
+- Public distribution is out of scope for the MVP. If it happens later, the model pack download must comply with Play policy and model licenses.
+- Model packs are versioned independently of the app. The MVP installs one pinned version; model updates are a later feature.
+- The app must keep working when the model pack is absent, corrupt, partially downloaded, or incompatible. Notes features never depend on the model.
+- A full reindex is an explicit, resumable operation. Incremental indexing runs after note edits.
+- Operational ownership is the device owner. No server operations.
+- ObjectBox's published terms are an ObjectBox Beta License, not Apache 2.0. The course prototype can use it, but the exact version's license must be reviewed before any public distribution.
+
+## Testing and Verification
+
+- Unit tests: chunking, chunk offsets, content hashing, BM25-lite lexical scoring, hybrid score normalization, source mapping, prompt construction, state machines, export/import serialization.
+- ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests.
+- AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
+- Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
+- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources).
+- Instrumented tests on emulator; a small acceptance suite on the reference device.
+- Network assertion: an OkHttp interceptor or a strict no-network test confirms that AI actions make no requests.
+- Retrieval evaluation: 20-30 bilingual questions with expected source notes; measure recall@k, source precision, and groundedness. Compare lexical-only, semantic-only, and hybrid.
+- Visual/embedding tests: verify that MediaPipe Text Embedder uses the retrieval query/document formats and that HNSW returns scores in the expected order.
+- Performance: Macrobenchmark for cold start and frame timing; custom timing for first token, full answer, model load, index build, embedding latency, lexical scoring, and HNSW retrieval; memory and thermal checks on the reference device.
+- Resilience tests: app kill during download/index, storage full, corrupt model, missing pack, embedding model change, source deletion.
+
+## Observability
+
+- Local-only diagnostics: AI job duration, model load time, first-token latency, tokens per second, embedding latency, lexical score, HNSW distance, retrieval hit counts, index duration, and error codes.
+- A diagnostics screen in Settings shows AI Readiness, model pack versions, index state, storage usage, and recent errors.
+- Logs never contain note content or user questions by default. An optional debug export includes timings and error codes only.
+- No telemetry, analytics, or cloud crash reporting in the MVP.
+
+## Constraints
+
+- Reference device: Xiaomi Redmi Note 8 Pro, 6 GB RAM, MediaTek Helio G90T, Mali-G76 MP4. Android 10+ target. GPU/OpenCL support is not guaranteed; CPU fallback is mandatory.
+- Model files: about 529 MB for Gemma 3 1B INT4 QAT plus 179 MB for EmbeddingGemma 300M, about 0.7 GB total. Keep about 1.5 GB free while downloading and verifying.
+- Context: the 529 MB Gemma 3 1B build uses a 2,048-token KV cache. Do not design prompts for 4k unless the 4k variant is explicitly tested on the reference device.
+- Inference must work in airplane mode. No network calls after setup.
+- 6 GB RAM means the app must avoid loading multiple models at once, release the engine when not needed, and keep the UI responsive during generation.
+- Thermal throttling and battery use are real risks on a mid-range device. Long generations must be cancellable and should not run in the background without a clear user action.
+- Spanish and English quality must both be acceptable; prompt templates and the evaluation set must cover both.
+- Model licenses must be compatible with the intended use. Gemma and EmbeddingGemma use the Gemma license; Qwen3 is Apache 2.0. Record the license in the model pack manifest.
+- ObjectBox uses an ObjectBox Beta License. Review the exact version's terms before distributing the app or open-sourcing the repository.
+- ObjectBox HNSW is approximate and has no BM25/FTS. Retrieval quality depends on the custom lexical scorer and must be measured.
+- The app must remain useful with no model pack. Notes-Only Mode is a first-class state, not an error.
+
+## Open Technical Decisions
+
+- Final LLM: Gemma 3 1B IT INT4 QAT versus Qwen3-0.6B, based on Spanish/English quality and latency on the reference device.
+- CPU versus GPU inference for the LLM and embeddings; measure latency, memory, and thermal behavior.
+- Context budget: 2,048 tokens with the 529 MB build versus a larger 4k variant.
+- Lexical scorer design and whether a SQLite FTS5 sidecar is needed later for retrieval quality.
+- HNSW parameters (`neighborsPerNode`, `indexingSearchCount`) and vector cache size.
+- Chunk size and overlap, tuned with the bilingual evaluation set.
+- Prompt templates and output caps, tuned for Spanish and English.
+- Model hosting location and pinned manifest policy.
+- Modularization, DI framework version, and Markdown rendering library.
