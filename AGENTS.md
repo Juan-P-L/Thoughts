@@ -29,7 +29,8 @@ Read optional docs only when relevant:
 ## Build And Verification
 
 - Baseline gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` and never starts long-running processes.
-- Unit tests: `./gradlew testDebugUnitTest`. Instrumented tests: `./gradlew connectedDebugAndroidTest` (needs a running emulator).
+- Unit tests: `./gradlew testDebugUnitTest`. Instrumented tests: `./gradlew connectedDebugAndroidTest` (needs a running emulator); navigation behavior is covered by `AppNavigationTest` inside that task.
+- Screenshot tests: `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against the references in `app/src/screenshotTestDefaultDebug/reference/`; regenerate them with `./gradlew updateDebugScreenshotTestDefaultTestSuite` and commit the changed images.
 - `local.properties` is machine-specific and git-ignored; never commit it.
 - Configuration cache stays disabled while ObjectBox 5.x is in use, and ObjectBox code generation runs through `com.android.legacy-kapt`.
 

@@ -1,3 +1,6 @@
+import com.android.build.api.variant.HasHostTestsBuilder
+import com.android.build.api.variant.HostTestBuilder
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
@@ -42,10 +45,34 @@ android {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
   }
+
+  testOptions {
+    // Compose Preview (used by the screenshot test suite) resolves layout XML and theme attributes.
+    unitTests.isIncludeAndroidResources = true
+    screenshotTests.create("screenshotTest") {
+      engineVersion = libs.versions.screenshot.get()
+      targetVariants.add("debug")
+      dependencies {
+        implementation(libs.androidx.compose.ui.tooling)
+        implementation(libs.compose.screenshot.validation.api)
+      }
+    }
+  }
 }
 
 kotlin {
   jvmToolchain(17)
+}
+
+// Compose Preview, which backs the screenshot test suite, needs Android resources packaged into a
+// test APK for every variant it registers a preview task for. Release unit tests are otherwise
+// disabled by default, so enable them here. AGP 9 hides the old `enableUnitTest` property; the
+// supported replacement is the host-task builder entry.
+androidComponents {
+  beforeVariants(selector().withBuildType("release")) { variantBuilder ->
+    val hostTests = (variantBuilder as HasHostTestsBuilder).hostTests
+    hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+  }
 }
 
 dependencies {

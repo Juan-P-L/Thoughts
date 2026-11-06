@@ -23,7 +23,6 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
 - MediaPipe Text Embedder formatting, L2 normalization, and float output for HNSW.
 - ObjectBox schema, migration, and license review.
 - Exact Hilt version and compatibility with LiteRT-LM metadata; whether to use Hilt or Koin.
-- Navigation Compose versus Navigation 3.
 - Markdown rendering approach: minimal in-house renderer versus a Compose Markdown library.
 - Exact export/import schema and versioning of the ZIP manifest.
 - Delete undo duration and whether a trash can is worth adding after the MVP.
@@ -31,8 +30,17 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
 - Whether the initial full index requires charging or only a non-low battery.
 - Reindex policy when the embedding model or chunking version changes.
 - Localization fallback behavior and the default language for first launch.
-- Screenshot testing tool (Paparazzi, Roborazzi, or Compose preview screenshots).
 - Baseline Profiles and Macrobenchmark setup for startup and frame timing.
+
+## Resolved
+
+- Navigation library: Navigation 3 `1.0.1`, not Navigation Compose. `app-navigation-shell` ships the
+  multi-back-stack shell on it (one back stack per top-level route, decorated entries, exit through
+  home) and is covered by `AppNavigationTest`. See `ARCHITECTURE.md` and `docs/technical-discovery.md`.
+- Screenshot testing tool: Compose Preview Screenshot Testing through an AGP `9.5.1` test suite,
+  engine `0.0.1-alpha17`, debug variant, references in
+  `app/src/screenshotTestDefaultDebug/reference/`. Paparazzi/Roborazzi were not needed. The suite is
+  covered by `testDebugScreenshotTestDefaultTestSuite` in the verification path.
 
 ## Later / Not MVP
 

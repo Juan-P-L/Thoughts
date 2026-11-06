@@ -1,6 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="placeholder_title">Tus notas, privadas y en el dispositivo</string>
-    <string name="placeholder_subtitle">Notas en Markdown que nunca salen de tu teléfono.</string>
-    <string name="placeholder_status">Base del proyecto: las notas, la búsqueda y la IA en el dispositivo llegan en las próximas features.</string>
+    <!-- Navegación inferior -->
+    <string name="destination_notes">Notas</string>
+    <string name="destination_transform">Transformar</string>
+    <string name="destination_ask_ai">Preguntar a la IA</string>
+
+    <!-- Notas -->
+    <string name="notes_title">Notas</string>
+    <string name="notes_new_note">Nueva nota</string>
+    <string name="notes_open_settings">Abrir ajustes</string>
+    <string name="notes_empty_title">Aún no hay notas</string>
+    <string name="notes_empty_body">Captura una idea, una lista o una nota de reunión. Todo se queda en este dispositivo.</string>
+    <string name="notes_empty_example">Por ejemplo: «Ideas para el fin de semana» con tres viñetas.</string>
+
+    <!-- Transformar -->
+    <string name="transform_title">Transformar</string>
+    <string name="transform_headline">Convierte tus notas en algo nuevo</string>
+    <string name="transform_body">Elige notas y un preset para resumir, extraer ideas clave o redactar una nota nueva. Todo se procesa en este dispositivo.</string>
+    <string name="transform_continue">Continuar</string>
+
+    <!-- Preguntar a la IA -->
+    <string name="ask_ai_title">Preguntar a la IA</string>
+    <string name="ask_ai_headline">Pregunta a tus notas</string>
+    <string name="ask_ai_body">Haz una pregunta y recibe una respuesta basada en tus propias notas. Las preguntas y las respuestas se quedan en este dispositivo.</string>
+    <string name="ask_ai_on_device">En el dispositivo</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_intro">Las opciones de configuración y datos llegan con las funciones que las gestionan.</string>
+    <string name="settings_section_ai_readiness">Estado de la IA</string>
+    <string name="settings_section_ai_readiness_body">Estado de preparación, versiones de los modelos y estado del índice.</string>
+    <string name="settings_section_models">Modelos</string>
+    <string name="settings_section_models_body">Descarga, verifica y actualiza los paquetes de modelos en el dispositivo.</string>
+    <string name="settings_section_index">Índice</string>
+    <string name="settings_section_index_body">Reindexa tus notas y revisa el estado de la indexación.</string>
+    <string name="settings_section_data">Datos</string>
+    <string name="settings_section_data_body">Exporta o importa una copia de seguridad y revisa el uso de almacenamiento.</string>
+    <string name="settings_section_appearance">Apariencia</string>
+    <string name="settings_section_appearance_body">El tema sigue al sistema. El color dinámico permanece desactivado en el MVP.</string>
+    <string name="settings_section_about">Acerca de y licencias</string>
+    <string name="settings_section_about_body">Versión de la app, licencias de los modelos y declaración de privacidad local.</string>
+
+    <!-- Pantallas anidadas -->
+    <string name="note_editor_title">Nueva nota</string>
+    <string name="note_editor_body">El editor Markdown llega en una próxima versión. Todavía no se guarda nada desde esta pantalla.</string>
+    <string name="transform_prompt_title">Prompt de transformación</string>
+    <string name="transform_prompt_body">Los presets, los prompts y la vista previa generada llegan en una próxima versión.</string>
+
+    <!-- Acciones compartidas -->
+    <string name="action_back">Atrás</string>
 </resources>

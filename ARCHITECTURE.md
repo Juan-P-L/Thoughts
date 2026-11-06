@@ -26,6 +26,34 @@ Dependency direction: `ui` -> `feature` -> `domain` <- `data` / `ai`. `domain` m
 `data`, `ai`, or the Android framework. `ui` never talks to ObjectBox, LiteRT-LM, or MediaPipe
 directly.
 
+## Navigation Shell
+
+- `NavigationKeys.kt` (root package) owns every route key: top-level `Notes`, `Transform`, `AskAi`
+  and nested `Settings`, `NoteEditor`, `TransformPrompt`, all `@Serializable data object`s
+  implementing `NavKey`.
+- `Navigation.kt` hosts `ThoughtsApp()`, `rememberAppNavigationState()` and `AppNavigator`.
+  - One `rememberNavBackStack(route)` exists per top-level route; nested destinations are pushed on
+    the back stack of the destination that owns them.
+  - The selected top-level route is persisted as a saveable index, not as a `NavKey` (the keys are
+    not bundle-saveable on their own).
+  - Entries are produced with `rememberDecoratedNavEntries` decorated by
+    `rememberSaveableStateHolderNavEntryDecorator` and `rememberViewModelStoreNavEntryDecorator`, so
+    each destination keeps saveable state and ViewModels across tab switches, rotation and process
+    death.
+  - Visible entries are the start route plus the selected route ("exit through home"): back pops a
+    nested entry, back on Transform/Ask AI selects Notes, and back on the Notes root does nothing so
+    the system exits the app. `NavDisplay(onBack = ...)` owns the back dispatch.
+- `ui/shell/AppBottomBar.kt` is the only bottom-navigation surface and contains exactly `Notes`,
+  `Transform` and `Ask AI`, in that order. Settings is never a bottom-bar item; it is pushed from the
+  Notes top app bar. Icons are local vector drawables, not an icon library.
+- Insets: the root `Scaffold` uses `contentWindowInsets = WindowInsets(0.dp)` and its bottom bar owns
+  the navigation-bar inset; every destination screen owns its own `Scaffold` and top app bar, which
+  handles the status-bar inset. Do not add a second bottom inset or wrap the shell in
+  `safeDrawingInsetsPadding`. `MainActivity` sets `window.isNavigationBarContrastEnforced = false`
+  after `enableEdgeToEdge()`.
+- Screens stay in `ui/<area>/*Screen.kt` and are stateless placeholders in this slice; no ViewModel,
+  repository, domain, or AI type is introduced by the shell.
+
 ## Runtime Boundaries
 
 - ObjectBox is the single local database. DataStore holds small preferences only.
@@ -68,5 +96,13 @@ directly.
 
 - Unit tests: `./gradlew testDebugUnitTest`.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
+- Screenshot tests: `./gradlew updateDebugScreenshotTestDefaultTestSuite` regenerates references
+  under `app/src/screenshotTestDefaultDebug/reference/`, and
+  `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against them. The suite uses Compose
+  Preview Screenshot Testing through the AGP `screenshotTest` test suite, debug variant only, with
+  engine `0.0.1-alpha17`. Release unit tests are enabled in `app/build.gradle.kts` because Compose
+  Preview registers a release preview task and AGP 9 disables release unit tests by default; AGP 9
+  hides the old `enableUnitTest` property, so the host-test builder entry is used instead.
+- Static analysis: `./gradlew :app:lintDebug`.
 - Standard gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` and must never start a
   long-running process.

@@ -13,6 +13,10 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
 
     enableEdgeToEdge()
-    setContent { ThoughtsTheme { MainNavigation() } }
+    // enableEdgeToEdge() turns contrast enforcement on. The app draws its own bottom bar to the
+    // screen edge, so the system scrim would double the navigation bar background.
+    window.isNavigationBarContrastEnforced = false
+
+    setContent { ThoughtsTheme { ThoughtsApp() } }
   }
 }

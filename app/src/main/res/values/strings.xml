@@ -1,7 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Thoughts</string>
-    <string name="placeholder_title">Your notes, private and on-device</string>
-    <string name="placeholder_subtitle">Markdown notes that never leave your phone.</string>
-    <string name="placeholder_status">Project baseline: notes, search and on-device AI arrive in the next features.</string>
+
+    <!-- Bottom navigation -->
+    <string name="destination_notes">Notes</string>
+    <string name="destination_transform">Transform</string>
+    <string name="destination_ask_ai">Ask AI</string>
+
+    <!-- Notes -->
+    <string name="notes_title">Notes</string>
+    <string name="notes_new_note">New note</string>
+    <string name="notes_open_settings">Open settings</string>
+    <string name="notes_empty_title">No notes yet</string>
+    <string name="notes_empty_body">Capture a thought, a list, or a meeting note. Everything stays on this device.</string>
+    <string name="notes_empty_example">For example: “Ideas for the weekend” with three bullet points.</string>
+
+    <!-- Transform -->
+    <string name="transform_title">Transform</string>
+    <string name="transform_headline">Turn notes into something new</string>
+    <string name="transform_body">Choose notes and a preset to summarize, pull out key insights, or draft a new note. Everything is processed on this device.</string>
+    <string name="transform_continue">Continue</string>
+
+    <!-- Ask AI -->
+    <string name="ask_ai_title">Ask AI</string>
+    <string name="ask_ai_headline">Ask your notes</string>
+    <string name="ask_ai_body">Ask a question and get an answer grounded in your own notes. Questions and answers stay on this device.</string>
+    <string name="ask_ai_on_device">On-device</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_intro">Setup and data options arrive with the features that own them.</string>
+    <string name="settings_section_ai_readiness">AI readiness</string>
+    <string name="settings_section_ai_readiness_body">Readiness state, model versions, and index status.</string>
+    <string name="settings_section_models">Models</string>
+    <string name="settings_section_models_body">Download, verify, and update the on-device model packs.</string>
+    <string name="settings_section_index">Index</string>
+    <string name="settings_section_index_body">Reindex your notes and review indexing state.</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_section_data_body">Export or import a backup and review storage use.</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_appearance_body">The theme follows the system. Dynamic color stays off in the MVP.</string>
+    <string name="settings_section_about">About and licenses</string>
+    <string name="settings_section_about_body">App version, model licenses, and the local-only privacy statement.</string>
+
+    <!-- Nested placeholders -->
+    <string name="note_editor_title">New note</string>
+    <string name="note_editor_body">The Markdown editor arrives in a later feature. Nothing is saved from this screen yet.</string>
+    <string name="transform_prompt_title">Transform prompt</string>
+    <string name="transform_prompt_body">Presets, prompts, and the generated preview arrive in a later feature.</string>
+
+    <!-- Shared actions -->
+    <string name="action_back">Back</string>
 </resources>

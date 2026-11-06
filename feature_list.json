@@ -35,14 +35,27 @@
     "depends_on": [
       "bootstrap-android-project"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Compose UI test navigates to every destination.",
       "Back navigation returns to the previous screen.",
       "Screenshot test covers the empty shell."
     ],
-    "evidence": [],
-    "notes": "Three primary destinations plus Settings; editor and transform prompt are nested screens. See DESIGN.md."
+    "evidence": [
+      "2026-11-06: ./init.sh -> 'Baseline verification passed.' (assembleDebug green).",
+      "2026-11-06: ./gradlew :app:assembleDebug :app:testDebugUnitTest -> BUILD SUCCESSFUL.",
+      "2026-11-06: ./gradlew :app:connectedDebugAndroidTest on Thoughts_Test(AVD) API 37 -> BUILD SUCCESSFUL; AppNavigationTest tests=7 failures=0 (launch/Notes, tab switching, Settings push/pop, New note push/pop, Continue push/pop, system back from Transform, activity recreation).",
+      "2026-11-06: ./gradlew :app:updateDebugScreenshotTestDefaultTestSuite -> 5 references generated at app/src/screenshotTestDefaultDebug/reference/; :app:testDebugScreenshotTestDefaultTestSuite -> SUCCESS (5 passed, 0 failed).",
+      "2026-11-06: ./gradlew :app:lintDebug -> 0 errors, 11 warnings (pre-existing dependency/backup/mipmap warnings).",
+      "2026-11-06: manual ADB checks: tabs, Settings/nested back, back from Transform and Ask AI -> Notes, back from Notes -> launcher, landscape state retention, es locale, 320 dp width; artifacts at docs/artifacts/app-navigation-shell/.",
+      "2026-11-06: screenshot task names confirmed: updateDebugScreenshotTestDefaultTestSuite / testDebugScreenshotTestDefaultTestSuite (references under app/src/screenshotTestDefaultDebug/reference/).",
+      "2026-11-06 (validator repair): off-palette Material containers removed. Secondary container roles now map to primaryContainer/onPrimaryContainer in both schemes; AppBottomBar passes explicit NavigationBarItemDefaults.colors (primaryContainer indicator, onPrimaryContainer selected icon, primary selected label, onSurfaceVariant unselected); the Ask AI On-device badge uses the DESIGN.md ai-badge tokens (surfaceContainerHigh + tertiary).",
+      "2026-11-06 (validator repair): all five screenshot references regenerated with updateDebugScreenshotTestDefaultTestSuite and testDebugScreenshotTestDefaultTestSuite passes; pixel audit counts 0 pixels of #E8DEF8, #4A4458, #FFD8E4 and #31111D in every reference and confirms #00855D/#00513A indicators (54,520/54,509 px) plus #E2E7FF/#006194 AI badge (16,951/1,002 px).",
+      "2026-11-06 (validator repair): 320 dp + 1.3x manual check on Thoughts_Test at wm size 840x2424 and font_scale 1.3 in English and Spanish. Bottom-bar labels are single-line 55 px inside the 80 dp bar (TextOverflow.Ellipsis, full label retained in semantics); no clipping or system-bar overlap; Settings list scrolls below its app bar. Artifacts: notes-320dp-1.3x-en.png, notes-320dp-1.3x-es.png, ask-ai-320dp-1.3x-es.png, settings-320dp-1.3x-es.png. Emulator restored to wm size reset, font_scale 1.0, en-US, light theme, portrait.",
+      "2026-11-06 (validator repair): assembleDebug, update/testDebugScreenshotTestDefaultTestSuite, connectedDebugAndroidTest (AppNavigationTest tests=7 failures=0 errors=0), testDebugUnitTest, lintDebug (0 errors, 11 warnings) and ./init.sh all green after the repair.",
+      "2026-11-07 (validator): independent acceptance. Re-ran init.sh, assembleDebug, testDebugUnitTest (1 test, 0 failures), connectedDebugAndroidTest (AppNavigationTest tests=7 failures=0 errors=0), testDebugScreenshotTestDefaultTestSuite (5 preview cases, diffPercentage 0.0) and lintDebug (0 errors, 11 pre-existing warnings). Independent pixel audit of the 5 references and 13 device artifacts found 0 px of #E8DEF8, #4A4458, #FFD8E4, #31111D; emerald #00855D/#00513A indicators and #E2E7FF/#006194 AI badge present. Reproduced the 320 dp (wm size 840x2424) + 1.3x font-scale check in ENGLISH and Spanish with no clipping or system-bar overlap; emulator restored afterwards. APK re-inspected: allowBackup=false, no INTERNET, no configChanges/screenOrientation. Verdict: accept."
+    ],
+    "notes": "Three primary destinations (Notes, Transform, Ask AI) plus nested Settings, editor and transform-prompt screens; Settings is never in the bottom bar. Navigation 3 1.0.1 multiple-back-stacks recipe with decorated entries and 'exit through home'. Deviation: rememberNavKey does not exist in 1.0.1, so the selected top-level route is a saveable index. Icons are six local vector drawables (no icon dependency). Compose Preview Screenshot Testing via the AGP test suite (debug variant, engine 0.0.1-alpha17); release unit tests enabled through HasHostTestsBuilder because AGP 9 hides enableUnitTest. Bottom-bar labels are single-line with ellipsis at 320 dp and 1.3x font scale; secondary container roles map to the emerald primaryContainer pair and the Ask AI badge uses surfaceContainerHigh + tertiary, so Material baseline lavender/pink never renders. See docs/specs/app-navigation-shell.md and ARCHITECTURE.md."
   },
   {
     "id": "objectbox-domain-storage",

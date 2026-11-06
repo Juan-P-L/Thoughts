@@ -4,7 +4,20 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 /**
- * Navigation destinations. Only the placeholder destination exists in the bootstrap slice; the
- * Notes, Transform, Ask AI and Settings destinations are added by the app-shell feature.
+ * Navigation destinations for the app shell.
+ *
+ * The three top-level destinations own a back stack each and are the only destinations shown in
+ * the bottom navigation bar. Nested destinations are pushed on the back stack of the top-level
+ * destination that started them.
  */
-@Serializable data object Main : NavKey
+@Serializable data object Notes : NavKey
+
+@Serializable data object Transform : NavKey
+
+@Serializable data object AskAi : NavKey
+
+@Serializable data object Settings : NavKey
+
+@Serializable data object NoteEditor : NavKey
+
+@Serializable data object TransformPrompt : NavKey

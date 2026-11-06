@@ -12,6 +12,11 @@ private val LightColorScheme = lightColorScheme(
   primaryContainer = PrimaryContainerLight,
   onPrimaryContainer = OnPrimaryContainerLight,
   secondary = SecondaryLight,
+  // Material components such as NavigationBar default to the secondary container pair. DESIGN.md has
+  // no separate secondary container colour; it assigns the selected/filled state to the primary
+  // container pair, so reuse those tokens instead of exposing Material's default purple palette.
+  secondaryContainer = PrimaryContainerLight,
+  onSecondaryContainer = OnPrimaryContainerLight,
   tertiary = TertiaryLight,
   onTertiary = OnTertiaryLight,
   background = BackgroundLight,
@@ -34,6 +39,10 @@ private val DarkColorScheme = darkColorScheme(
   primaryContainer = PrimaryContainerDark,
   onPrimaryContainer = OnPrimaryContainerDark,
   secondary = SecondaryDark,
+  // Reuse the emerald container pair, as in the light scheme: DESIGN.md reserves the selected state
+  // for primary tokens and defines no separate secondary container colour.
+  secondaryContainer = PrimaryContainerDark,
+  onSecondaryContainer = OnPrimaryContainerDark,
   tertiary = TertiaryDark,
   onTertiary = OnTertiaryDark,
   background = BackgroundDark,

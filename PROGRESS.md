@@ -5,10 +5,11 @@
 - Repository root: `D:\Documents_main\Academico\Cursos\AntonioLeiva\AI_Expert\Thoughts_V2\my_thoughts`
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `./gradlew testDebugUnitTest` and `./gradlew connectedDebugAndroidTest` with an emulator running
-- Current accepted feature: `bootstrap-android-project` (independent validation, `2026-11-06`)
-- Current next ready feature: `app-navigation-shell`
+- Current accepted feature: `app-navigation-shell` (independent validation, `2026-11-07`); earlier: `bootstrap-android-project` (`2026-11-06`)
+- Current implemented feature: none awaiting validation
+- Current next ready feature: `objectbox-domain-storage` (no spec yet)
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
-- Last verified at: `2026-11-06`
+- Last verified at: `2026-11-07`
 
 ## Stack As Built
 
@@ -18,6 +19,42 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 007
+
+- Date: `2026-11-07`
+- Goal: Independently validate `app-navigation-shell` after the `revise` repairs and persist acceptance.
+- Completed: validator re-ran the full chain and returned `accept`; `feature_list.json` moved to `accepted` with the independent evidence; orchestrator commit prepared.
+- Verification run: `./init.sh` (Git Bash), `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:connectedDebugAndroidTest`, `:app:testDebugScreenshotTestDefaultTestSuite`, `:app:lintDebug`, independent pixel audit, 320 dp + 1.3x reproduction in English and Spanish, APK `aapt2` re-inspection.
+- Evidence captured: `AppNavigationTest` `tests=7 failures=0 errors=0` on `emulator-5554` (API 37); screenshot suite 5/5 with `diffPercentage 0.0`; lint 0 errors / 11 pre-existing warnings; 0 px of the baseline lavender/pink roles in all references and artifacts; APK still `allowBackup=false` with no `INTERNET` and no `configChanges`/`screenOrientation`.
+- Files or artifacts updated: `feature_list.json`, `PROGRESS.md`.
+- Known risk or unresolved issue: screenshot tooling pins experimental `0.0.1-alpha17`; the Spanish bottom-bar label ellipsizes at 320 dp / 1.3x by design (full label stays in semantics).
+- Next best step: plan and implement `objectbox-domain-storage`.
+
+### Session 006
+
+- Date: `2026-11-06`
+- Goal: Repair the two `revise` findings from independent validation of `app-navigation-shell` and re-run the full self-verification chain.
+- Completed: replaced the off-palette Material defaults. `secondaryContainer`/`onSecondaryContainer` now map to the DESIGN.md primary-container pair in both schemes, `AppBottomBar` passes explicit `NavigationBarItemDefaults.colors` (emerald indicator and selected label, `onSurfaceVariant` unselected contents), and the Ask AI "On-device" badge uses the documented AI-badge tokens (`surfaceContainerHigh` fill + `tertiary` content) instead of the undefined `tertiaryContainer` pair. Bottom-bar labels are single-line with `TextOverflow.Ellipsis` so the full `Preguntar a la IA` label no longer wraps at 320 dp / 1.3x; the full string stays in the semantics tree. `SettingsScreen` now passes scaffold insets through `LazyColumn` `contentPadding` + `consumeWindowInsets` rather than a parent `Modifier.padding`. Regenerated all five screenshot references and every device artifact that showed the bottom bar or the AI badge.
+- Verification run: `.\gradlew.bat :app:assembleDebug`; `:app:updateDebugScreenshotTestDefaultTestSuite`; `:app:testDebugScreenshotTestDefaultTestSuite`; `:app:connectedDebugAndroidTest`; `:app:testDebugUnitTest`; `:app:lintDebug`; `./init.sh` via Git Bash (`C:\Program Files\Git\bin\bash.exe`).
+- Evidence captured: all commands exited 0; screenshot comparison passed with the regenerated references; `AppNavigationTest` `tests="7" failures="0" errors="0"` on `Thoughts_Test(AVD) - 17`; lint `0 errors, 11 warnings`; `init.sh` printed "Baseline verification passed.". A pixel audit of the five reference PNGs counted 0 pixels of `#E8DEF8`, `#4A4458`, `#FFD8E4` or `#31111D`, and confirmed the emerald indicator (`#00855D` light / `#00513A` dark: 54,520 / 54,509 px) plus the AI badge (`#E2E7FF` 16,951 px and `#006194` 1,002 px).
+- 1.3x / 320 dp check: `adb shell wm size 840x2424` (320 dp at 420 dpi) + `adb shell settings put system font_scale 1.3`, English (`en-US`) and Spanish (`es-ES` via `cmd locale set-app-locales`). All three bottom-bar labels are single-line 55 px tall inside the 80 dp bar (`Notes`/`Notas`, `Transform`/`Transformar`, `Ask AI`/`Preguntar a…` visually ellipsized with the full label in semantics); no overlap with the status or gesture-navigation bars, and the Settings list still scrolls below its app bar. Artifacts: `docs/artifacts/app-navigation-shell/notes-320dp-1.3x-en.png`, `notes-320dp-1.3x-es.png`, `ask-ai-320dp-1.3x-es.png`, `settings-320dp-1.3x-es.png`. Emulator restored to `wm size reset`, `font_scale 1.0`, `en-US`, light theme, portrait and re-verified.
+- Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/ui/theme/Theme.kt`, `ui/shell/AppBottomBar.kt`, `ui/askai/AskAiScreen.kt`, `ui/settings/SettingsScreen.kt`, `app/src/screenshotTestDefaultDebug/reference/**`, `docs/artifacts/app-navigation-shell/**`, `docs/specs/app-navigation-shell.md`, `PROGRESS.md`, `feature_list.json`.
+- Known risk or unresolved issue: the Spanish bottom-bar label truncates visually to `Preguntar a…` at 320 dp / 1.3x; the full label remains the accessible name and the destination title is shown on the screen, matching DESIGN.md's truncation rule. Screenshot tooling still pins the experimental `0.0.1-alpha17` engine.
+- Next best step: independent re-validation of `app-navigation-shell`; after acceptance, implement `objectbox-domain-storage`.
+
+### Session 005
+
+- Date: `2026-11-06`
+- Goal: Implement `app-navigation-shell` from `docs/specs/app-navigation-shell.md`.
+- Completed: replaced the single placeholder destination with `ThoughtsApp()`: six route keys (`Notes`, `Transform`, `AskAi`, `Settings`, `NoteEditor`, `TransformPrompt`), one `rememberNavBackStack` per top-level route, saveable selected-route index, decorated entries with saveable-state and ViewModelStore decorators, "exit through home" back behavior, and `AppBottomBar` with exactly Notes/Transform/Ask AI. Added the six placeholder screens (`ui/notes`, `ui/transform`, `ui/askai`, `ui/settings`) with screen `testTag`s and a `notes_new_note` FAB tag, deleted `ui/placeholder` and its test, added English/Spanish copy and six local vector drawables, set `window.isNavigationBarContrastEnforced = false`, and configured Compose Preview Screenshot Testing (AGP test suite, debug variant, `0.0.1-alpha17`).
+- Verification run: `./init.sh`; `./gradlew :app:assembleDebug`; `:app:testDebugUnitTest`; `:app:connectedDebugAndroidTest` (on `Thoughts_Test` AVD, API 37); `:app:updateDebugScreenshotTestDefaultTestSuite`; `:app:testDebugScreenshotTestDefaultTestSuite`; `:app:lintDebug`; manual ADB checks for tabs, nested push/pop, back-to-Notes, back-exit, landscape state retention, Spanish locale and 320 dp width.
+- Evidence captured: all Gradle commands exited `0`; instrumented `AppNavigationTest` reports `tests="7" failures="0"` (launch/Notes, tab switching, Settings push/pop, FAB push/pop, Continue push/pop, system back from Transform, activity recreation); screenshot suite reports 5 passed / 0 failed and comparison passes with references at `app/src/screenshotTestDefaultDebug/reference/`; lint reports `0 errors, 11 warnings` (all pre-existing dependency/backup/mipmap warnings); `init.sh` prints "Baseline verification passed."; artifacts at `docs/artifacts/app-navigation-shell/` (`notes-light`, `notes-dark`, `transform`, `ask-ai`, `settings`, `notes-spanish`, `notes-320dp`, `notes-rotated`, `transform-prompt-rotated`).
+- Deviations recorded in the spec: `rememberNavKey` does not exist in Navigation 3 `1.0.1`, so the selected route is a saveable index; exact screenshot task names are `updateDebugScreenshotTestDefaultTestSuite` / `testDebugScreenshotTestDefaultTestSuite`; AGP 9 hides `enableUnitTest`, so release unit tests are enabled through `HasHostTestsBuilder.hostTests[HostTestBuilder.UNIT_TEST_TYPE]`.
+- Verification coverage note: this repository has no persistent UI E2E harness (no UI Automator/Appium, and `init.sh` must stay non-blocking). The user-visible navigation flow is covered by the instrumented Compose navigation test plus the screenshot suite, which is the strongest available coverage for this slice.
+- Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/{Navigation,NavigationKeys,MainActivity}.kt`, `app/src/main/kotlin/com/thoughts/app/ui/{shell,notes,transform,askai,settings}/**`, `app/src/main/res/values{,-es}/strings.xml`, `app/src/main/res/drawable/ic_*.xml`, `app/src/androidTest/kotlin/com/thoughts/app/navigation/AppNavigationTest.kt`, `app/src/screenshotTest/kotlin/com/thoughts/app/ui/AppShellScreenshotTest.kt`, `app/src/screenshotTestDefaultDebug/reference/**`, `app/build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `docs/artifacts/app-navigation-shell/**`, `docs/specs/app-navigation-shell.md`, `ARCHITECTURE.md`, `AGENTS.md`, `docs/technical-discovery.md`, `docs/risks-and-open-questions.md`, `PROGRESS.md`, `feature_list.json`.
+- Known risk or unresolved issue: screenshot releases pin an experimental `0.0.1-alpha17` tool; if AGP changes the preview task behavior or the engine version becomes unavailable, the sanctioned Dropshots fallback is still open. No product/domain risk was introduced; no permission, network, backup or telemetry change.
+- Next best step: independent validation of `app-navigation-shell`; after acceptance, implement `objectbox-domain-storage`.
 
 ### Session 004
 

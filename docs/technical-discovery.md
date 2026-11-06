@@ -13,7 +13,7 @@
 | Concern | Decision | Notes |
 | --- | --- | --- |
 | UI | Jetpack Compose + Material 3 | Compose BOM, Material 3, dynamic color optional. |
-| Navigation | Navigation 3 | Adopted at bootstrap from the official `empty-activity` template (`androidx.navigation3` `1.0.1`). Supersedes the earlier Navigation Compose decision. |
+| Navigation | Navigation 3 | Adopted at bootstrap from the official `empty-activity` template (`androidx.navigation3` `1.0.1`). Supersedes the earlier Navigation Compose decision. `app-navigation-shell` implements the multiple-back-stacks recipe: one `rememberNavBackStack` per top-level route (Notes, Transform, Ask AI), saveable-state and ViewModelStore entry decorators, and "exit through home". The selected route is stored as a saveable index because `NavKey` is not bundle-saveable; `rememberNavKey` does not exist in `1.0.1`. Settings and the editor/prompt placeholders are nested routes, never bottom-bar items. |
 | Architecture | MVVM + unidirectional data flow | Immutable UI state, `StateFlow`, use cases for AI, indexing, and retrieval. |
 | DI | Hilt | Standard Android integration; confirm version compatibility with LiteRT-LM metadata. |
 | Persistence | ObjectBox | Notes, tags, chunks, embeddings, AI jobs, model packs, provenance, local metrics. Kotlin annotations and reactive Flow queries. |
@@ -151,7 +151,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
-- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources).
+- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings.
 - Instrumented tests on emulator; a small acceptance suite on the reference device.
 - Network assertion: an OkHttp interceptor or a strict no-network test confirms that AI actions make no requests.
 - Retrieval evaluation: 20-30 bilingual questions with expected source notes; measure recall@k, source precision, and groundedness. Compare lexical-only, semantic-only, and hybrid.
