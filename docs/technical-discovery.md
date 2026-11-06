@@ -13,7 +13,7 @@
 | Concern | Decision | Notes |
 | --- | --- | --- |
 | UI | Jetpack Compose + Material 3 | Compose BOM, Material 3, dynamic color optional. |
-| Navigation | Navigation Compose | Stable and sufficient for phone flows; Navigation 3 can be evaluated later. |
+| Navigation | Navigation 3 | Adopted at bootstrap from the official `empty-activity` template (`androidx.navigation3` `1.0.1`). Supersedes the earlier Navigation Compose decision. |
 | Architecture | MVVM + unidirectional data flow | Immutable UI state, `StateFlow`, use cases for AI, indexing, and retrieval. |
 | DI | Hilt | Standard Android integration; confirm version compatibility with LiteRT-LM metadata. |
 | Persistence | ObjectBox | Notes, tags, chunks, embeddings, AI jobs, model packs, provenance, local metrics. Kotlin annotations and reactive Flow queries. |

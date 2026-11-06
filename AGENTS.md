@@ -18,11 +18,20 @@ Read optional docs only when relevant:
 
 ## Current Stack
 
-- Kotlin and Jetpack Compose, Material 3, `minSdk 29`.
+- Kotlin and Jetpack Compose, Material 3, `minSdk 29`, single `:app` module (`com.thoughts.app`).
+- AGP `9.5.1`, Gradle `9.9.0`, built-in Kotlin `2.3.20`, Hilt `2.60.1` through KSP, ObjectBox `5.4.2`, Navigation 3.
 - LiteRT-LM with Gemma 3 1B IT INT4 QAT for generation.
 - MediaPipe Text Embedder with EmbeddingGemma 300M for embeddings.
 - ObjectBox with HNSW for storage and vector search.
 - No backend, accounts, sync, or cloud AI.
+- Package boundaries and build constraints are recorded in `ARCHITECTURE.md`.
+
+## Build And Verification
+
+- Baseline gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` and never starts long-running processes.
+- Unit tests: `./gradlew testDebugUnitTest`. Instrumented tests: `./gradlew connectedDebugAndroidTest` (needs a running emulator).
+- `local.properties` is machine-specific and git-ignored; never commit it.
+- Configuration cache stays disabled while ObjectBox 5.x is in use, and ObjectBox code generation runs through `com.android.legacy-kapt`.
 
 ## Skill Loading
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Thoughts</string>
+    <string name="placeholder_title">Your notes, private and on-device</string>
+    <string name="placeholder_subtitle">Markdown notes that never leave your phone.</string>
+    <string name="placeholder_status">Project baseline: notes, search and on-device AI arrive in the next features.</string>
+</resources>

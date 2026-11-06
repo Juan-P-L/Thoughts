@@ -102,6 +102,10 @@ HNSW is approximate; recall depends on parameters and data distribution. Mitigat
 ### Two Native AI Runtimes
 LiteRT-LM and MediaPipe Text Embedder are separate native stacks. Mitigation: isolate each behind an interface, initialize off the main thread, and test their coexistence on the reference device.
 
+### MediaPipe Pulls a Telemetry Transport Stack
+`com.google.mediapipe:tasks-text` brings in `com.google.android.datatransport:transport-runtime`/`transport-backend-cct` and `com.google.firebase:firebase-encoders`. That is a telemetry-capable stack in an app that promises no analytics and no telemetry.
+Mitigation: the merged manifest strips `android.permission.INTERNET` with `tools:node="remove"`, so the stack cannot upload anything. When `embedding-pipeline` runs and `model-pack-download` reintroduces `INTERNET`, decide explicitly: exclude the `com.google.android.datatransport` group, disable its transport, or prove with a network assertion test that no events are emitted.
+
 ### Data Loss Without Cloud Backup
 The app is local-only; a lost device or cleared data loses notes unless the user exported. Mitigation: prominent export/import, clear backup guidance, and no misleading sync affordances.
 

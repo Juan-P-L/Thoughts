@@ -1,0 +1,43 @@
+package com.thoughts.app.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Light scheme, from DESIGN.md
+internal val PrimaryLight = Color(0xFF006948)
+internal val OnPrimaryLight = Color(0xFFFFFFFF)
+internal val PrimaryContainerLight = Color(0xFF00855D)
+internal val OnPrimaryContainerLight = Color(0xFFF5FFF7)
+internal val SecondaryLight = Color(0xFF006C4E)
+internal val TertiaryLight = Color(0xFF006194)
+internal val OnTertiaryLight = Color(0xFFFFFFFF)
+internal val BackgroundLight = Color(0xFFFAF8FF)
+internal val SurfaceLight = Color(0xFFFAF8FF)
+internal val SurfaceContainerLowLight = Color(0xFFF2F3FF)
+internal val SurfaceContainerLight = Color(0xFFEAEDFF)
+internal val SurfaceContainerHighLight = Color(0xFFE2E7FF)
+internal val OnSurfaceLight = Color(0xFF131B2E)
+internal val OnSurfaceVariantLight = Color(0xFF3D4A42)
+internal val OutlineLight = Color(0xFF6D7A72)
+internal val OutlineVariantLight = Color(0xFFBCCAC0)
+internal val ErrorLight = Color(0xFFBA1A1A)
+internal val OnErrorLight = Color(0xFFFFFFFF)
+
+// Dark scheme, from DESIGN.md
+internal val PrimaryDark = Color(0xFF68DBA9)
+internal val OnPrimaryDark = Color(0xFF003825)
+internal val PrimaryContainerDark = Color(0xFF00513A)
+internal val OnPrimaryContainerDark = Color(0xFF9CF7C7)
+internal val SecondaryDark = Color(0xFF68DBA9)
+internal val TertiaryDark = Color(0xFF93CCFF)
+internal val OnTertiaryDark = Color(0xFF001D31)
+internal val BackgroundDark = Color(0xFF0F172A)
+internal val SurfaceDark = Color(0xFF0F172A)
+internal val SurfaceContainerLowDark = Color(0xFF17203A)
+internal val SurfaceContainerDark = Color(0xFF1E293B)
+internal val SurfaceContainerHighDark = Color(0xFF334155)
+internal val OnSurfaceDark = Color(0xFFE2E8F0)
+internal val OnSurfaceVariantDark = Color(0xFF94A3B8)
+internal val OutlineDark = Color(0xFF8899A6)
+internal val OutlineVariantDark = Color(0xFF3D4A56)
+internal val ErrorDark = Color(0xFFFFB4AB)
+internal val OnErrorDark = Color(0xFF690005)

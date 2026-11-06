@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "Repository: $(pwd)"
-echo "Harness status: pre-bootstrap"
+# Android Studio can export ANDROID_PREFS_ROOT next to ANDROID_HOME. AGP 9 treats that combination as
+# a hard configuration error, so clear the deprecated variable before any Gradle call.
+unset ANDROID_PREFS_ROOT || true
 
-if [ -x "./gradlew" ]; then
+echo "Repository: $(pwd)"
+
+if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.properties" ]; then
+  GRADLE=(./gradlew)
+  if [ ! -x "./gradlew" ]; then
+    # Windows checkouts often lose the executable bit; fall back to invoking the script explicitly.
+    GRADLE=(bash ./gradlew)
+  fi
+
   echo "Android wrapper found. Running baseline verification."
-  ./gradlew --version
-  ./gradlew assembleDebug
+  "${GRADLE[@]}" --version
+  "${GRADLE[@]}" assembleDebug
   echo "Baseline verification passed."
 else
   echo "Application stack is not initialized yet."

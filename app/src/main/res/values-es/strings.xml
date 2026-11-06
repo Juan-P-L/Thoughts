@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="placeholder_title">Tus notas, privadas y en el dispositivo</string>
+    <string name="placeholder_subtitle">Notas en Markdown que nunca salen de tu teléfono.</string>
+    <string name="placeholder_status">Base del proyecto: las notas, la búsqueda y la IA en el dispositivo llegan en las próximas features.</string>
+</resources>

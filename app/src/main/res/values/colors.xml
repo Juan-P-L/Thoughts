@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the launch window aligned with the Compose light theme (DESIGN.md background). -->
+    <color name="window_background">#FAF8FF</color>
+</resources>

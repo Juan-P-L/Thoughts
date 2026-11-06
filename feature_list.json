@@ -5,14 +5,27 @@
     "title": "Bootstrap the Android project",
     "user_visible_behavior": "A debug APK builds and launches a Compose screen with the project dependencies and minimum SDK configured.",
     "depends_on": [],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "./gradlew assembleDebug succeeds.",
       "App launches on the emulator and shows a placeholder Thoughts screen.",
       "./init.sh runs the baseline without error."
     ],
-    "evidence": [],
-    "notes": "Kotlin, Jetpack Compose, Material 3, Hilt, ObjectBox, LiteRT-LM, MediaPipe Tasks. minSdk 29. See docs/technical-discovery.md."
+    "evidence": [
+      "2026-11-06: ./gradlew assembleDebug -> BUILD SUCCESSFUL, app/build/outputs/apk/debug/app-debug.apk produced.",
+      "2026-11-06: aapt2 dump badging -> package name='com.thoughts.app', minSdkVersion:'29', targetSdkVersion:'37'.",
+      "2026-11-06: :app:dependencies resolves ObjectBox 5.4.2, LiteRT-LM 0.19.1, MediaPipe tasks-text 1.2.2, Hilt 2.60.1, WorkManager 2.12.0, DataStore 1.3.0, kotlinx-serialization-json 1.12.0, Navigation 3 1.0.1.",
+      "2026-11-06: adb install on Thoughts_Test AVD + am start com.thoughts.app/.MainActivity -> placeholder screen rendered without crash.",
+      "2026-11-06: ./gradlew testDebugUnitTest and connectedDebugAndroidTest -> BUILD SUCCESSFUL (ThoughtsShapesTest, PlaceholderScreenTest).",
+      "2026-11-06: ./init.sh -> 'Baseline verification passed.'",
+      "2026-11-06 (validator repair): merged manifest and APK show android:allowBackup=false with android:dataExtractionRules packaged; res/xml/backup_rules.xml deleted as unused.",
+      "2026-11-06 (validator repair): android.permission.INTERNET stripped with tools:node=remove after the MediaPipe datatransport chain requested it; APK permissions are WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE and the dynamic-receiver permission only.",
+      "2026-11-06 (validator repair): ./init.sh, testDebugUnitTest (1 test) and connectedDebugAndroidTest (1 test) rerun with --rerun-tasks -> BUILD SUCCESSFUL; app relaunched with no crash-buffer entries.",
+      "2026-11-06 (validator): independent re-run of init.sh, assembleDebug --rerun-tasks, testDebugUnitTest, connectedDebugAndroidTest, lintDebug, aapt2 badging/xmltree and ADB cold launch -> verdict accept.",
+      "2026-11-06 (validator follow-up): data_extraction_rules excludes device_root/device_database/device_file/device_sharedpref in both cloud-backup and device-transfer; windowSoftInputMode moved to MainActivity; PlaceholderScreenTest resolves strings from resources; values-night theme/colors added; unused hilt-navigation-compose removed; screenshots stored at docs/artifacts/bootstrap-android-project/placeholder-en.png and placeholder-dark.png.",
+      "2026-11-06 (validator follow-up): assembleDebug, testDebugUnitTest (1 test, 0 failures), connectedDebugAndroidTest (1 test, 0 failures), lintDebug (0 errors) and init.sh rerun green; APK still has no INTERNET and reports allowBackup=false."
+    ],
+    "notes": "Kotlin, Jetpack Compose, Material 3, Hilt, ObjectBox, LiteRT-LM, MediaPipe Tasks. minSdk 29. Implemented with AGP 9.5.1/Gradle 9.9.0/built-in Kotlin 2.3.20 from the android create empty-activity template. Deviations: Navigation 3 instead of Navigation Compose, configuration cache disabled for ObjectBox 5.x, ObjectBox codegen via com.android.legacy-kapt, init.sh clears ANDROID_PREFS_ROOT. Auto Backup is disabled (allowBackup=false + dataExtractionRules excluding every supported domain, including device_*) and android.permission.INTERNET is stripped because the MediaPipe chain pulls a telemetry transport library. Cross-platform transfer is not configured while there is no non-Android counterpart; if one is added, it must exclude the same domains. Independently accepted by the validator on 2026-11-06. See docs/specs/bootstrap-android-project.md, ARCHITECTURE.md and docs/risks-and-open-questions.md."
   },
   {
     "id": "app-navigation-shell",

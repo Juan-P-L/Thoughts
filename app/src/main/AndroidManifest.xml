@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        The MediaPipe Tasks dependency chain pulls com.google.android.datatransport:transport-backend-cct,
+        which requests android.permission.INTERNET. This slice makes no network calls, so the permission
+        is stripped from the merged manifest. model-pack-download is the only feature that may bring it
+        back, and it must delete this line when it does. See ARCHITECTURE.md and
+        docs/risks-and-open-questions.md.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
+    <!--
+        Thoughts is local-only: notes must not leave the device through Android Backup. Cloud backup
+        is disabled and device-to-device transfer is excluded in res/xml/data_extraction_rules.xml.
+        The supported backup path is the in-app export/import feature.
+    -->
+    <application
+        android:name=".ThoughtsApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Thoughts">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

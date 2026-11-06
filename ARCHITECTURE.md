@@ -1,0 +1,72 @@
+# Architecture
+
+Thoughts is a single-module, offline-first Android app. This document records the boundaries that
+later features must respect. Product behavior lives in `docs/` and `CONTEXT.md`; this file only
+covers structure and build.
+
+## Module Shape
+
+- One Gradle module: `:app` (`namespace` and `applicationId` are `com.thoughts.app`).
+- Do not split into `:core:*` modules until a feature proves the need. Cross-package boundaries are
+  enforced by convention, not by the build.
+
+## Package Boundaries
+
+Source root: `app/src/main/kotlin/com/thoughts/app/`.
+
+| Package | Responsibility |
+| --- | --- |
+| `ui/` | Compose screens, theme, and stateless UI building blocks. |
+| `data/` | ObjectBox entities, DAOs, DataStore preferences, and repository implementations. |
+| `domain/` | Pure Kotlin models, use cases, and repository interfaces. No Android or AI runtime types. |
+| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, and retrieval. |
+| `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `ai`, `settings`). |
+
+Dependency direction: `ui` -> `feature` -> `domain` <- `data` / `ai`. `domain` must not depend on
+`data`, `ai`, or the Android framework. `ui` never talks to ObjectBox, LiteRT-LM, or MediaPipe
+directly.
+
+## Runtime Boundaries
+
+- ObjectBox is the single local database. DataStore holds small preferences only.
+- LiteRT-LM and MediaPipe Text Embedder are separate native stacks. Each is hidden behind an
+  interface in `ai/` so it can be faked in tests and initialized off the main thread.
+- Model files live outside the APK, under app-specific external storage. They are never bundled in
+  `assets/` and never added to the APK.
+- No backend, no accounts, no sync, and no cloud AI. The only network operation is the one-time
+  model pack download, which owns the `INTERNET` permission.
+- The app declares only one `uses-permission` node, and it is a `tools:node="remove"` for
+  `android.permission.INTERNET`. MediaPipe's dependency chain pulls
+  `com.google.android.datatransport:transport-backend-cct` (telemetry transport) which requests that
+  permission; stripping it keeps the app incapable of network calls. Remove the strip only in
+  `model-pack-download`.
+- WorkManager contributes `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` and
+  `FOREGROUND_SERVICE` to the merged APK; none of them grants network egress.
+- Data must not leave the device through Android Backup: `android:allowBackup="false"` and
+  `res/xml/data_extraction_rules.xml` exclude every supported backup domain, including
+  device-protected storage (`device_*`), from cloud backup and device transfer. Cross-platform
+  transfer is not configured because Thoughts has no non-Android counterpart; if one is added, its
+  rules must exclude the same domains. The in-app export/import feature is the only supported
+  backup path. Do not re-enable Auto Backup.
+
+## Build Configuration
+
+- AGP `9.5.1`, Gradle `9.9.0`, Kotlin `2.3.20` through AGP's built-in Kotlin integration.
+- `minSdk 29`, `compileSdk`/`targetSdk 37`, Java toolchain 17.
+- Versions are pinned in `gradle/libs.versions.toml`. Do not hardcode versions in module scripts.
+- UI: Compose BOM `2026.09.00`, Material 3, Navigation 3 (`androidx.navigation3`).
+- DI: Hilt `2.60.1` through KSP (`2.3.13`).
+- Known build constraints, do not regress them silently:
+  - `org.gradle.configuration-cache=false` because the ObjectBox 5.x plugin's `objectboxPrepareBuild`
+    task captures a `Project` reference. Re-enable only if the plugin becomes compatible.
+  - ObjectBox code generation uses `com.android.legacy-kapt` (AGP 9 built-in Kotlin has no
+    `org.jetbrains.kotlin.kapt`). ObjectBox 6.x experimental KSP is the future alternative.
+  - `init.sh` clears the deprecated `ANDROID_PREFS_ROOT` variable; AGP 9 rejects it when it
+    conflicts with `ANDROID_USER_HOME`/`ANDROID_HOME`.
+
+## Verification Surfaces
+
+- Unit tests: `./gradlew testDebugUnitTest`.
+- Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
+- Standard gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` and must never start a
+  long-running process.
