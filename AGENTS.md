@@ -24,6 +24,12 @@ Read optional docs only when relevant:
 - ObjectBox with HNSW for storage and vector search.
 - No backend, accounts, sync, or cloud AI.
 
+## Skill Loading
+
+- Before planning a feature, load the skills from `.agents/skills/` whose descriptions match the feature area.
+- Record the selected skills in the spec under `## Relevant Skills`.
+- Implementers and validators must load the skills listed in the spec before doing their work.
+
 ## Startup Workflow
 
 Before writing code:
