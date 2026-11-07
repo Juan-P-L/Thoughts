@@ -29,8 +29,11 @@ Read optional docs only when relevant:
 ## Build And Verification
 
 - Baseline gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` and never starts long-running processes.
-- Unit tests: `./gradlew testDebugUnitTest`. Instrumented tests: `./gradlew connectedDebugAndroidTest` (needs a running emulator); navigation behavior is covered by `AppNavigationTest` inside that task.
-- Screenshot tests: `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against the references in `app/src/screenshotTestDefaultDebug/reference/`; regenerate them with `./gradlew updateDebugScreenshotTestDefaultTestSuite` and commit the changed images.
+- Agent Gradle calls go through `bash scripts/gw.sh <tasks>`; it adds `--no-daemon --console=plain`. Redirect output to a log file and read the tail; never pipe `gradlew` through PowerShell.
+- Unit tests: `bash scripts/gw.sh :app:testDebugUnitTest`. Instrumented tests: `bash scripts/gw.sh :app:connectedDebugAndroidTest` (needs a running emulator); navigation behavior is covered by `AppNavigationTest` inside that task.
+- Screenshot tests: `bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite` compares against the references in `app/src/screenshotTestDefaultDebug/reference/`; regenerate them with `bash scripts/gw.sh :app:updateDebugScreenshotTestDefaultTestSuite` and commit the changed images.
+- Windows failure mode: if a build prints `BUILD SUCCESSFUL` but the call does not return, a daemon descendant is holding it open. Run `./gradlew --status`, stop the reported daemon, and do not treat it as a build failure.
+- Give every Gradle shell call an explicit timeout; 600 s is enough for this repo.
 - `local.properties` is machine-specific and git-ignored; never commit it.
 - Configuration cache stays disabled while ObjectBox 5.x is in use, and ObjectBox code generation runs through `com.android.legacy-kapt`.
 

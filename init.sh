@@ -8,10 +8,12 @@ unset ANDROID_PREFS_ROOT || true
 echo "Repository: $(pwd)"
 
 if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.properties" ]; then
-  GRADLE=(./gradlew)
+  # --no-daemon keeps the build in a single-use process. A Gradle daemon outlives the
+  # build on Windows and can hold the agent tool call open after BUILD SUCCESSFUL.
+  GRADLE=(./gradlew --no-daemon --console=plain)
   if [ ! -x "./gradlew" ]; then
     # Windows checkouts often lose the executable bit; fall back to invoking the script explicitly.
-    GRADLE=(bash ./gradlew)
+    GRADLE=(bash ./gradlew --no-daemon --console=plain)
   fi
 
   echo "Android wrapper found. Running baseline verification."

@@ -79,7 +79,7 @@ Rules:
 
 ### 4. Self-Verify
 
-Run the spec's verification plan and the repo's standard gate. If a required check cannot run, document exactly why and what is missing.
+Run the spec's verification plan and the repo's standard gate. If a required check cannot run, document exactly why and what is missing. On Windows, run Gradle only through `bash scripts/gw.sh`, redirect output to a log file, and give the call an explicit timeout. Prefer instrumented tests to capture UI evidence; do not drive the emulator with manual `adb` tap/dump loops.
 
 If the feature creates or updates `init.sh`, make it an executable non-blocking gate: it should run the standard verification checks for the current repo state and must not start long-running dev servers. A script that only prints the checks is not enough unless the spec explicitly says this repository is still pre-bootstrap.
 

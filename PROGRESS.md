@@ -4,7 +4,8 @@
 
 - Repository root: `D:\Documents_main\Academico\Cursos\AntonioLeiva\AI_Expert\Thoughts_V2\my_thoughts`
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
-- Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `./gradlew testDebugUnitTest` and `./gradlew connectedDebugAndroidTest` with an emulator running
+- Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with an emulator running
+- Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted feature: `note-editor-crud` (independent validation, `2026-11-07`); earlier: `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
 - Current implemented feature: none in progress; `note-editor-crud` is accepted and committed on the local branch `feature/note-editor-crud` (no push, no PR)
 - Current next ready feature: `model-pack-download` or `tag-management-and-filtering` (both dependency-ready)
@@ -19,6 +20,17 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 012
+
+- Date: `2026-11-07`
+- Goal: Remove the Windows Gradle stall from the agent path and cut duplicated verification, without changing product code or the harness contract.
+- Completed: added `scripts/gw.sh` (single-use Gradle with `--no-daemon --console=plain`, `ANDROID_PREFS_ROOT` guard, non-executable-wrapper fallback); `init.sh` now passes the same flags; `AGENTS.md` documents the wrapper, the "BUILD SUCCESSFUL but the call does not return" signature, the 600 s timeout rule and "never pipe Gradle through PowerShell"; the implementer skill prefers instrumented UI evidence over manual `adb` tap loops; the validator skill has an explicit verification budget (read recorded evidence first, rerun the full chain only when evidence is missing, stale, or contradicts the code).
+- Verification run: `bash scripts/gw.sh --version`, `./init.sh`, `bash scripts/gw.sh :app:assembleDebug` via Git Bash with redirected logs.
+- Evidence captured: see the command output recorded with this session; no product code, dependency, permission, schema, or emulator configuration changed.
+- Files or artifacts updated: `scripts/gw.sh` (added), `init.sh`, `AGENTS.md`, `.agents/skills/feature-implementer/SKILL.md`, `.agents/skills/feature-validator/SKILL.md`, `PROGRESS.md`.
+- Known risk or unresolved issue: repo-local `core.longpaths=true` is required for the screenshot reference paths; it is already set and shared by all worktrees. The daemon can still be started by a manual `./gradlew` call; the wrapper cannot prevent that.
+- Next best step: run the next feature through the wrapper and compare its wall time with Session 010.
 
 ### Session 011
 
