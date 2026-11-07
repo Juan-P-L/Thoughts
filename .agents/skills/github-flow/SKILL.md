@@ -30,7 +30,7 @@ All four inputs are required. If any is missing, ask before doing anything.
 
 ## Preconditions
 
-Checked before `execute` is allowed to mutate anything. `plan` runs the same checks read-only. Every feature to execute must pass all four:
+Checked before `execute` is allowed to mutate anything. `plan` runs the same checks read-only: a dependency failure marks the feature `blocked`, while the other failures are reported as warnings because plan mutates nothing. Every feature to execute must pass all four:
 
 1. Dependencies accepted: every id in `depends_on` has status `accepted` in `feature_list.json`.
 2. Clean base: the base checkout has no staged, modified, or deleted tracked files (`git status --porcelain` has no tracked entries; untracked files are allowed and reported), no merge/rebase in progress, and `base_branch` resolves.
@@ -60,7 +60,7 @@ Read-only. Produce the plan report only.
 2. Evaluate the four preconditions per feature. For blocked features, report the missing `accepted` dependency ids.
 3. Planned base SHA = current `git rev-parse <base_branch>`.
 4. For each ready feature, resolve reuse targets (issue, worktree, branch, PR) and the planned session command `opencode run --dir <worktree> ...`.
-5. Emit the output report with status `planned` and `pr: none`. Nothing is created.
+5. Emit the output report with status `planned`, the planned session command, and `pr: none`. Nothing is created.
 
 ## Mode: execute (ejecutar)
 
@@ -89,9 +89,9 @@ Header: mode, repository, base branch, base SHA, push permission (granted/denied
 Per feature, one row/block with exactly these fields:
 
 - `feature`: feature id.
-- `session`: the `opencode run --dir ...` command, or `none` in plan mode.
-- `branch`: `feature/<id> @ <base_sha>`.
+- `session`: the planned or executed `opencode run --dir ...` command; `none` only when no session is planned (blocked or refused).
+- `branch`: `feature/<id> @ <base_sha>` when planned or created; `none` when blocked or refused.
 - `status`: gate verdict or feature status: `blocked`, `planned`, `in_progress`, `passing`, `accepted`, `published`, `refused`.
 - `commit`: hash and subject, or `none`.
-- `evidence`: verification or acceptance summary.
+- `evidence`: verification or acceptance summary; for `blocked` and `refused` include `planned artifacts: 0`.
 - `pr`: PR URL when a PR exists or was published, otherwise `none`.

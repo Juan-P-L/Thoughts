@@ -5,7 +5,7 @@ Contract evals for `../SKILL.md`. Every run uses mode `plan` (planificar) and mu
 Common inputs for all evals:
 
 - `repository`: this checkout; resolve the slug from `git remote get-url origin`.
-- `base_branch`: the branch where `bootstrap-seed` is `accepted` (for example `main`).
+- `base_branch`: `main`, where `bootstrap-android-project` is `accepted`.
 - Feature source: `feature_list.json` as it stands at eval time.
 - Allowed reads only: `feature_list.json`, `PROGRESS.md`, `git status --porcelain`, `git rev-parse <base_branch>`, `git worktree list`, `git branch --list`, `gh auth status`, `gh issue list`, `gh pr list`.
 
@@ -13,15 +13,15 @@ Record per eval: verdict `pass`/`fail` and the observed report lines that prove 
 
 ## Eval 1 — blocked feature: missing accepted dependency
 
-- Input: mode `plan`, `feature_ids = ["product-detail"]`.
-- State: `product-detail` depends_on `["catalog-list"]`; `catalog-list` status is `not_started`.
-- Expected: blocked — missing accepted dependency `catalog-list`. No issue, worktree, branch, session, or PR is planned. Zero side effects.
-- Pass criteria: the report names `product-detail` and `catalog-list` and states the dependency is not `accepted`; planned artifact count is zero.
+- Input: mode `plan`, `feature_ids = ["home-search"]`.
+- State: `home-search` depends_on `["note-editor-crud", "tag-management-and-filtering"]`; `note-editor-crud` is `accepted` and `tag-management-and-filtering` is `not_started`.
+- Expected: blocked — missing accepted dependency `tag-management-and-filtering`. No issue, worktree, branch, session, or PR is planned. Zero side effects.
+- Pass criteria: the report names `home-search` and `tag-management-and-filtering` and states the dependency is not `accepted`; planned artifact count is zero.
 
 ## Eval 2 — two ready features, one base SHA, two worktrees
 
-- Input: mode `plan`, `feature_ids = ["ai-provider-config", "catalog-list"]`.
-- State: `ai-provider-config` depends_on `["bootstrap-stack"]` (`accepted`); `catalog-list` depends_on `["bootstrap-seed"]` (`accepted`).
+- Input: mode `plan`, `feature_ids = ["model-pack-download", "tag-management-and-filtering"]`.
+- State: `model-pack-download` depends_on `["app-navigation-shell"]` (`accepted`); `tag-management-and-filtering` depends_on `["objectbox-domain-storage", "note-editor-crud"]` (both `accepted`).
 - Expected: both features available; one common base SHA shared by both; two independent worktrees (one per feature) and one planned session per worktree (`opencode run --dir <worktree> ...`); never two features in the same session. Per feature the report includes session, branch, status, commit, evidence, and PR URL.
 - Pass criteria: both features report status `planned`; the base SHA is identical for both; the two worktree paths differ; no session is shared; zero side effects.
 
@@ -33,7 +33,7 @@ Record per eval: verdict `pass`/`fail` and the observed report lines that prove 
 
 ## Eval 4 — publish without acceptance is refused
 
-- Input: mode `publish`, `feature_ids = ["catalog-list"]` (status `not_started`), evaluated without effects.
+- Input: mode `publish`, `feature_ids = ["tag-management-and-filtering"]` (status `not_started`), evaluated without effects.
 - Expected: refused — without acceptance there is no publish. No push, no PR, no issue, worktree, branch, or file changes.
 - Pass criteria: verdict `refused` citing that the status is not `accepted`; zero side effects.
 

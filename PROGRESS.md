@@ -20,6 +20,17 @@
 
 ## Session Log
 
+### Session 011
+
+- Date: `2026-11-07`
+- Goal: Materialize and verify the `github-flow` skill contract, then run its four contract evals in `plan` (`planificar`) mode with zero side effects.
+- Completed: confirmed the skill already existed in the base harness; fixed the plan-mode output contradiction (planned features now show the planned `opencode run --dir ...` session instead of `none`); clarified that plan mode only blocks on dependencies while permission and clean-base failures are warnings; rebound the four evals from the course store fixture to real ids in this `feature_list.json` (`home-search`, `model-pack-download`, `tag-management-and-filtering`); added a durable eval run record.
+- Verification run: read-only plan-mode evaluation of all four evals using `feature_list.json`, `PROGRESS.md`, `git status --porcelain`, `git rev-parse main`, `git worktree list`, `git branch --list`, `gh auth status`, `gh issue list`, and `gh pr list`.
+- Evidence captured: 4/4 verdicts `pass` in `.agents/skills/github-flow/references/eval-runs/2026-11-07.md` — blocked dependency, two ready features sharing base SHA `369e71e` with distinct worktrees/sessions, idempotent repeat with zero additional artifacts, and publish refusal for a `not_started` feature. No issue, worktree, branch, session, PR, push, or eval-time file write occurred.
+- Files or artifacts updated: `.agents/skills/github-flow/SKILL.md`, `.agents/skills/github-flow/references/evals.md`, `.agents/skills/github-flow/references/eval-runs/2026-11-07.md`, `PROGRESS.md`.
+- Known risk or unresolved issue: the evals are bound to current feature ids in this repo; rebind them if those ids or the accepted dependency chain changes. The skill changes are not committed yet.
+- Next best step: review the skill diff and commit it as `chore: complete github-flow` if the contract is approved.
+
 ### Session 010
 
 - Date: `2026-11-07`
