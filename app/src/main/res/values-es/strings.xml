@@ -12,6 +12,28 @@
     <string name="notes_empty_title">Aún no hay notas</string>
     <string name="notes_empty_body">Captura una idea, una lista o una nota de reunión. Todo se queda en este dispositivo.</string>
     <string name="notes_empty_example">Por ejemplo: «Ideas para el fin de semana» con tres viñetas.</string>
+    <string name="notes_loading">Cargando notas</string>
+    <string name="note_untitled">Sin título</string>
+    <string name="note_no_text">Aún no hay texto</string>
+    <string name="note_delete">Eliminar nota</string>
+    <string name="note_deleted">Nota eliminada</string>
+    <string name="note_undo">Deshacer</string>
+    <string name="relative_just_now">Ahora mismo</string>
+    <plurals name="relative_minutes_ago">
+        <item quantity="one">hace %d minuto</item>
+        <item quantity="many">hace %d minutos</item>
+        <item quantity="other">hace %d minutos</item>
+    </plurals>
+    <plurals name="relative_hours_ago">
+        <item quantity="one">hace %d hora</item>
+        <item quantity="many">hace %d horas</item>
+        <item quantity="other">hace %d horas</item>
+    </plurals>
+    <plurals name="relative_days_ago">
+        <item quantity="one">hace %d día</item>
+        <item quantity="many">hace %d días</item>
+        <item quantity="other">hace %d días</item>
+    </plurals>
 
     <!-- Transformar -->
     <string name="transform_title">Transformar</string>
@@ -41,9 +63,30 @@
     <string name="settings_section_about">Acerca de y licencias</string>
     <string name="settings_section_about_body">Versión de la app, licencias de los modelos y declaración de privacidad local.</string>
 
+    <!-- Editor -->
+    <string name="note_editor_title">Nota</string>
+    <string name="note_editor_title_hint">Título</string>
+    <string name="note_editor_body_hint">Empieza a escribir en Markdown</string>
+    <string name="note_editor_preview">Vista previa</string>
+    <string name="note_editor_edit">Editar</string>
+    <string name="note_preview_empty">Aún no hay nada que previsualizar</string>
+    <string name="note_editor_saved">Guardado</string>
+    <string name="note_editor_saving">Guardando…</string>
+    <string name="note_editor_unsaved">Cambios sin guardar</string>
+    <string name="note_editor_save_error">No se pudo guardar</string>
+    <string name="note_editor_missing">Esta nota ya no está disponible</string>
+    <plurals name="note_editor_word_count">
+        <item quantity="one">%d palabra</item>
+        <item quantity="many">%d palabras</item>
+        <item quantity="other">%d palabras</item>
+    </plurals>
+    <string name="format_bold">Negrita</string>
+    <string name="format_italic">Cursiva</string>
+    <string name="format_bullet">Lista con viñetas</string>
+    <string name="format_checklist">Lista de tareas</string>
+    <string name="format_link">Enlace</string>
+
     <!-- Pantallas anidadas -->
-    <string name="note_editor_title">Nueva nota</string>
-    <string name="note_editor_body">El editor Markdown llega en una próxima versión. Todavía no se guarda nada desde esta pantalla.</string>
     <string name="transform_prompt_title">Prompt de transformación</string>
     <string name="transform_prompt_body">Los presets, los prompts y la vista previa generada llegan en una próxima versión.</string>
 

@@ -134,6 +134,15 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - HNSW index on the chunk embedding property; ObjectBox handles persistence and reactive queries.
   This slice declares and persists the index but does not query it; nearest-neighbor retrieval ships
   with `hnsw-semantic-retrieval`.
+- Note list observation: `NoteRepositoryImpl.observeActive()` uses a `MutableStateFlow<Long>`
+  revision counter bumped after every note write, mapped to `queryActive()` on the IO dispatcher.
+  This keeps the single-writer repository deterministic without new ObjectBox reactive APIs or a
+  schema change. `purgeDeletedBefore(cutoffMillis)` finalizes soft-deleted notes left by a dead
+  session through the existing `deletedAt` index.
+- Notes editor: the body is the authoritative Markdown string. Autosave debounces for 500 ms,
+  saves are single-flight behind a `Mutex`, and the editor flushes on top-bar back, system back and
+  `ON_STOP`; process death can lose at most the current debounce. Deletes use a session-scoped
+  5-second undo window (`softDelete` -> `restore` or `purge`), with only one pending delete.
 - DataStore for simple app preferences that do not belong to the domain model.
 - Model files: app-specific external storage under a versioned `models/` directory.
 - Exports: a ZIP containing `manifest.json`, `notes/*.md`, and metadata for tags, timestamps, origin, and AI provenance.
@@ -170,7 +179,15 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. HNSW query correctness is still deferred to `hnsw-semantic-retrieval`.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
-- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings.
+  `note-editor-crud` adds `NoteEditorCrudTest` (create/edit, activity relaunch, delete/undo/expiry) and
+  keeps `AppNavigationTest` green with per-test note cleanup through an instrumented Hilt entry point.
+  JVM coverage includes `NoteRepositoryObservationTest`, `NotesViewModelTest`, `NoteEditorViewModelTest`
+  and the Markdown parser/editing suites.
+- Markdown rendering: a small in-house block/inline parser and Compose renderer (`MarkdownParser`,
+  `MarkdownPreview`, `MarkdownEditing`) covers headings, bold, italic, lists, read-only checklists,
+  links as styled text, inline code and fenced code. The preview is read-only; the toolbar inserts
+  Markdown into the body. No Markdown library was added.
+- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase.
 - Instrumented tests on emulator; a small acceptance suite on the reference device.
 - Network assertion: an OkHttp interceptor or a strict no-network test confirms that AI actions make no requests.
 - Retrieval evaluation: 20-30 bilingual questions with expected source notes; measure recall@k, source precision, and groundedness. Compare lexical-only, semantic-only, and hybrid.
@@ -209,4 +226,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - Chunk size and overlap, tuned with the bilingual evaluation set.
 - Prompt templates and output caps, tuned for Spanish and English.
 - Model hosting location and pinned manifest policy.
-- Modularization, DI framework version, and Markdown rendering library.
+- Modularization and DI framework version.
+- Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
+  delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a
+  documented process-death window.

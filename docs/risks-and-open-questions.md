@@ -23,9 +23,7 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
 - MediaPipe Text Embedder formatting, L2 normalization, and float output for HNSW.
 - ObjectBox license review (the schema question is resolved; see below).
 - Exact Hilt version and compatibility with LiteRT-LM metadata; whether to use Hilt or Koin.
-- Markdown rendering approach: minimal in-house renderer versus a Compose Markdown library.
 - Exact export/import schema and versioning of the ZIP manifest.
-- Delete undo duration and whether a trash can is worth adding after the MVP.
 - How AI Readiness is surfaced on the home screen without adding noise.
 - Whether the initial full index requires charging or only a non-low battery.
 - Reindex policy when the embedding model or chunking version changes.
@@ -49,6 +47,16 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
   engine `0.0.1-alpha17`, debug variant, references in
   `app/src/screenshotTestDefaultDebug/reference/`. Paparazzi/Roborazzi were not needed. The suite is
   covered by `testDebugScreenshotTestDefaultTestSuite` in the verification path.
+- Markdown rendering: resolved by `note-editor-crud` with a small in-house block/inline parser and
+  Compose renderer. The supported subset is headings, bold, italic, lists, read-only checklists,
+  links as styled text, inline code and fenced code; the preview is read-only and no Markdown
+  library was added. Nested lists, tables, images, HTML and interactive checkboxes stay out of scope.
+- Delete undo: resolved by `note-editor-crud` as a session-scoped 5-second window owned by
+  `NotesViewModel` (soft delete, restore on Undo, purge on expiry or dismiss). There is no trash
+  screen, only one pending delete, and leftover soft deletes are purged on the next start.
+- Autosave: resolved by `note-editor-crud` as a 500 ms debounce with single-flight saves and an
+  explicit flush on top-bar back, system back and `ON_STOP`. Process death can lose the current
+  debounce; zero-loss autosave is not claimed.
 
 ## Later / Not MVP
 
@@ -130,6 +138,24 @@ LiteRT-LM and MediaPipe Text Embedder are separate native stacks. Mitigation: is
 ### MediaPipe Pulls a Telemetry Transport Stack
 `com.google.mediapipe:tasks-text` brings in `com.google.android.datatransport:transport-runtime`/`transport-backend-cct` and `com.google.firebase:firebase-encoders`. That is a telemetry-capable stack in an app that promises no analytics and no telemetry.
 Mitigation: the merged manifest strips `android.permission.INTERNET` with `tools:node="remove"`, so the stack cannot upload anything. When `embedding-pipeline` runs and `model-pack-download` reintroduces `INTERNET`, decide explicitly: exclude the `com.google.android.datatransport` group, disable its transport, or prove with a network assertion test that no events are emitted.
+
+### Autosave Process-Death Window
+Autosave debounces for 500 ms, so a process kill inside that window loses the most recent keystrokes.
+Mitigation: flush on top-bar back, system back and `ON_STOP`, keep the text in memory on save failure,
+and document the limit instead of claiming zero-loss autosave. A future slice may persist a draft on
+every keystroke.
+
+### Reactive Note Observation Assumes One Writer
+`observeActive()` invalidates through a revision counter bumped only by `NoteRepositoryImpl`. A
+second writer path (import, AI job, background worker) that bypasses the repository would leave the
+list stale. Mitigation: keep note writes behind the repository; if another writer appears, move to
+ObjectBox `Query.subscribe()` or a shared invalidation channel.
+
+### System Back and NavDisplay Ownership
+The shell's `NavDisplay(onBack = ...)` owns global back dispatch, so the editor intercepts its own
+back with a `BackHandler` that flushes before popping. A change to the shell's back handling could
+bypass the flush. Mitigation: keep the editor's `BackHandler` inside `NoteEditorRoute` and cover both
+top-bar back and system back in tests.
 
 ### Data Loss Without Cloud Backup
 The app is local-only; a lost device or cleared data loses notes unless the user exported. Mitigation: prominent export/import, clear backup guidance, and no misleading sync affordances.

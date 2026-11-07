@@ -96,13 +96,25 @@
       "app-navigation-shell",
       "objectbox-domain-storage"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Compose UI test creates and edits a note.",
       "The note survives an app restart.",
       "Delete undo restores the note and removes it after the undo window."
     ],
-    "evidence": [],
+    "evidence": [
+      "Planned and implemented from docs/specs/note-editor-crud.md; all Implementation Tasks checked and the as-built decisions recorded in Implementation Notes.",
+      "Implementation: typed NoteEditor(noteId) route, feature/notes ViewModels with a Hilt entry point, data-backed Notes list and note card, full-screen editor with formatting toolbar and read-only Markdown preview, autosave, undo-delete, ES/EN strings and vector drawables; the placeholder editor was removed.",
+      "Unit: ./gradlew --no-daemon :app:testDebugUnitTest --rerun -> BUILD SUCCESSFUL; 13 suites / 56 tests / 0 failures / 0 errors, including NoteRepositoryObservationTest (5), NotesViewModelTest (8), NoteEditorViewModelTest (8), MarkdownParserTest (8) and MarkdownEditingTest (7).",
+      "Instrumented: ./gradlew --no-daemon :app:connectedDebugAndroidTest on emulator-5554 -> BUILD SUCCESSFUL; 10 tests / 0 failures (AppNavigationTest 7, NoteEditorCrudTest 3: createsAndEditsNote, noteSurvivesActivityRelaunch, deleteUndoRestoresAndExpiryPurges).",
+      "Process restart: docs/artifacts/note-editor-crud/process-restart.png and .xml show the saved 'Groceries' note after am force-stop + am start; manual IME/back observations summarized in docs/artifacts/note-editor-crud/manual-checks.md.",
+      "Screenshot: ./gradlew --no-daemon :app:testDebugScreenshotTestDefaultTestSuite -> BUILD SUCCESSFUL; references under app/src/screenshotTestDefaultDebug/reference/com/thoughts/app/ui/NotesScreenshotTestKt/ cover populated light/dark, empty, 320 dp/1.3x, editor light/dark, preview and the Markdown showcase.",
+      "Lint: ./gradlew --no-daemon :app:lintDebug -> BUILD SUCCESSFUL, 0 errors / 11 warnings.",
+      "Baseline: ./init.sh -> 'Baseline verification passed.'",
+      "Durable docs updated: ARCHITECTURE.md (Notes Feature, observation surface, verification), docs/technical-discovery.md (observation, editor policies, Markdown, tests), docs/risks-and-open-questions.md (resolved questions and new risks), PROGRESS.md.",
+      "No ObjectBox schema change, no new dependency, permission, network call, backup change or telemetry; app/objectbox-models/default.json content is unchanged.",
+      "2026-11-07 (validator): independent re-run with --no-daemon of :app:testDebugUnitTest --rerun (13 suites / 56 tests / 0 failures), :app:connectedDebugAndroidTest on emulator-5554 (10 tests / 0 failures), :app:testDebugScreenshotTestDefaultTestSuite (13 preview cases / 0 failures) and :app:assembleDebug :app:lintDebug (0 errors / 11 warnings); evidence verified against XML reports and artifact hashes -> verdict accept, 13/13 Validator Checklist items pass; record at docs/validations/note-editor-crud.md. Non-blocking low findings: notes_empty_title tag not applied, unused PendingDelete.displayTitle, no instrumented type-then-back test."
+    ],
     "notes": "Basic Markdown: headings, bold, italic, lists, checklists, links, code. See DESIGN.md."
   },
   {

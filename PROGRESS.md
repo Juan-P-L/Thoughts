@@ -5,9 +5,9 @@
 - Repository root: `D:\Documents_main\Academico\Cursos\AntonioLeiva\AI_Expert\Thoughts_V2\my_thoughts`
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `./gradlew testDebugUnitTest` and `./gradlew connectedDebugAndroidTest` with an emulator running
-- Current accepted feature: `objectbox-domain-storage` (independent validation, `2026-11-07`); earlier: `app-navigation-shell`, `bootstrap-android-project`
-- Current implemented feature: none in progress; `objectbox-domain-storage` is accepted and committed
-- Current next ready feature: `note-editor-crud` (dependencies `app-navigation-shell` + `objectbox-domain-storage` are accepted; no spec yet)
+- Current accepted feature: `note-editor-crud` (independent validation, `2026-11-07`); earlier: `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
+- Current implemented feature: none in progress; `note-editor-crud` is accepted and committed on the local branch `feature/note-editor-crud` (no push, no PR)
+- Current next ready feature: `model-pack-download` or `tag-management-and-filtering` (both dependency-ready)
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
 - Last verified at: `2026-11-07`
 
@@ -19,6 +19,17 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 010
+
+- Date: `2026-11-07`
+- Goal: Implement `note-editor-crud` in this worktree: create/edit/delete Markdown notes with autosave and undo delete, then leave it ready for independent validation.
+- Completed: typed `NoteEditor(noteId)` route; `feature/notes` ViewModels, state models, factories and Hilt entry point; repository `observeActive()` (revision-flow) and `purgeDeletedBefore()`; data-backed Notes list, note card, empty/loading states, delete snackbar with Undo; full-screen editor with title/body, 500 ms autosave, flush on top-bar back/system back/`ON_STOP`, formatting toolbar, read-only Markdown preview, word count and save status; ES/EN strings and vector drawables; placeholder editor removed; durable docs updated (`ARCHITECTURE.md`, `docs/technical-discovery.md`, `docs/risks-and-open-questions.md`). Independent validator re-ran the chain and returned `accept` with all 13 Validator Checklist items passing; `feature_list.json` moved to `accepted` and `docs/validations/note-editor-crud.md` was added.
+- Verification run: `./init.sh`, `./gradlew --no-daemon :app:testDebugUnitTest --rerun`, `./gradlew --no-daemon :app:connectedDebugAndroidTest`, `./gradlew --no-daemon :app:testDebugScreenshotTestDefaultTestSuite`, `./gradlew --no-daemon :app:lintDebug`, all through Git Bash with output redirected to log files.
+- Evidence captured: `init.sh` printed "Baseline verification passed."; unit 13 suites / 56 tests / 0 failures / 0 errors; connected 10 tests / 0 failures on `emulator-5554` (`AppNavigationTest` 7, `NoteEditorCrudTest` 3); screenshot comparison green with references under `app/src/screenshotTestDefaultDebug/reference/com/thoughts/app/ui/NotesScreenshotTestKt/`; lint 0 errors / 11 warnings; process-restart artifact `docs/artifacts/note-editor-crud/process-restart.png/.xml` shows the saved note after `am force-stop` + `am start`.
+- Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/{Navigation,NavigationKeys}.kt`, `domain/repository/NoteRepository.kt`, `data/repository/NoteRepositoryImpl.kt`, `feature/notes/**`, `ui/notes/**` (including `markdown/**`), `res/values*/strings.xml`, `res/drawable/ic_*`, `androidTest/.../notes/**`, `androidTest/.../navigation/AppNavigationTest.kt`, `screenshotTest/.../NotesScreenshotTest.kt`, `screenshotTest/.../AppShellScreenshotTest.kt`, screenshot references, `docs/specs/note-editor-crud.md`, `docs/artifacts/note-editor-crud/**`, `feature_list.json`, `PROGRESS.md`.
+- Known risk or unresolved issue: autosave can lose at most the current 500 ms debounce on process death; undo is session-scoped and leftover soft deletes are purged on the next start. Gradle on Windows must run with `--no-daemon` and redirected output; a lingering daemon can keep the harness shell open after a completed build.
+- Next best step: independent validator pass; on `accept`, persist acceptance and create one local commit.
 
 ### Session 009
 
