@@ -16,7 +16,7 @@
 | Navigation | Navigation 3 | Adopted at bootstrap from the official `empty-activity` template (`androidx.navigation3` `1.0.1`). Supersedes the earlier Navigation Compose decision. `app-navigation-shell` implements the multiple-back-stacks recipe: one `rememberNavBackStack` per top-level route (Notes, Transform, Ask AI), saveable-state and ViewModelStore entry decorators, and "exit through home". The selected route is stored as a saveable index because `NavKey` is not bundle-saveable; `rememberNavKey` does not exist in `1.0.1`. Settings and the editor/prompt placeholders are nested routes, never bottom-bar items. |
 | Architecture | MVVM + unidirectional data flow | Immutable UI state, `StateFlow`, use cases for AI, indexing, and retrieval. |
 | DI | Hilt | Standard Android integration; confirm version compatibility with LiteRT-LM metadata. |
-| Persistence | ObjectBox | Notes, tags, chunks, embeddings, AI jobs, model packs, provenance, local metrics. Kotlin annotations and reactive Flow queries. |
+| Persistence | ObjectBox | Notes, tags, chunks, embeddings, AI jobs, model packs, provenance, local metrics. `objectbox-domain-storage` ships the annotations, schema, mappers and suspending CRUD repositories; reactive Flow queries are added by the UI feature that needs observation. |
 | Vector search | ObjectBox HNSW | `@HnswIndex(dimensions = 768, distanceType = VectorDistanceType.COSINE)` on the chunk embedding property. |
 | Lexical retrieval | Kotlin BM25-lite scorer over ObjectBox data | ObjectBox has no FTS/BM25; tokenize and rank candidates in Kotlin. |
 | Preferences | DataStore | Onboarding, AI setup, theme, language override. |
@@ -90,6 +90,11 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ### ObjectBox HNSW Configuration
 
 - Store the embedding as a `FloatArray` property with `@HnswIndex(dimensions = 768, distanceType = VectorDistanceType.COSINE)`.
+- `objectbox-domain-storage` declares the annotation and proves that 768-float vectors persist
+  across a store reopen. Generated `MyObjectBox.java` contains
+  `.hnswParams(768, ..., HnswDistanceType.Cosine, ...)`; the model JSON only records that `vector` is
+  indexed. The nearest-neighbor query API, insert/delete benchmarks, and recall tuning arrive in
+  `hnsw-semantic-retrieval`.
 - Start with `neighborsPerNode = 30` and `indexingSearchCount = 100`; tune with the bilingual evaluation set.
 - Insert embeddings inside a transaction during note indexing.
 - Delete the old embedding object before inserting the new one when a chunk changes.
@@ -114,7 +119,21 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ## Data and Storage
 
 - ObjectBox database: notes, tags, note-tag relations, chunks, embeddings, AI jobs, AI results, AI sources, model packs, index manifest, local metrics.
+- `objectbox-domain-storage` establishes the schema: ten `@Entity` rows under `data/objectbox/entity`,
+  mappers under `data/objectbox/mapper`, and suspending repositories under `data/repository`. The
+  domain models under `domain/model` stay ObjectBox-free.
+- The note-tag relation is an explicit `NoteTagEntity(noteId, tagId, createdAt)` join, not an
+  ObjectBox `ToMany`/`ToOne`. This keeps tag filtering and export explicit and makes JVM tests
+  deterministic. `TagEntity.normalizedName` is `@Unique` and holds the trimmed, lower-cased name, so
+  tag identity is case-insensitive while the display `name` keeps its original case.
+- Timestamps are `Long` UTC epoch milliseconds in both domain and entity models, a direct mapping
+  with no conversion layer.
+- ObjectBox 5.4.2 does not persist Kotlin enums directly; enums are stored as their `name` strings
+  and mapped back with `valueOf`. `List<Long>` is stored as `LongArray` (`AiJob.sourceNoteIds`), and
+  the embedding vector is an optional/nullable `FloatArray` property.
 - HNSW index on the chunk embedding property; ObjectBox handles persistence and reactive queries.
+  This slice declares and persists the index but does not query it; nearest-neighbor retrieval ships
+  with `hnsw-semantic-retrieval`.
 - DataStore for simple app preferences that do not belong to the domain model.
 - Model files: app-specific external storage under a versioned `models/` directory.
 - Exports: a ZIP containing `manifest.json`, `notes/*.md`, and metadata for tags, timestamps, origin, and AI provenance.
@@ -148,7 +167,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ## Testing and Verification
 
 - Unit tests: chunking, chunk offsets, content hashing, BM25-lite lexical scoring, hybrid score normalization, source mapping, prompt construction, state machines, export/import serialization.
-- ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests.
+- ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. HNSW query correctness is still deferred to `hnsw-semantic-retrieval`.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
 - Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings.

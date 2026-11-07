@@ -65,14 +65,27 @@
     "depends_on": [
       "bootstrap-android-project"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "ObjectBox tests cover create, read, update, and delete for Note and Tag.",
       "A note-tag relation survives a database reopen.",
       "The embedding vector property and HNSW annotation compile."
     ],
-    "evidence": [],
-    "notes": "No Room. Use ObjectBox annotations and DataStore for simple preferences. See docs/domain-model.md."
+    "evidence": [
+      "2026-11-07: ./gradlew :app:assembleDebug :app:testDebugUnitTest --rerun -> BUILD SUCCESSFUL (59 actionable tasks).",
+      "2026-11-07: :app:testDebugUnitTest -> 8 suites / 20 tests / 0 failures / 0 errors, no emulator attached. Suites: AiRepositoryTest 2, ChunkEmbeddingRepositoryTest 4, IndexManifestRepositoryTest 1, ModelPackRepositoryTest 2, NoteRepositoryTest 3, NoteTagRepositoryTest 3, TagRepositoryTest 4, ThoughtsShapesTest 1.",
+      "2026-11-07: NoteRepositoryTest covers create/read/update across a reopen, soft delete + restore, and purge removing note-tags/chunks/embeddings while keeping tags. TagRepositoryTest covers create/read/rename, case-insensitive getOrCreate, TagNameConflictException, and delete removing links while keeping notes.",
+      "2026-11-07: NoteTagRepositoryTest adds the relation, closes the BoxStore, reopens the same temporary directory, and asserts tagsForNote + noteIdsForTag; it also covers idempotent add and link removal.",
+      "2026-11-07: ChunkEmbeddingRepositoryTest round-trips a 768-float vector through a reopen and rejects wrong-length/non-768/null vectors before the box; chunk replacement drops old embeddings.",
+      "2026-11-07: AiRepositoryTest proves job/result/source survive purge of the source Note and a reopen, including noteId, rank, excerpt and noteTitleSnapshot.",
+      "2026-11-07: generated app/build/generated/source/kapt/debug/com/thoughts/app/data/objectbox/entity/MyObjectBox.java contains .hnswParams(768, null, null, null, HnswDistanceType.Cosine, null, null); app/objectbox-models/default.json records EmbeddingEntity.vector with indexId and the indexed flag.",
+      "2026-11-07: ./init.sh (Git Bash) -> 'Baseline verification passed.' with gradlew --version + assembleDebug only.",
+      "2026-11-07: Hilt DatabaseModule provides one @Singleton BoxStore and @IoDispatcher; RepositoryModule binds all eight repository interfaces. Domain package has zero io.objectbox/android/dagger imports.",
+      "2026-11-07 (deviations): ObjectBox plugin wired codegen and the host-native test library; no objectbox-processor or objectbox-windows dependency was added. Model file path is app/objectbox-models/default.json. app/objectbox-jni-windows-x64.dll is git-ignored via objectbox-jni-*.dll. Transaction helper uses store.callInTx (rollback on exception) instead of runInTx because it returns a value.",
+      "2026-11-07 (implementer resume): re-ran :app:testDebugUnitTest --rerun (BUILD SUCCESSFUL, 8 suites / 20 tests / 0 failures / 0 errors), :app:assembleDebug (BUILD SUCCESSFUL) and ./init.sh ('Baseline verification passed.') through Git Bash with redirected logs; no code or evidence changes were needed.",
+      "2026-11-07 (validator): independent acceptance. Re-ran :app:testDebugUnitTest --rerun (8 suites / 20 tests / 0 failures / 0 errors), :app:assembleDebug (BUILD SUCCESSFUL) and ./init.sh ('Baseline verification passed.'); confirmed the host-JVM task does not use the attached emulator (src/test with a temporary-directory store). Verified generated MyObjectBox.java .hnswParams(768, null, null, null, HnswDistanceType.Cosine, null, null), 10 entities in app/objectbox-models/default.json with EmbeddingEntity.vector indexed and TagEntity.normalizedName unique, domain purity, transactional purge/tag-delete/chunk-replacement, and no permission/network/backup/release change. Verdict: accept. Validation record: docs/validations/objectbox-domain-storage.md."
+    ],
+    "notes": "No Room. ObjectBox 5.4.2 via com.android.legacy-kapt. Ten entities, explicit NoteTagEntity join, string-named enums, LongArray sourceNoteIds, nullable FloatArray vector with @HnswIndex(dimensions = 768, COSINE). Suspending CRUD repositories only; no Flow observation, HNSW query, chunking, embedding generation, UI or AI runtime in this slice. Independently accepted by the validator on 2026-11-07. See docs/specs/objectbox-domain-storage.md, docs/validations/objectbox-domain-storage.md, ARCHITECTURE.md and docs/technical-discovery.md."
   },
   {
     "id": "note-editor-crud",

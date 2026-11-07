@@ -5,9 +5,9 @@
 - Repository root: `D:\Documents_main\Academico\Cursos\AntonioLeiva\AI_Expert\Thoughts_V2\my_thoughts`
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `./gradlew testDebugUnitTest` and `./gradlew connectedDebugAndroidTest` with an emulator running
-- Current accepted feature: `app-navigation-shell` (independent validation, `2026-11-07`); earlier: `bootstrap-android-project` (`2026-11-06`)
-- Current implemented feature: none awaiting validation
-- Current next ready feature: `objectbox-domain-storage` (no spec yet)
+- Current accepted feature: `objectbox-domain-storage` (independent validation, `2026-11-07`); earlier: `app-navigation-shell`, `bootstrap-android-project`
+- Current implemented feature: none in progress; `objectbox-domain-storage` is accepted and committed
+- Current next ready feature: `note-editor-crud` (dependencies `app-navigation-shell` + `objectbox-domain-storage` are accepted; no spec yet)
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
 - Last verified at: `2026-11-07`
 
@@ -19,6 +19,29 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 009
+
+- Date: `2026-11-07`
+- Goal: Resume `objectbox-domain-storage` in this worktree after an interrupted harness shell failure: finish implementer self-verification, run independent validation, persist acceptance, and create one local commit.
+- Completed: implementer re-ran self-verification with no code changes (the on-disk implementation and evidence already matched); independent validator returned `accept`; `feature_list.json` moved to `accepted` with validator evidence; added `docs/validations/objectbox-domain-storage.md`; prepared the single feature commit. No planner or spec recreation was needed.
+- Verification run: `./gradlew :app:testDebugUnitTest --rerun`, `./gradlew :app:assembleDebug`, `./init.sh` via Git Bash (`C:\Program Files\Git\bin\bash.exe`) with output redirected to log files (never piped through PowerShell cmdlets).
+- Evidence captured: `BUILD SUCCESSFUL`; 8 suites / 20 tests / 0 failures / 0 errors (Ai 2, ChunkEmbedding 4, IndexManifest 1, ModelPack 2, Note 3, NoteTag 3, Tag 4, ThoughtsShapes 1); generated `MyObjectBox.java` contains `.hnswParams(768, null, null, null, HnswDistanceType.Cosine, null, null)`; `app/objectbox-models/default.json` records the indexed `EmbeddingEntity.vector` and unique `TagEntity.normalizedName`; `init.sh` printed "Baseline verification passed.".
+- Files or artifacts updated: `feature_list.json`, `PROGRESS.md`, `docs/validations/objectbox-domain-storage.md` (added); commit includes `.gitignore`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `docs/technical-discovery.md`, `docs/specs/objectbox-domain-storage.md`, `app/objectbox-models/default.json`, `app/src/main/kotlin/com/thoughts/app/{domain,data}/**`, and `app/src/test/kotlin/com/thoughts/app/data/**`.
+- Known risk or unresolved issue: ObjectBox codegen still depends on `com.android.legacy-kapt` with configuration cache disabled; a fresh checkout must run a Gradle task once to regenerate the host-native test library. No ObjectBox/database skill exists under `.agents/skills/`.
+- Next best step: plan and implement `note-editor-crud`.
+
+### Session 008
+
+- Date: `2026-11-07`
+- Goal: Implement `objectbox-domain-storage` from `docs/specs/objectbox-domain-storage.md` (resumed after an interrupted implementer run that had already written the code and tests).
+- Completed: ten pure-Kotlin domain models/enums plus nine repository interfaces and `TagNameConflictException`; ten ObjectBox entities with the required indexes, `@Unique` normalized tag name, explicit `NoteTagEntity`, `LongArray` source-note ids, and a 768-dimension COSINE `@HnswIndex` on `EmbeddingEntity.vector`; entity/domain mappers with pre-box vector validation; eight repository implementations with a `callInTx` transaction helper; Hilt `DatabaseModule` (`@Singleton BoxStore` + `@IoDispatcher`) and `RepositoryModule` bindings; `ObjectBoxTestBase` temp-directory store lifecycle with reopen; eight JVM test suites (seven ObjectBox suites plus the existing theme test).
+- Verification run: `./gradlew :app:testDebugUnitTest --rerun`, `./gradlew :app:assembleDebug :app:testDebugUnitTest --rerun`, `./init.sh` via Git Bash (`C:\Program Files\Git\bin\bash.exe`).
+- Evidence captured: `BUILD SUCCESSFUL`; `:app:testDebugUnitTest` 8 suites / 20 tests / 0 failures / 0 errors (AiRepositoryTest 2, ChunkEmbeddingRepositoryTest 4, IndexManifestRepositoryTest 1, ModelPackRepositoryTest 2, NoteRepositoryTest 3, NoteTagRepositoryTest 3, TagRepositoryTest 4, ThoughtsShapesTest 1) with no emulator attached; `assembleDebug` green; generated `app/build/generated/source/kapt/debug/com/thoughts/app/data/objectbox/entity/MyObjectBox.java` contains `.hnswParams(768, null, null, null, HnswDistanceType.Cosine, null, null)`; `app/objectbox-models/default.json` records `EmbeddingEntity.vector` with `indexId` and indexed flag; `init.sh` printed "Baseline verification passed.".
+- Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/domain/**`, `app/src/main/kotlin/com/thoughts/app/data/**`, `app/src/test/kotlin/com/thoughts/app/data/**`, `app/objectbox-models/default.json` (new), `.gitignore`, `docs/specs/objectbox-domain-storage.md`, `ARCHITECTURE.md`, `docs/technical-discovery.md`, `docs/risks-and-open-questions.md`, `PROGRESS.md`, `feature_list.json`.
+- Deviations: no `objectbox-processor` catalog alias and no explicit `objectbox-windows` test dependency were needed; the plugin wired both. The host native library is copied to `app/objectbox-jni-windows-x64.dll` and git-ignored via `objectbox-jni-*.dll` (never commit it). The model file path is `app/objectbox-models/default.json`. The generic transaction helper uses `store.callInTx` (rollback on exception) because `runInTx` cannot return a value. HNSW dimensions/distance appear only in generated `MyObjectBox.java`, not in the model JSON.
+- Known risk or unresolved issue: ObjectBox codegen still depends on `com.android.legacy-kapt` with configuration cache disabled; a fresh checkout must run a Gradle task once to regenerate the host-native test library. There is still no ObjectBox/database skill under `.agents/skills/`; the authoritative references remain the ObjectBox docs listed in the spec.
+- Next best step: independent validation of `objectbox-domain-storage`; after acceptance, plan and implement `note-editor-crud`.
 
 ### Session 007
 

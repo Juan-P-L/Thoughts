@@ -21,7 +21,7 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
 - Whether the lexical scorer is good enough or a SQLite FTS5 sidecar is needed.
 - Context budget: 2,048 tokens with the 529 MB build versus a larger 4k variant.
 - MediaPipe Text Embedder formatting, L2 normalization, and float output for HNSW.
-- ObjectBox schema, migration, and license review.
+- ObjectBox license review (the schema question is resolved; see below).
 - Exact Hilt version and compatibility with LiteRT-LM metadata; whether to use Hilt or Koin.
 - Markdown rendering approach: minimal in-house renderer versus a Compose Markdown library.
 - Exact export/import schema and versioning of the ZIP manifest.
@@ -34,6 +34,14 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
 
 ## Resolved
 
+- ObjectBox schema: resolved by `objectbox-domain-storage`. Ten entities, the explicit `NoteTag`
+  join, string-named enums, `LongArray`/`FloatArray` properties, and the 768-dimension COSINE HNSW
+  annotation are in place. `app/objectbox-models/default.json` is committed as the schema baseline and
+  must not be hand-edited; generated `MyObjectBox.java` holds the HNSW dimensions/distance. Future
+  schema changes go through entity annotations only.
+- Note/tag/chunk storage and the note-tag relation: resolved by `objectbox-domain-storage`, including
+  transactional purge, tag delete, chunk replacement, and case-insensitive tag identity. The
+  remaining workflow questions (undo duration, filtering UX) belong to later features.
 - Navigation library: Navigation 3 `1.0.1`, not Navigation Compose. `app-navigation-shell` ships the
   multi-back-stack shell on it (one back stack per top-level route, decorated entries, exit through
   home) and is covered by `AppNavigationTest`. See `ARCHITECTURE.md` and `docs/technical-discovery.md`.
@@ -100,6 +108,15 @@ Model files or URLs can change, and licenses may restrict redistribution or comm
 
 ### ObjectBox License
 ObjectBox's published terms are an ObjectBox Beta License, not Apache 2.0. The course prototype can use it, but public distribution or open-sourcing requires a license review of the exact version.
+
+### ObjectBox Codegen and Host-Native Test Library
+ObjectBox 5.4.2 codegen runs through `com.android.legacy-kapt`, which requires
+`org.gradle.configuration-cache=false`. The plugin also copies a host native library into `app/`
+(`objectbox-jni-windows-x64.dll` on Windows) for local JVM tests; it is regenerated per machine and
+git-ignored, so a fresh checkout must run a Gradle task once before the ObjectBox JVM tests can
+execute. If ObjectBox 6.x/KSP or a newer AGP removes legacy-kapt, a migration slice is required.
+HNSW dimensions/distance live in generated `MyObjectBox.java`, not the model JSON, so reviewers must
+inspect generated code for that evidence.
 
 ### Lexical Retrieval Without FTS
 ObjectBox has no BM25 or full-text index. A custom scorer may miss exact names, dates, or multi-word phrases. Mitigation: build a bilingual evaluation set, measure recall, and keep the SQLite FTS5 sidecar as a documented fallback.

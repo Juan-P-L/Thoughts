@@ -1,0 +1,507 @@
+{
+  "_note1": "KEEP THIS FILE! Check it into a version control system (VCS) like git.",
+  "_note2": "ObjectBox manages crucial IDs for your object model. See docs for details.",
+  "_note3": "If you have VCS merge conflicts, you must resolve them according to ObjectBox docs.",
+  "entities": [
+    {
+      "id": "1:389321394872784623",
+      "lastPropertyId": "12:166046154698688803",
+      "name": "AiJobEntity",
+      "properties": [
+        {
+          "id": "1:6667251190948151245",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:8787347729733479811",
+          "name": "action",
+          "type": 9
+        },
+        {
+          "id": "3:2136326089665629871",
+          "name": "scope",
+          "type": 9
+        },
+        {
+          "id": "4:3252531798758092029",
+          "name": "sourceNoteIds",
+          "type": 27
+        },
+        {
+          "id": "5:3616760433820436560",
+          "name": "presetId",
+          "type": 9
+        },
+        {
+          "id": "6:714983301565378919",
+          "name": "userPrompt",
+          "type": 9
+        },
+        {
+          "id": "7:1850644907828877648",
+          "name": "llmModelVersion",
+          "type": 9
+        },
+        {
+          "id": "8:8709229566489028955",
+          "name": "embeddingModelVersion",
+          "type": 9
+        },
+        {
+          "id": "9:6213433636729301880",
+          "name": "promptTemplateVersion",
+          "type": 9
+        },
+        {
+          "id": "10:8435440818049841217",
+          "name": "createdAt",
+          "type": 6
+        },
+        {
+          "id": "11:6274934121155236838",
+          "name": "state",
+          "type": 9
+        },
+        {
+          "id": "12:166046154698688803",
+          "name": "error",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "2:1206064983890447675",
+      "lastPropertyId": "6:1587893894805907246",
+      "name": "AiResultEntity",
+      "properties": [
+        {
+          "id": "1:5567211017806639401",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:5368010943486978382",
+          "name": "jobId",
+          "indexId": "1:1064388155530206316",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "3:7246872702672644213",
+          "name": "contentMarkdown",
+          "type": 9
+        },
+        {
+          "id": "4:913572377323125834",
+          "name": "createdAt",
+          "type": 6
+        },
+        {
+          "id": "5:6805807289138116769",
+          "name": "savedNoteId",
+          "type": 6
+        },
+        {
+          "id": "6:1587893894805907246",
+          "name": "completedAt",
+          "type": 6
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "3:5169033121386310855",
+      "lastPropertyId": "7:6081035913489901940",
+      "name": "AiSourceEntity",
+      "properties": [
+        {
+          "id": "1:693998281458159330",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:1168867438170255303",
+          "name": "resultId",
+          "indexId": "2:2469788104315613130",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "3:4070007776948740807",
+          "name": "noteId",
+          "type": 6
+        },
+        {
+          "id": "4:1110198824034559399",
+          "name": "chunkId",
+          "type": 6
+        },
+        {
+          "id": "5:631023515214257022",
+          "name": "rank",
+          "type": 5
+        },
+        {
+          "id": "6:4685239030624325993",
+          "name": "excerpt",
+          "type": 9
+        },
+        {
+          "id": "7:6081035913489901940",
+          "name": "noteTitleSnapshot",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "4:2891599596192346702",
+      "lastPropertyId": "8:702883733890425508",
+      "name": "ChunkEntity",
+      "properties": [
+        {
+          "id": "1:4522920513389650779",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:4447920060869074514",
+          "name": "noteId",
+          "indexId": "3:1699108083374159204",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "3:1969933628065126441",
+          "name": "ordinal",
+          "type": 5
+        },
+        {
+          "id": "4:578558884000890303",
+          "name": "text",
+          "type": 9
+        },
+        {
+          "id": "5:5048943772927078818",
+          "name": "startOffset",
+          "type": 5
+        },
+        {
+          "id": "6:877646435840319593",
+          "name": "endOffset",
+          "type": 5
+        },
+        {
+          "id": "7:115435242940421019",
+          "name": "contentHash",
+          "type": 9
+        },
+        {
+          "id": "8:702883733890425508",
+          "name": "indexVersion",
+          "type": 5
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "5:7334734574214438178",
+      "lastPropertyId": "6:4603501630732737422",
+      "name": "EmbeddingEntity",
+      "properties": [
+        {
+          "id": "1:1969407934156603683",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:4960544993015700059",
+          "name": "chunkId",
+          "indexId": "4:202020212535006558",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "3:411159477501103911",
+          "name": "modelId",
+          "indexId": "5:5343454628660056785",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "4:7909533414120792107",
+          "name": "dimensions",
+          "type": 5
+        },
+        {
+          "id": "5:2511907683469608083",
+          "name": "vector",
+          "indexId": "6:8069741527710584427",
+          "type": 28,
+          "flags": 8
+        },
+        {
+          "id": "6:4603501630732737422",
+          "name": "createdAt",
+          "type": 6
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "6:2049215341181173835",
+      "lastPropertyId": "7:1007371040310551844",
+      "name": "IndexManifestEntity",
+      "properties": [
+        {
+          "id": "1:110485963528375302",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:1151844623170685278",
+          "name": "embeddingModelId",
+          "type": 9
+        },
+        {
+          "id": "3:8280240329537348877",
+          "name": "chunkingVersion",
+          "type": 5
+        },
+        {
+          "id": "4:8156107386154676959",
+          "name": "lexicalScorerVersion",
+          "type": 5
+        },
+        {
+          "id": "5:2056086644276820158",
+          "name": "hnswIndexVersion",
+          "type": 5
+        },
+        {
+          "id": "6:2653333586377249878",
+          "name": "lastFullIndexAt",
+          "type": 6
+        },
+        {
+          "id": "7:1007371040310551844",
+          "name": "lastIndexedNoteAt",
+          "type": 6
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "7:685255150968231332",
+      "lastPropertyId": "12:8145347574175348987",
+      "name": "ModelPackEntity",
+      "properties": [
+        {
+          "id": "1:1071637997956582724",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:6202770622417148096",
+          "name": "role",
+          "indexId": "7:9079730996359104090",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "3:8890299964147957131",
+          "name": "runtime",
+          "type": 9
+        },
+        {
+          "id": "4:2036862244637928898",
+          "name": "format",
+          "type": 9
+        },
+        {
+          "id": "5:7649868117897950263",
+          "name": "version",
+          "type": 9
+        },
+        {
+          "id": "6:7393601642888784558",
+          "name": "fileName",
+          "type": 9
+        },
+        {
+          "id": "7:2076540181689800456",
+          "name": "sizeBytes",
+          "type": 6
+        },
+        {
+          "id": "8:5828687955462819540",
+          "name": "sha256",
+          "type": 9
+        },
+        {
+          "id": "9:4081415248559896713",
+          "name": "sourceUrl",
+          "type": 9
+        },
+        {
+          "id": "10:1218041328827132959",
+          "name": "license",
+          "type": 9
+        },
+        {
+          "id": "11:4321714424955539323",
+          "name": "installedAt",
+          "type": 6
+        },
+        {
+          "id": "12:8145347574175348987",
+          "name": "state",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "8:3359118172205214519",
+      "lastPropertyId": "9:5592134914494573393",
+      "name": "NoteEntity",
+      "properties": [
+        {
+          "id": "1:1979102549288415422",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:6305691830333702990",
+          "name": "title",
+          "type": 9
+        },
+        {
+          "id": "3:737451257565176250",
+          "name": "bodyMarkdown",
+          "type": 9
+        },
+        {
+          "id": "4:3851526270799054677",
+          "name": "origin",
+          "type": 9
+        },
+        {
+          "id": "5:3241907381091526957",
+          "name": "createdAt",
+          "type": 6
+        },
+        {
+          "id": "6:3576268921761131405",
+          "name": "updatedAt",
+          "indexId": "8:8171583993393827638",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "7:760607072290026393",
+          "name": "deletedAt",
+          "indexId": "9:3440555235757974480",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "8:171084122627397773",
+          "name": "indexState",
+          "type": 9
+        },
+        {
+          "id": "9:5592134914494573393",
+          "name": "aiResultId",
+          "type": 6
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "9:5050688978154020193",
+      "lastPropertyId": "4:3775702032715886625",
+      "name": "NoteTagEntity",
+      "properties": [
+        {
+          "id": "1:4932511992718461762",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:616675786622345602",
+          "name": "noteId",
+          "indexId": "10:4830662494696908257",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "3:1344954773053830979",
+          "name": "tagId",
+          "indexId": "11:2822865241760511029",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "4:3775702032715886625",
+          "name": "createdAt",
+          "type": 6
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "10:142045195356172329",
+      "lastPropertyId": "4:2988076233413869794",
+      "name": "TagEntity",
+      "properties": [
+        {
+          "id": "1:412103844693124288",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:5018203882377146440",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "3:791531875886265773",
+          "name": "normalizedName",
+          "indexId": "12:7311209989904884336",
+          "type": 9,
+          "flags": 2080
+        },
+        {
+          "id": "4:2988076233413869794",
+          "name": "createdAt",
+          "type": 6
+        }
+      ],
+      "relations": []
+    }
+  ],
+  "lastEntityId": "10:142045195356172329",
+  "lastIndexId": "12:7311209989904884336",
+  "lastRelationId": "0:0",
+  "lastSequenceId": "0:0",
+  "modelVersion": 5,
+  "modelVersionParserMinimum": 5,
+  "retiredEntityUids": [],
+  "retiredIndexUids": [],
+  "retiredPropertyUids": [],
+  "retiredRelationUids": [],
+  "version": 1
+}
