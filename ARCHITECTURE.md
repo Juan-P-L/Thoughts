@@ -29,8 +29,8 @@ directly.
 ## Navigation Shell
 
 - `NavigationKeys.kt` (root package) owns every route key: top-level `Notes`, `Transform`, `AskAi`
-  and nested `Settings`, `NoteEditor`, `TransformPrompt`, all `@Serializable data object`s
-  implementing `NavKey`.
+  and nested `Settings`, `TransformPrompt` as `@Serializable data object`s, plus the parameterized
+  `NoteEditor(val noteId: Long)` as a `@Serializable data class`, all implementing `NavKey`.
 - `Navigation.kt` hosts `ThoughtsApp()`, `rememberAppNavigationState()` and `AppNavigator`.
   - One `rememberNavBackStack(route)` exists per top-level route; nested destinations are pushed on
     the back stack of the destination that owns them.
@@ -45,14 +45,44 @@ directly.
     the system exits the app. `NavDisplay(onBack = ...)` owns the back dispatch.
 - `ui/shell/AppBottomBar.kt` is the only bottom-navigation surface and contains exactly `Notes`,
   `Transform` and `Ask AI`, in that order. Settings is never a bottom-bar item; it is pushed from the
-  Notes top app bar. Icons are local vector drawables, not an icon library.
+  Notes top app bar. Icons are local vector drawables, not an icon library. The bar is hidden while
+  the visible route is `NoteEditor(noteId)` and returns when the editor pops; Settings keeps it.
 - Insets: the root `Scaffold` uses `contentWindowInsets = WindowInsets(0.dp)` and its bottom bar owns
   the navigation-bar inset; every destination screen owns its own `Scaffold` and top app bar, which
   handles the status-bar inset. Do not add a second bottom inset or wrap the shell in
   `safeDrawingInsetsPadding`. `MainActivity` sets `window.isNavigationBarContrastEnforced = false`
   after `enableEdgeToEdge()`.
-- Screens stay in `ui/<area>/*Screen.kt` and are stateless placeholders in this slice; no ViewModel,
-  repository, domain, or AI type is introduced by the shell.
+- Screens stay in `ui/<area>/*Screen.kt`. The shell destinations remain stateless placeholders; the
+  Notes area now pairs stateless screens with stateful `*Route` wrappers and ViewModels in
+  `feature/notes` (see Notes Feature below).
+
+## Notes Feature
+
+- `ui/notes/NotesRoute` and `ui/notes/NoteEditorRoute` are the only stateful wrappers. The screens
+  (`NotesScreen`, `NoteEditorScreen`, `NoteCard`, `MarkdownPreview`) stay stateless so previews and
+  Compose tests can render them with fixed state.
+- ViewModels live in `feature/notes` and are created with the Navigation 3 basic factory recipe,
+  because the shell intentionally does not depend on `hilt-navigation-compose`.
+  `NotesEntryPoint` is a Hilt `@EntryPoint` exposing `NoteRepository`, read once in `Navigation.kt`
+  with `EntryPointAccessors.fromApplication`. `rememberViewModelStoreNavEntryDecorator()` scopes each
+  ViewModel to its `NavEntry`, so every `NoteEditor(noteId)` gets a fresh editor ViewModel.
+- `NotesViewModel` observes `NoteRepository.observeActive()`, creates notes before pushing the typed
+  editor route, and owns the session-scoped delete window: `softDelete` immediately, restore on Undo,
+  `purge` after the 5-second `UNDO_DELETE_WINDOW_MS` or on snackbar dismiss, and
+  `purgeDeletedBefore(Long.MAX_VALUE)` on init to finalize rows left by a previous process. Only one
+  pending delete exists at a time; there is no trash screen.
+- `NoteEditorViewModel` autosaves after a 500 ms `AUTOSAVE_DEBOUNCE_MS` debounce. Saves are
+  single-flight behind a `Mutex`; an edit that lands during a save stays `UNSAVED` and schedules
+  another debounce. A save writes `updatedAt` and `IndexState.STALE` for non-blank bodies or
+  `NOT_INDEXED` for blank ones. The editor flushes on top-bar back, system back (`BackHandler`) and
+  `ON_STOP`. Process death can lose at most the current debounce; zero-loss autosave is not claimed.
+- Markdown is an in-house, read-only subset: ATX headings, bold, italic, unordered/ordered lists,
+  read-only checklists, links rendered as styled text, inline code and fenced code blocks. The
+  formatting toolbar inserts Markdown into the body (`MarkdownEditing`); the body string stays the
+  single source of truth and there is no WYSIWYG model or Markdown library dependency.
+- `app/src/androidTest/.../notes/NotesTestEntryPoint` exposes `NoteRepository` to instrumented tests;
+  `AppNavigationTest` and `NoteEditorCrudTest` purge active and soft-deleted notes in `@Before`/`@After`
+  so tests never share data.
 
 ## Persistence Layer
 
@@ -90,8 +120,12 @@ directly.
   database file is only created when a feature first uses a repository.
   `data/di/RepositoryModule.kt` `@Binds`s every domain repository interface to its implementation.
   `DataStore` stays reserved for preferences; the app never opens a second database.
-- Repositories expose suspending CRUD only. No Flow/reactive query surface and no HNSW query API
-  exist yet; the UI feature that needs observation adds it.
+- `NoteRepositoryImpl` now exposes `observeActive(): Flow<List<Note>>` and
+  `purgeDeletedBefore(cutoffMillis: Long): Int`. Observation uses a `MutableStateFlow<Long>` revision
+  counter that every note write bumps, mapped to `queryActive()` on the IO dispatcher; there is no
+  ObjectBox reactive query and no schema change. Expired soft deletes are purged through the existing
+  `deletedAt` index. The other repositories still expose suspending CRUD only, and no HNSW query API
+  exists yet.
 - Schema/source policy:
   - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
     `com.android.legacy-kapt`. The model file is committed and is the schema baseline; never
@@ -148,8 +182,11 @@ directly.
 ## Verification Surfaces
 
 - Unit tests: `./gradlew testDebugUnitTest`. This includes the ObjectBox JVM repository suite,
-  which needs the plugin-copied host native library but no emulator or device.
+  which needs the plugin-copied host native library but no emulator or device, plus the Notes
+  ViewModel, Markdown parser/editing and repository-observation suites.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
+  `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry; `AppNavigationTest`
+  covers the shell and per-test note cleanup.
 - Screenshot tests: `./gradlew updateDebugScreenshotTestDefaultTestSuite` regenerates references
   under `app/src/screenshotTestDefaultDebug/reference/`, and
   `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against them. The suite uses Compose

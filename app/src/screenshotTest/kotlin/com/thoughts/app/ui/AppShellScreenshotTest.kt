@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import com.thoughts.app.Notes
+import com.thoughts.app.feature.notes.NotesUiState
 import com.thoughts.app.ui.askai.AskAiScreen
 import com.thoughts.app.ui.notes.NotesScreen
 import com.thoughts.app.ui.settings.SettingsScreen
@@ -58,8 +59,13 @@ private fun AppShellPreview(darkTheme: Boolean) {
       bottomBar = { AppBottomBar(selectedRoute = Notes, onSelect = {}) },
     ) { innerPadding ->
       NotesScreen(
+        state = NotesUiState(isLoading = false),
         onOpenSettings = {},
         onCreateNote = {},
+        onOpenNote = {},
+        onDeleteNote = {},
+        onUndoDelete = {},
+        onPendingDeleteDismissed = {},
         modifier = Modifier.padding(innerPadding),
       )
     }

@@ -1,6 +1,7 @@
 package com.thoughts.app.domain.repository
 
 import com.thoughts.app.domain.model.Note
+import kotlinx.coroutines.flow.Flow
 
 /**
  * CRUD surface for [Note]. Deletion has two phases: [softDelete] hides the note during the undo
@@ -16,6 +17,12 @@ interface NoteRepository {
   /** Active (not soft-deleted) notes, most recently updated first. */
   suspend fun listActive(): List<Note>
 
+  /**
+   * Emits the active note list after every completed write that may change it. The first emission
+   * happens as soon as collection starts, so it doubles as the initial load.
+   */
+  fun observeActive(): Flow<List<Note>>
+
   suspend fun softDelete(id: Long, deletedAt: Long): Boolean
 
   suspend fun restore(id: Long): Boolean
@@ -25,4 +32,10 @@ interface NoteRepository {
    * provenance is intentionally left untouched.
    */
   suspend fun purge(id: Long): Boolean
+
+  /**
+   * Permanently removes every note whose soft-delete marker is older than [cutoffMillis] and returns
+   * how many rows were purged. Passing [Long.MAX_VALUE] finalizes deletes left by a previous process.
+   */
+  suspend fun purgeDeletedBefore(cutoffMillis: Long): Int
 }

@@ -11,7 +11,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
@@ -21,32 +23,48 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.thoughts.app.feature.notes.NoteEditorViewModel
+import com.thoughts.app.feature.notes.NotesEntryPoint
+import com.thoughts.app.feature.notes.NotesViewModel
 import com.thoughts.app.ui.askai.AskAiScreen
-import com.thoughts.app.ui.notes.NoteEditorPlaceholderScreen
-import com.thoughts.app.ui.notes.NotesScreen
+import com.thoughts.app.ui.notes.NoteEditorRoute
+import com.thoughts.app.ui.notes.NotesRoute
 import com.thoughts.app.ui.settings.SettingsScreen
 import com.thoughts.app.ui.shell.AppBottomBar
 import com.thoughts.app.ui.shell.TopLevelRoutes
 import com.thoughts.app.ui.transform.TransformPromptPlaceholderScreen
 import com.thoughts.app.ui.transform.TransformScreen
+import dagger.hilt.android.EntryPointAccessors
 
 /**
  * Application shell.
  *
  * A single root Scaffold owns the bottom bar and its navigation-bar inset. Every destination screen
  * owns its own Scaffold and top app bar, so the status bar inset is handled once by the top app bar
- * and the navigation-bar inset once by the bottom bar.
+ * and the navigation-bar inset once by the bottom bar. The editor replaces the bottom bar while it
+ * is the visible entry.
  */
 @Composable
 fun ThoughtsApp(modifier: Modifier = Modifier) {
   val navigationState = rememberAppNavigationState(startRoute = Notes, topLevelRoutes = TopLevelRoutes)
   val navigator = remember(navigationState) { AppNavigator(navigationState) }
 
+  val context = LocalContext.current
+  val noteRepository =
+    remember(context) {
+      EntryPointAccessors.fromApplication(
+        context.applicationContext,
+        NotesEntryPoint::class.java,
+      ).noteRepository()
+    }
+
   Scaffold(
     modifier = modifier.fillMaxSize(),
     contentWindowInsets = WindowInsets(0.dp),
     bottomBar = {
-      AppBottomBar(selectedRoute = navigationState.topLevelRoute, onSelect = navigator::switchTo)
+      if (navigationState.currentRoute !is NoteEditor) {
+        AppBottomBar(selectedRoute = navigationState.topLevelRoute, onSelect = navigator::switchTo)
+      }
     },
   ) { innerPadding ->
     NavDisplay(
@@ -54,9 +72,11 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
         navigationState.toDecoratedEntries(
           entryProvider {
             entry<Notes> {
-              NotesScreen(
+              val viewModel: NotesViewModel = viewModel(factory = NotesViewModel.Factory(noteRepository))
+              NotesRoute(
+                viewModel = viewModel,
                 onOpenSettings = { navigator.push(Settings) },
-                onCreateNote = { navigator.push(NoteEditor) },
+                onOpenNote = { noteId -> navigator.push(NoteEditor(noteId)) },
               )
             }
             entry<Transform> {
@@ -64,7 +84,11 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
             }
             entry<AskAi> { AskAiScreen() }
             entry<Settings> { SettingsScreen(onBack = navigator::goBack) }
-            entry<NoteEditor> { NoteEditorPlaceholderScreen(onBack = navigator::goBack) }
+            entry<NoteEditor> { key ->
+              val viewModel: NoteEditorViewModel =
+                viewModel(factory = NoteEditorViewModel.Factory(key.noteId, noteRepository))
+              NoteEditorRoute(viewModel = viewModel, onBack = navigator::goBack)
+            }
             entry<TransformPrompt> { TransformPromptPlaceholderScreen(onBack = navigator::goBack) }
           }
         ),
@@ -94,6 +118,10 @@ class AppNavigationState(
       check(index >= 0) { "$value is not a top-level route" }
       selectedIndex.intValue = index
     }
+
+  /** The last entry of the selected back stack; drives bottom-bar visibility. */
+  val currentRoute: NavKey
+    get() = backStacks.getValue(topLevelRoute).lastOrNull() ?: topLevelRoute
 
   /**
    * Converts the per-destination back stacks into decorated [NavEntry] instances. Only the start

@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Settings : NavKey
 
-@Serializable data object NoteEditor : NavKey
+/** Opens the editor for one note. The id is stable across process death. */
+@Serializable data class NoteEditor(val noteId: Long) : NavKey
 
 @Serializable data object TransformPrompt : NavKey
