@@ -39,7 +39,8 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
   schema changes go through entity annotations only.
 - Note/tag/chunk storage and the note-tag relation: resolved by `objectbox-domain-storage`, including
   transactional purge, tag delete, chunk replacement, and case-insensitive tag identity. The
-  remaining workflow questions (undo duration, filtering UX) belong to later features.
+  note-editing and tag workflow questions (undo duration, autosave, filtering UX) are resolved by
+  `note-editor-crud` and `tag-management-and-filtering` below.
 - Navigation library: Navigation 3 `1.0.1`, not Navigation Compose. `app-navigation-shell` ships the
   multi-back-stack shell on it (one back stack per top-level route, decorated entries, exit through
   home) and is covered by `AppNavigationTest`. See `ARCHITECTURE.md` and `docs/technical-discovery.md`.
@@ -57,6 +58,15 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
 - Autosave: resolved by `note-editor-crud` as a 500 ms debounce with single-flight saves and an
   explicit flush on top-bar back, system back and `ON_STOP`. Process death can lose the current
   debounce; zero-loss autosave is not claimed.
+- Tag organization and filtering UX: resolved by `tag-management-and-filtering`. Tags are added and
+  removed in the editor (`TagRepository.getOrCreate` keeps case-insensitive identity and the first
+  spelling), cards show up to three tag labels plus `+N`, and the Notes list offers only tags used by
+  active notes as filters. Multiple filters combine with AND over tag ids. The selection is
+  session-scoped `NotesViewModel` state: it survives in-app navigation and activity recreation and
+  resets on process death. Accepted residual risks: a note purge leaves stale note-tag links until
+  the next tag write (the pure list builder hides them), a crash between `getOrCreate` and `add` can
+  leave an unused tag row (hidden from filters), and a tag write in flight on process death can be
+  lost even though back/`ON_STOP` flushes wait for it.
 
 ## Later / Not MVP
 

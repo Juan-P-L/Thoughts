@@ -1,6 +1,7 @@
 package com.thoughts.app.feature.notes
 
 import androidx.compose.ui.text.input.TextFieldValue
+import com.thoughts.app.domain.model.Tag
 
 /** Autosave lifecycle for the editor status row. */
 enum class SaveStatus {
@@ -18,6 +19,10 @@ data class NoteEditorUiState(
   val isMissing: Boolean = false,
   val title: TextFieldValue = TextFieldValue(),
   val body: TextFieldValue = TextFieldValue(),
+  val tags: List<Tag> = emptyList(),
+  val tagInput: String = "",
+  val isTagBusy: Boolean = false,
+  val tagError: Boolean = false,
   val isPreview: Boolean = false,
   val saveStatus: SaveStatus = SaveStatus.IDLE,
   val lastSavedAt: Long? = null,

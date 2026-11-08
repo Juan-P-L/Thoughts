@@ -8,9 +8,13 @@ import com.android.tools.screenshot.PreviewTest
 import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.model.NoteOrigin
+import com.thoughts.app.domain.model.NoteTag
+import com.thoughts.app.domain.model.Tag
 import com.thoughts.app.feature.notes.NoteEditorUiState
+import com.thoughts.app.feature.notes.NoteListContent
 import com.thoughts.app.feature.notes.NotesUiState
 import com.thoughts.app.feature.notes.SaveStatus
+import com.thoughts.app.feature.notes.buildNoteList
 import com.thoughts.app.ui.notes.NoteEditorScreen
 import com.thoughts.app.ui.notes.NotesScreen
 import com.thoughts.app.ui.theme.ThoughtsTheme
@@ -19,26 +23,45 @@ private const val PREVIEW_WIDTH_DP = 400
 private const val PREVIEW_HEIGHT_DP = 800
 private const val NOW = 1_700_000_000_000L
 
-private val populatedNotes =
+private val workTag = Tag(id = 1, name = "Work", createdAt = NOW)
+private val urgentTag = Tag(id = 2, name = "Urgent", createdAt = NOW)
+private val personalTag = Tag(id = 3, name = "Personal", createdAt = NOW)
+private val laterTag = Tag(id = 4, name = "Later", createdAt = NOW)
+private val ideasTag = Tag(id = 5, name = "Ideas", createdAt = NOW)
+
+private val fixtureTags = listOf(workTag, urgentTag, personalTag, laterTag, ideasTag)
+
+private val groceries =
+  note(
+    id = 1,
+    title = "Groceries",
+    body = "- Milk\n- Eggs\n- Coffee beans",
+    minutesAgo = 2,
+  )
+private val weekend =
+  note(
+    id = 2,
+    title = "Weekend ideas",
+    body = "Book a train to the coast, pack light, and take the camera.",
+    minutesAgo = 95,
+  )
+private val untitled =
+  note(
+    id = 3,
+    title = "",
+    body = "",
+    minutesAgo = 60 * 24 * 3,
+  )
+
+private val fixtureNotes = listOf(groceries, weekend, untitled)
+private val fixtureLinks =
   listOf(
-    note(
-      id = 1,
-      title = "Groceries",
-      body = "- Milk\n- Eggs\n- Coffee beans",
-      minutesAgo = 2,
-    ),
-    note(
-      id = 2,
-      title = "Weekend ideas",
-      body = "Book a train to the coast, pack light, and take the camera.",
-      minutesAgo = 95,
-    ),
-    note(
-      id = 3,
-      title = "",
-      body = "",
-      minutesAgo = 60 * 24 * 3,
-    ),
+    NoteTag(noteId = groceries.id, tagId = workTag.id, createdAt = NOW),
+    NoteTag(noteId = weekend.id, tagId = workTag.id, createdAt = NOW),
+    NoteTag(noteId = weekend.id, tagId = urgentTag.id, createdAt = NOW),
+    NoteTag(noteId = weekend.id, tagId = laterTag.id, createdAt = NOW),
+    NoteTag(noteId = weekend.id, tagId = ideasTag.id, createdAt = NOW),
+    NoteTag(noteId = untitled.id, tagId = personalTag.id, createdAt = NOW),
   )
 
 @PreviewTest
@@ -51,7 +74,7 @@ private val populatedNotes =
 )
 @Composable
 fun NotesPopulatedLightPreview() {
-  NotesPreview(darkTheme = false, state = NotesUiState(notes = populatedNotes, isLoading = false))
+  NotesPreview(darkTheme = false, state = notesState())
 }
 
 @PreviewTest
@@ -64,7 +87,7 @@ fun NotesPopulatedLightPreview() {
 )
 @Composable
 fun NotesPopulatedDarkPreview() {
-  NotesPreview(darkTheme = true, state = NotesUiState(notes = populatedNotes, isLoading = false))
+  NotesPreview(darkTheme = true, state = notesState())
 }
 
 @PreviewTest
@@ -89,7 +112,37 @@ fun NotesEmptyPreview() {
 )
 @Composable
 fun NotesNarrowLargeFontPreview() {
-  NotesPreview(darkTheme = false, state = NotesUiState(notes = populatedNotes, isLoading = false))
+  NotesPreview(darkTheme = false, state = notesState())
+}
+
+@PreviewTest
+@Preview(
+  name = "notes-filtered-two-tags",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun NotesFilteredTwoTagsPreview() {
+  NotesPreview(
+    darkTheme = false,
+    state = notesState(selectedTagIds = setOf(workTag.id, urgentTag.id)),
+  )
+}
+
+@PreviewTest
+@Preview(
+  name = "notes-filtered-empty",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun NotesFilteredEmptyPreview() {
+  NotesPreview(
+    darkTheme = false,
+    state = notesState(selectedTagIds = setOf(workTag.id, personalTag.id)),
+  )
 }
 
 @Composable
@@ -101,11 +154,30 @@ private fun NotesPreview(darkTheme: Boolean, state: NotesUiState) {
       onCreateNote = {},
       onOpenNote = {},
       onDeleteNote = {},
+      onToggleTagFilter = {},
+      onClearTagFilters = {},
       onUndoDelete = {},
       onPendingDeleteDismissed = {},
       nowMillis = NOW,
     )
   }
+}
+
+private fun notesState(selectedTagIds: Set<Long> = emptySet()): NotesUiState {
+  val content: NoteListContent =
+    buildNoteList(
+      notes = fixtureNotes,
+      tags = fixtureTags,
+      links = fixtureLinks,
+      selectedTagIds = selectedTagIds,
+    )
+  return NotesUiState(
+    notes = content.items,
+    visibleNotes = content.visibleItems,
+    filterTags = content.filterTags,
+    selectedTagIds = content.effectiveSelectedTagIds,
+    isLoading = false,
+  )
 }
 
 @PreviewTest
@@ -148,6 +220,21 @@ fun EditorPreviewModePreview() {
 
 @PreviewTest
 @Preview(
+  name = "editor-with-tags",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun EditorWithTagsPreview() {
+  EditorPreview(
+    darkTheme = false,
+    state = editorState(tags = listOf(workTag, urgentTag)),
+  )
+}
+
+@PreviewTest
+@Preview(
   name = "editor-markdown-showcase",
   showBackground = true,
   widthDp = PREVIEW_WIDTH_DP,
@@ -174,6 +261,9 @@ private fun EditorPreview(darkTheme: Boolean, state: NoteEditorUiState) {
       onBack = {},
       onTitleChange = {},
       onBodyChange = {},
+      onTagInputChange = {},
+      onSubmitTag = {},
+      onRemoveTag = {},
       onTogglePreview = {},
       onFormat = {},
     )
@@ -184,12 +274,14 @@ private fun editorState(
   isPreview: Boolean = false,
   title: String = "Weekend ideas",
   body: String = "Book a train to the coast.\n\n- Pack light\n- Take the camera",
+  tags: List<Tag> = emptyList(),
 ): NoteEditorUiState =
   NoteEditorUiState(
     noteId = 1,
     isLoading = false,
     title = TextFieldValue(title),
     body = TextFieldValue(body),
+    tags = tags,
     isPreview = isPreview,
     saveStatus = SaveStatus.SAVED,
     lastSavedAt = NOW,

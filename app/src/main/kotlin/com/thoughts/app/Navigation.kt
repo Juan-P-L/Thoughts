@@ -50,12 +50,18 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
   val navigator = remember(navigationState) { AppNavigator(navigationState) }
 
   val context = LocalContext.current
-  val noteRepository =
+  val repositories =
     remember(context) {
-      EntryPointAccessors.fromApplication(
-        context.applicationContext,
-        NotesEntryPoint::class.java,
-      ).noteRepository()
+      val entryPoint =
+        EntryPointAccessors.fromApplication(
+          context.applicationContext,
+          NotesEntryPoint::class.java,
+        )
+      NotesRepositories(
+        notes = entryPoint.noteRepository(),
+        tags = entryPoint.tagRepository(),
+        noteTags = entryPoint.noteTagRepository(),
+      )
     }
 
   Scaffold(
@@ -72,7 +78,15 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
         navigationState.toDecoratedEntries(
           entryProvider {
             entry<Notes> {
-              val viewModel: NotesViewModel = viewModel(factory = NotesViewModel.Factory(noteRepository))
+              val viewModel: NotesViewModel =
+                viewModel(
+                  factory =
+                    NotesViewModel.Factory(
+                      repository = repositories.notes,
+                      tagRepository = repositories.tags,
+                      noteTagRepository = repositories.noteTags,
+                    ),
+                )
               NotesRoute(
                 viewModel = viewModel,
                 onOpenSettings = { navigator.push(Settings) },
@@ -86,7 +100,15 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
             entry<Settings> { SettingsScreen(onBack = navigator::goBack) }
             entry<NoteEditor> { key ->
               val viewModel: NoteEditorViewModel =
-                viewModel(factory = NoteEditorViewModel.Factory(key.noteId, noteRepository))
+                viewModel(
+                  factory =
+                    NoteEditorViewModel.Factory(
+                      noteId = key.noteId,
+                      repository = repositories.notes,
+                      tagRepository = repositories.tags,
+                      noteTagRepository = repositories.noteTags,
+                    ),
+                )
               NoteEditorRoute(viewModel = viewModel, onBack = navigator::goBack)
             }
             entry<TransformPrompt> { TransformPromptPlaceholderScreen(onBack = navigator::goBack) }
@@ -97,6 +119,13 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
     )
   }
 }
+
+/** The three singleton repositories the Notes feature needs, resolved once per application. */
+private data class NotesRepositories(
+  val notes: com.thoughts.app.domain.repository.NoteRepository,
+  val tags: com.thoughts.app.domain.repository.TagRepository,
+  val noteTags: com.thoughts.app.domain.repository.NoteTagRepository,
+)
 
 /**
  * Navigation state for the shell.

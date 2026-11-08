@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -11,14 +12,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,10 +40,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
+import com.thoughts.app.domain.model.Tag
 import com.thoughts.app.feature.notes.NoteEditorUiState
 import com.thoughts.app.feature.notes.SaveStatus
 import com.thoughts.app.feature.notes.wordCount
@@ -55,6 +67,9 @@ fun NoteEditorScreen(
   onBack: () -> Unit,
   onTitleChange: (TextFieldValue) -> Unit,
   onBodyChange: (TextFieldValue) -> Unit,
+  onTagInputChange: (String) -> Unit,
+  onSubmitTag: () -> Unit,
+  onRemoveTag: (Long) -> Unit,
   onTogglePreview: (Boolean) -> Unit,
   onFormat: (MarkdownFormat) -> Unit,
   modifier: Modifier = Modifier,
@@ -83,6 +98,15 @@ fun NoteEditorScreen(
       modifier =
         Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
     ) {
+      if (!state.isLoading && !state.isMissing) {
+        TagEditorSection(
+          state = state,
+          onTagInputChange = onTagInputChange,
+          onSubmitTag = onSubmitTag,
+          onRemoveTag = onRemoveTag,
+        )
+      }
+
       when {
         state.isLoading -> {
           Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -126,6 +150,97 @@ fun NoteEditorScreen(
       )
     }
   }
+}
+
+@Composable
+private fun TagEditorSection(
+  state: NoteEditorUiState,
+  onTagInputChange: (String) -> Unit,
+  onSubmitTag: () -> Unit,
+  onRemoveTag: (Long) -> Unit,
+) {
+  Column(
+    modifier =
+      Modifier.fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 8.dp)
+        .testTag("note_editor_tags"),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      text = stringResource(R.string.tags_label),
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (state.tags.isNotEmpty()) {
+      LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        items(items = state.tags, key = { tag -> tag.id }, contentType = { "tag_chip" }) { tag ->
+          NoteTagChip(tag = tag, enabled = !state.isTagBusy, onRemove = onRemoveTag)
+        }
+      }
+    }
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      OutlinedTextField(
+        value = state.tagInput,
+        onValueChange = onTagInputChange,
+        enabled = !state.isTagBusy,
+        singleLine = true,
+        placeholder = { Text(text = stringResource(R.string.tag_add_hint)) },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onSubmitTag() }),
+        modifier = Modifier.weight(1f).testTag("note_tag_input"),
+      )
+      IconButton(
+        onClick = onSubmitTag,
+        enabled = !state.isTagBusy,
+        modifier = Modifier.testTag("note_tag_add"),
+      ) {
+        Icon(
+          painter = painterResource(R.drawable.ic_add),
+          contentDescription = stringResource(R.string.tag_add),
+        )
+      }
+    }
+    if (state.tagError) {
+      Text(
+        text = stringResource(R.string.tag_update_error),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("note_tag_error"),
+      )
+    }
+  }
+}
+
+@Composable
+private fun NoteTagChip(tag: Tag, enabled: Boolean, onRemove: (Long) -> Unit) {
+  InputChip(
+    selected = false,
+    onClick = { onRemove(tag.id) },
+    enabled = enabled,
+    label = { Text(text = tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    trailingIcon = {
+      Icon(
+        painter = painterResource(R.drawable.ic_close),
+        contentDescription = stringResource(R.string.tag_remove, tag.name),
+        modifier = Modifier.size(18.dp),
+      )
+    },
+    colors =
+      InputChipDefaults.inputChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+      ),
+    modifier = Modifier.widthIn(max = 200.dp).testTag("note_tag_chip"),
+  )
 }
 
 @Composable

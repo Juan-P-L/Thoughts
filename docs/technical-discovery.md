@@ -139,10 +139,25 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   This keeps the single-writer repository deterministic without new ObjectBox reactive APIs or a
   schema change. `purgeDeletedBefore(cutoffMillis)` finalizes soft-deleted notes left by a dead
   session through the existing `deletedAt` index.
+- Tag observation: `TagRepositoryImpl.observeAll()` and `NoteTagRepositoryImpl.observeAll()` reuse
+  the same per-repository revision-counter pattern. Both emit immediately and re-query only after a
+  write that changes rows; tags are ordered by `normalizedName`, links by `noteId` then `tagId`.
+  Cross-repository staleness is accepted: a note purge removes links without bumping the link
+  revision, and the pure `NoteListBuilder.buildNoteList()` ignores links to missing notes or tags.
+  Adding a shared invalidation channel or `Query.subscribe()` is deferred until a second writer
+  exists.
+- Tag filtering is in-memory and O(n + m): `NotesViewModel` combines the active-note, tag and
+  note-tag flows with the session-scoped selected-tag ids, then builds card tags, filter options and
+  the visible list in one pass. Selection is intersected with tags in use (stale ids are pruned), the
+  rule is AND over tag ids, and there is no per-note query, no new index and no new schema.
 - Notes editor: the body is the authoritative Markdown string. Autosave debounces for 500 ms,
   saves are single-flight behind a `Mutex`, and the editor flushes on top-bar back, system back and
   `ON_STOP`; process death can lose at most the current debounce. Deletes use a session-scoped
   5-second undo window (`softDelete` -> `restore` or `purge`), with only one pending delete.
+- Editor tag writes use a second `Mutex`: `getOrCreate()` + idempotent `add()` or `remove()`, then
+  the chip list updates only after success. Back and `ON_STOP` flush wait for this mutex, so an
+  in-flight tag write is not cancelled. Tag writes never touch the note row, `updatedAt` or
+  `indexState`.
 - DataStore for simple app preferences that do not belong to the domain model.
 - Model files: app-specific external storage under a versioned `models/` directory.
 - Exports: a ZIP containing `manifest.json`, `notes/*.md`, and metadata for tags, timestamps, origin, and AI provenance.

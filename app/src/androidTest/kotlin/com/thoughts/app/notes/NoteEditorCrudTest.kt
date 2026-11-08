@@ -33,12 +33,12 @@ class NoteEditorCrudTest {
 
   @Before
   fun cleanBefore() {
-    clearNotes()
+    clearLibrary()
   }
 
   @After
   fun cleanAfter() {
-    clearNotes()
+    clearLibrary()
   }
 
   private fun string(resId: Int): String = composeTestRule.activity.getString(resId)

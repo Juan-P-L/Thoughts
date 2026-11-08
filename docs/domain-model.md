@@ -8,6 +8,8 @@ The user's primary content unit. Fields: `id`, `title`, `bodyMarkdown`, `origin`
 ### Tag
 A free-form label attached to notes. Tag names are unique case-insensitively per device. Tags are the only organization mechanism in the MVP.
 
+Adding, changing or removing a tag changes only the NoteTag relation (or the Tag row); it never changes `Note.updatedAt`, `Note.indexState` or note list order. The Notes list can be filtered by one or more tags, and multiple selected tags combine with AND: a note is shown only when it has every selected tag. Only tags attached to at least one active note are offered as filters, and a tag that stops being used stops being offered.
+
 ### NoteTag
 Join between Note and Tag. A note can have many tags; a tag can be used by many notes.
 
@@ -127,6 +129,9 @@ Rules:
 ### Capture and Index
 The user creates a note. The app saves the note and its tags, marks the index `STALE`, and queues a background job. The job chunks the note, writes lexical metadata, computes embeddings, and marks the note `INDEXED`. The UI shows a subtle index state, not a blocking spinner.
 
+### Organize and Filter by Tags
+The user opens a saved note, types a tag name and submits it; the app resolves the name case-insensitively, reuses an existing tag if present, and attaches it to the note. Removing a tag detaches only that note; the tag row is kept. The Notes list shows tags on cards and offers the tags used by active notes as filters. Selecting several filters narrows the list to notes that have all of them (AND). Unused filters are cleared automatically, and the filter selection lives for the current app process only: activity recreation and in-app navigation keep it, a process restart starts unfiltered.
+
 ### Summarize a Selection
 The user selects one or more notes and chooses Summarize. The app reads a snapshot, builds a grounded prompt, streams the result into a preview, and shows Save as Note / Discard. Saving creates a Generated Note with provenance. Discarding leaves the Library unchanged.
 
@@ -151,6 +156,8 @@ The user imports an export bundle. The app validates the manifest, restores note
 - A note is longer than the model context: Summarize and presets use a map-reduce flow (chunk summaries, then a final synthesis). Ask AI retrieves only the most relevant chunks.
 - A tag name differs only by case: it resolves to the existing tag.
 - A tag is renamed or deleted: note associations follow the rename; deletion removes the association, not the notes.
+- A tag filter selection stops matching active notes (last link removed or note deleted): the tag is dropped from the filter row and from the selection; if no filter remains, all active notes are shown.
+- A note has more tags than the card shows: the card shows up to three and a `+N` label; the editor shows the full set.
 - A note is edited while an AI Job runs: the job keeps its snapshot; the result is still valid for that snapshot and is marked with the snapshot time.
 - A source note is deleted after a Generated Note is saved: the generated note remains; the source entry shows "source deleted".
 - Storage is nearly full during download or indexing: the app blocks the operation, explains the required space, and offers cleanup or retry.

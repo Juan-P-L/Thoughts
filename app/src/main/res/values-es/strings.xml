@@ -12,6 +12,10 @@
     <string name="notes_empty_title">Aún no hay notas</string>
     <string name="notes_empty_body">Captura una idea, una lista o una nota de reunión. Todo se queda en este dispositivo.</string>
     <string name="notes_empty_example">Por ejemplo: «Ideas para el fin de semana» con tres viñetas.</string>
+    <string name="notes_no_matches_title">Ninguna nota coincide con estas etiquetas</string>
+    <string name="notes_no_matches_body">Prueba otra combinación o borra los filtros.</string>
+    <string name="notes_clear_filters">Borrar filtros</string>
+    <string name="notes_more_tags">+%1$d</string>
     <string name="notes_loading">Cargando notas</string>
     <string name="note_untitled">Sin título</string>
     <string name="note_no_text">Aún no hay texto</string>
@@ -75,6 +79,11 @@
     <string name="note_editor_unsaved">Cambios sin guardar</string>
     <string name="note_editor_save_error">No se pudo guardar</string>
     <string name="note_editor_missing">Esta nota ya no está disponible</string>
+    <string name="tags_label">Etiquetas</string>
+    <string name="tag_add_hint">Añadir una etiqueta</string>
+    <string name="tag_add">Añadir etiqueta</string>
+    <string name="tag_remove">Quitar etiqueta %1$s</string>
+    <string name="tag_update_error">No se pudieron actualizar las etiquetas</string>
     <plurals name="note_editor_word_count">
         <item quantity="one">%d palabra</item>
         <item quantity="many">%d palabras</item>
