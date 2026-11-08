@@ -14,7 +14,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.thoughts.app.MainActivity
 import com.thoughts.app.R
-import com.thoughts.app.notes.clearNotes
+import com.thoughts.app.notes.clearLibrary
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -28,12 +28,12 @@ class AppNavigationTest {
 
   @Before
   fun cleanBefore() {
-    clearNotes()
+    clearLibrary()
   }
 
   @After
   fun cleanAfter() {
-    clearNotes()
+    clearLibrary()
   }
 
   private val notesScreen = "notes_screen"

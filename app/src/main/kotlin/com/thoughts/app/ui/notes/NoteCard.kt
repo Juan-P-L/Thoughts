@@ -20,24 +20,28 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
-import com.thoughts.app.domain.model.Note
+import com.thoughts.app.feature.notes.NoteListItem
 
 /**
- * DESIGN.md note card: surface-container fill, 24 dp radius, title, two-line excerpt, relative
- * update time and a delete action. "Untitled" and "No text yet" are display fallbacks only.
+ * DESIGN.md note card: surface-container fill, 24 dp radius, title, two-line excerpt, up to three
+ * display-only tag labels (with a `+N` overflow label), relative update time and a delete action.
+ * "Untitled" and "No text yet" are display fallbacks only.
  */
 @Composable
 fun NoteCard(
-  note: Note,
+  item: NoteListItem,
   nowMillis: Long,
   onOpen: () -> Unit,
   onDelete: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val note = item.note
   val title = note.title.ifBlank { stringResource(R.string.note_untitled) }
   val excerpt =
     note.bodyMarkdown.trim().replace(WHITESPACE, " ").ifBlank { stringResource(R.string.note_no_text) }
   val updatedLabel = relativeTimeLabel(nowMillis = nowMillis, timestampMillis = note.updatedAt)
+  val visibleTags = item.tags.take(MAX_CARD_TAGS)
+  val hiddenTagCount = item.tags.size - visibleTags.size
 
   Surface(
     onClick = onOpen,
@@ -67,6 +71,26 @@ fun NoteCard(
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
+        if (item.tags.isNotEmpty()) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            visibleTags.forEach { tag ->
+              TagLabel(
+                name = tag.name,
+                modifier = Modifier.weight(1f, fill = false).testTag("note_card_tag"),
+              )
+            }
+            if (hiddenTagCount > 0) {
+              TagLabel(
+                name = stringResource(R.string.notes_more_tags, hiddenTagCount),
+                modifier = Modifier.testTag("note_card_more_tags"),
+              )
+            }
+          }
+        }
         Text(
           text = updatedLabel,
           style = MaterialTheme.typography.bodySmall,
@@ -97,5 +121,7 @@ private fun relativeTimeLabel(nowMillis: Long, timestampMillis: Long): String {
       pluralStringResource(R.plurals.relative_days_ago, relative.amount.toInt(), relative.amount)
   }
 }
+
+private const val MAX_CARD_TAGS = 3
 
 private val WHITESPACE = Regex("\\s+")

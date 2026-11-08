@@ -64,6 +64,8 @@ private fun AppShellPreview(darkTheme: Boolean) {
         onCreateNote = {},
         onOpenNote = {},
         onDeleteNote = {},
+        onToggleTagFilter = {},
+        onClearTagFilters = {},
         onUndoDelete = {},
         onPendingDeleteDismissed = {},
         modifier = Modifier.padding(innerPadding),

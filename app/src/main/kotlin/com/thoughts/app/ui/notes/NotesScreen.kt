@@ -3,11 +3,11 @@ package com.thoughts.app.ui.notes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -36,11 +37,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
 import com.thoughts.app.feature.notes.NotesUiState
-import com.thoughts.app.ui.notes.NoteCard
 
 /**
  * Start destination. Stateless: the stateful [com.thoughts.app.ui.notes.NotesRoute] feeds it the
- * observed note list and delete/undo callbacks.
+ * observed note list, the tag filters and delete/undo callbacks.
+ *
+ * Empty-state precedence: loading -> spinner; no active notes -> the no-notes state; active notes but
+ * no matches -> the filtered-empty state with `Clear filters`; otherwise the list. The filter row
+ * stays visible in the filtered-empty state so the selection can be changed, and the FAB stays
+ * available.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,6 +55,8 @@ fun NotesScreen(
   onCreateNote: () -> Unit,
   onOpenNote: (Long) -> Unit,
   onDeleteNote: (Long) -> Unit,
+  onToggleTagFilter: (Long) -> Unit,
+  onClearTagFilters: () -> Unit,
   onUndoDelete: () -> Unit,
   onPendingDeleteDismissed: () -> Unit,
   modifier: Modifier = Modifier,
@@ -109,43 +116,69 @@ fun NotesScreen(
     },
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
-    when {
-      state.isLoading -> {
-        Column(
-          modifier = Modifier.fillMaxSize().padding(innerPadding),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.Center,
-        ) {
-          CircularProgressIndicator()
+    // The Scaffold insets are applied once here (including the top app bar's status-bar inset) and
+    // consumed so the LazyColumn only needs its own horizontal/bottom content padding.
+    Column(
+      modifier =
+        Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
+    ) {
+      if (state.filterTags.isNotEmpty()) {
+        TagFilterRow(
+          tags = state.filterTags,
+          selectedTagIds = state.selectedTagIds,
+          onToggleTag = onToggleTagFilter,
+        )
+      }
+
+      when {
+        state.isLoading -> {
+          Column(
+            modifier = Modifier.weight(1f).fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+          ) {
+            CircularProgressIndicator()
+          }
         }
-      }
 
-      state.notes.isEmpty() -> {
-        EmptyNotesContent(modifier = Modifier.fillMaxSize().padding(innerPadding))
-      }
+        state.notes.isEmpty() -> {
+          EmptyNotesContent(modifier = Modifier.weight(1f).fillMaxSize())
+        }
 
-      else -> {
-        LazyColumn(
-          modifier =
-            Modifier.fillMaxSize()
-              .nestedScroll(scrollBehavior.nestedScrollConnection)
-              .consumeWindowInsets(innerPadding),
-          contentPadding =
-            PaddingValues(
-              start = 16.dp,
-              top = innerPadding.calculateTopPadding() + 16.dp,
-              end = 16.dp,
-              bottom = innerPadding.calculateBottomPadding() + 96.dp,
-            ),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          items(items = state.notes, key = { it.id }) { note ->
-            NoteCard(
-              note = note,
-              nowMillis = nowMillis,
-              onOpen = { onOpenNote(note.id) },
-              onDelete = { onDeleteNote(note.id) },
-            )
+        state.visibleNotes.isEmpty() -> {
+          FilteredEmptyContent(
+            onClearFilters = onClearTagFilters,
+            modifier = Modifier.weight(1f).fillMaxSize(),
+          )
+        }
+
+        else -> {
+          LazyColumn(
+            modifier =
+              Modifier.weight(1f)
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding =
+              PaddingValues(
+                start = 16.dp,
+                top = 16.dp,
+                end = 16.dp,
+                bottom = 96.dp,
+              ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            items(
+              items = state.visibleNotes,
+              key = { item -> item.note.id },
+              contentType = { "note_card" },
+            ) { item ->
+              NoteCard(
+                item = item,
+                nowMillis = nowMillis,
+                onOpen = { onOpenNote(item.note.id) },
+                onDelete = { onDeleteNote(item.note.id) },
+              )
+            }
           }
         }
       }
@@ -163,6 +196,7 @@ private fun EmptyNotesContent(modifier: Modifier = Modifier) {
       text = stringResource(R.string.notes_empty_title),
       style = MaterialTheme.typography.headlineMedium,
       color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.testTag("notes_empty_title"),
     )
     Text(
       text = stringResource(R.string.notes_empty_body),
@@ -175,5 +209,31 @@ private fun EmptyNotesContent(modifier: Modifier = Modifier) {
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+  }
+}
+
+@Composable
+private fun FilteredEmptyContent(
+  onClearFilters: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier.padding(start = 24.dp, top = 48.dp, end = 24.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(
+      text = stringResource(R.string.notes_no_matches_title),
+      style = MaterialTheme.typography.headlineMedium,
+      color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.testTag("notes_no_matches_title"),
+    )
+    Text(
+      text = stringResource(R.string.notes_no_matches_body),
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(onClick = onClearFilters, modifier = Modifier.testTag("notes_clear_filters")) {
+      Text(text = stringResource(R.string.notes_clear_filters))
+    }
   }
 }

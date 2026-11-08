@@ -3,24 +3,37 @@ package com.thoughts.app.notes
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.thoughts.app.domain.repository.NoteRepository
+import com.thoughts.app.domain.repository.NoteTagRepository
+import com.thoughts.app.domain.repository.TagRepository
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 
 /**
- * Instrumented-test access to the real repository. Hilt's application component is the same one the
- * app uses, so cleanup through this entry point also notifies the running NotesViewModel.
+ * Instrumented-test access to the real repositories. Hilt's application component is the same one the
+ * app uses, so cleanup and seeding through this entry point notify the running ViewModels.
  */
-fun notesRepository(): NoteRepository =
+private fun testEntryPoint(): NotesTestEntryPoint =
   EntryPointAccessors.fromApplication(
     ApplicationProvider.getApplicationContext<Context>(),
     NotesTestEntryPoint::class.java,
-  ).noteRepository()
+  )
 
-/** Removes active and soft-deleted notes so every test starts from an empty library. */
-fun clearNotes() {
+fun notesRepository(): NoteRepository = testEntryPoint().noteRepository()
+
+fun tagRepository(): TagRepository = testEntryPoint().tagRepository()
+
+fun noteTagRepository(): NoteTagRepository = testEntryPoint().noteTagRepository()
+
+/**
+ * Removes every note (including soft-deleted rows) and every tag. Deleting tags also removes any
+ * note-tag links left behind by the note purge, so every notes/tag test starts from an empty library.
+ */
+fun clearLibrary() {
   runBlocking {
-    val repository = notesRepository()
-    repository.purgeDeletedBefore(Long.MAX_VALUE)
-    repository.listActive().forEach { note -> repository.purge(note.id) }
+    val notes = notesRepository()
+    notes.purgeDeletedBefore(Long.MAX_VALUE)
+    notes.listActive().forEach { note -> notes.purge(note.id) }
+    val tags = tagRepository()
+    tags.listAll().forEach { tag -> tags.delete(tag.id) }
   }
 }

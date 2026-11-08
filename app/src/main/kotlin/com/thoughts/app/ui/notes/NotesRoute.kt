@@ -22,6 +22,8 @@ fun NotesRoute(
     onCreateNote = { viewModel.createNote(onCreated = onOpenNote) },
     onOpenNote = onOpenNote,
     onDeleteNote = viewModel::deleteNote,
+    onToggleTagFilter = viewModel::toggleTagFilter,
+    onClearTagFilters = viewModel::clearTagFilters,
     onUndoDelete = viewModel::undoDelete,
     onPendingDeleteDismissed = viewModel::commitPendingDelete,
     modifier = modifier,

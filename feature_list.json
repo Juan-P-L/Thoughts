@@ -126,13 +126,25 @@
       "objectbox-domain-storage",
       "note-editor-crud"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "UI test adds and removes a tag.",
       "Tag names resolve case-insensitively.",
       "Filtering by one and two tags returns the expected notes."
     ],
-    "evidence": [],
+    "evidence": [
+      "Resumed from the interrupted session: the worktree already contained the implementation, tests, strings and screenshot references. Re-verified them end to end and completed the durable docs, implementation notes and harness state. No planner step was re-run; docs/specs/tag-management-and-filtering.md is the plan.",
+      "Implemented: TagRepository.observeAll() and NoteTagRepository.observeAll() revision flows; pure feature/notes/NoteListBuilder with AND filtering and stale-selection pruning; NotesViewModel tag combination, filter toggle/clear and clear-on-create; NoteEditorViewModel tag load/add/remove with a tag Mutex and flush waiting; TagFilterRow, TagLabel, card tag chips and +N, filtered-empty state, editor TagEditorSection, EN/ES strings, ic_check/ic_close, clearLibrary() cleanup and TagManagementTest.",
+      "Unit: bash scripts/gw.sh :app:testDebugUnitTest --rerun -> BUILD SUCCESSFUL; 14 suites / 85 tests / 0 failures / 0 errors, including NoteListBuilderTest (10), NotesViewModelTest (15), NoteEditorViewModelTest (15), TagRepositoryTest (7) and NoteTagRepositoryTest (5).",
+      "Instrumented: bash scripts/gw.sh :app:connectedDebugAndroidTest on emulator-5554 (API 37) -> BUILD SUCCESSFUL; 15 tests / 0 failures (AppNavigationTest 7, NoteEditorCrudTest 3, TagManagementTest 5: addsAndRemovesATag, addingSameTagInDifferentCaseKeepsOneChip, filtersByOneAndTwoTags, filteredEmptyStateClears, filterStateSurvivesNavigationAndRecreation), covering the three verification items.",
+      "Screenshot: bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite -> BUILD SUCCESSFUL; 16 previews / 0 failures (11 Notes incl. NotesFilteredTwoTagsPreview, NotesFilteredEmptyPreview and EditorWithTagsPreview; 5 shell), compared against app/src/screenshotTestDefaultDebug/reference/.",
+      "Lint: bash scripts/gw.sh :app:lintDebug -> BUILD SUCCESSFUL, 0 errors / 11 known warnings. Baseline: ./init.sh -> \"Baseline verification passed.\"",
+      "Durable docs updated: ARCHITECTURE.md (tag observation, list builder/AND semantics, filter ownership, editor tag writes/flush, verification), docs/domain-model.md (tag filtering rules and edge cases), docs/technical-discovery.md (revision flows, in-memory filtering, tag flush), docs/risks-and-open-questions.md (filtering UX resolved, residual risks), docs/specs/tag-management-and-filtering.md Implementation Notes.",
+      "No ObjectBox schema/index change (app/objectbox-models/default.json untouched), no new dependency, permission, network call, backup change or telemetry; app/build.gradle.kts, gradle/libs.versions.toml and init.sh are unchanged.",
+      "Residual risks: cross-repository link staleness after a note purge is hidden by the list builder until the next tag write; a crash between getOrCreate and add can leave a hidden unused tag row; filter selection resets on process death; a tag write in flight on process death can still be lost even though back/ON_STOP flush waits for it.",
+      "2026-11-08 (validator): independent acceptance. Reviewed docs/specs/tag-management-and-filtering.md, PROGRESS.md, feature_list.json, ARCHITECTURE.md, DESIGN.md, docs/{domain-model,technical-discovery,risks-and-open-questions}.md and the full diff vs 9b63929; loaded testing-setup, jetpack-compose-performance, edge-to-edge and navigation-3. Re-ran ./init.sh -> \"Baseline verification passed.\" and bash scripts/gw.sh :app:testDebugUnitTest --rerun -> BUILD SUCCESSFUL, 14 suites / 85 tests / 0 failures / 0 errors. Verified the fresh recorded evidence: connectedDebugAndroidTest 15 tests / 0 failures on emulator-5554 (AppNavigationTest 7, NoteEditorCrudTest 3, TagManagementTest 5), screenshot suite 16/16 and lint 0 errors / 11 pre-existing warnings. Inspected the new reference PNGs and every spec test tag/EN-ES string, confirmed AND-over-tag-ids semantics, case-insensitive identity, filter persistence scope, tag writes not touching Note.updatedAt/indexState/order, and no schema/dependency/permission/backup/init.sh change. 13/13 Validator Checklist items pass; verdict accept. Record: docs/validations/tag-management-and-filtering.md.",
+      "2026-11-08 (orchestrator): applied two optional Low findings from validation before committing: editor removable tag chips now use explicit DESIGN.md surfaceContainerHigh/onSurfaceVariant colors (regenerated EditorWithTagsPreview and the other editor references with the update task) and NoteEditorViewModelTest now asserts Note.updatedAt/indexState are unchanged after a tag edit. Post-change re-run: :app:testDebugUnitTest --rerun 14 suites / 85 tests / 0 failures and :app:testDebugScreenshotTestDefaultTestSuite 16/16 green. Remaining accepted Low findings: card chips truncate at 320 dp/1.3x because every chip is weighted equally, no tag-name length cap, no dedicated dark selected-filter screenshot."
+    ],
     "notes": "Tags are free-form and are the only organization mechanism. See CONTEXT.md."
   },
   {

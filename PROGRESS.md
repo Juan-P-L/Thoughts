@@ -6,11 +6,11 @@
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with an emulator running
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
-- Current accepted feature: `note-editor-crud` (independent validation, `2026-11-07`); earlier: `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current implemented feature: none in progress; `note-editor-crud` is accepted and committed on the local branch `feature/note-editor-crud` (no push, no PR)
-- Current next ready feature: `model-pack-download` or `tag-management-and-filtering` (both dependency-ready)
+- Current accepted features: `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
+- Current implemented feature: none in progress; `tag-management-and-filtering` is accepted and committed on the local branch `feature/tag-management-and-filtering` (no push, no PR)
+- Current next ready feature: `model-pack-download`, `home-search` and `export-import-backup` (all dependency-ready)
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
-- Last verified at: `2026-11-07`
+- Last verified at: `2026-11-08`
 
 ## Stack As Built
 
@@ -20,6 +20,17 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 013
+
+- Date: `2026-11-08`
+- Goal: Resume the interrupted `tag-management-and-filtering` worktree session: re-verify the on-disk implementation, finish the durable docs and harness state, and run independent validation.
+- Completed: the implementation, tests, EN/ES strings and screenshot references were already present; this session re-ran the full chain, added the missing `ARCHITECTURE.md`, `docs/domain-model.md`, `docs/technical-discovery.md` and `docs/risks-and-open-questions.md` updates, filled the spec's Implementation Notes and checked its Implementation Tasks, and moved `feature_list.json` to `passing` with evidence. An independent validator returned `accept` (13/13 checklist items). Two optional Low findings were then applied: editor tag chips now use the DESIGN.md `surfaceContainerHigh`/`onSurfaceVariant` tokens and `NoteEditorViewModelTest` asserts `Note.updatedAt`/`indexState` stay unchanged after a tag edit. Acceptance was persisted and one local commit was created.
+- Verification run: `./init.sh`; `bash scripts/gw.sh :app:testDebugUnitTest --rerun`; `bash scripts/gw.sh :app:connectedDebugAndroidTest` with `ANDROID_SERIAL=emulator-5554` (existing `Thoughts_Test` AVD, no wipe or reconfiguration); `bash scripts/gw.sh :app:updateDebugScreenshotTestDefaultTestSuite` plus `:app:testDebugScreenshotTestDefaultTestSuite`; `bash scripts/gw.sh :app:lintDebug`; all through Git Bash with redirected logs.
+- Evidence captured: baseline printed "Baseline verification passed."; unit 14 suites / 85 tests / 0 failures (NoteListBuilderTest 10, NotesViewModelTest 15, NoteEditorViewModelTest 15, TagRepositoryTest 7, NoteTagRepositoryTest 5); connected 15 tests / 0 failures (AppNavigationTest 7, NoteEditorCrudTest 3, TagManagementTest 5) on API 37; screenshot comparison 16 previews / 0 failures with the new `NotesFilteredTwoTagsPreview`, `NotesFilteredEmptyPreview` and `EditorWithTagsPreview` references; lint exit 0 with 0 errors / 11 known warnings; independent validation record at `docs/validations/tag-management-and-filtering.md`.
+- Files or artifacts updated: notes feature/data/ui sources and tests, `app/src/screenshotTestDefaultDebug/reference/**`, `app/src/main/res/values{,-es}/strings.xml`, `app/src/main/res/drawable/ic_{check,close}.xml`, `ARCHITECTURE.md`, `docs/domain-model.md`, `docs/technical-discovery.md`, `docs/risks-and-open-questions.md`, `docs/specs/tag-management-and-filtering.md`, `docs/validations/tag-management-and-filtering.md`, `feature_list.json`, `PROGRESS.md`.
+- Known risk or unresolved issue: cross-repository link staleness after a note purge is hidden by the list builder until the next tag write; orphan tags from a crash between `getOrCreate` and `add` stay hidden; filter selection is process-scoped; a tag write in flight on process death can be lost. Accepted Low findings: card tag chips truncate at 320 dp/1.3x because every chip is weighted equally, no tag-name length cap, and no dedicated dark selected-filter screenshot. No schema, dependency, permission, backup or `init.sh` change.
+- Next best step: pick the next dependency-ready feature (`model-pack-download`, `home-search` or `export-import-backup`) through `github-flow`; `feature/tag-management-and-filtering` stays local until push permission is granted.
 
 ### Session 012
 

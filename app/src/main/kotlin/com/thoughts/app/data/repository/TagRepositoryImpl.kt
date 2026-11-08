@@ -15,6 +15,13 @@ import io.objectbox.Box
 import io.objectbox.BoxStore
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 
 class TagRepositoryImpl @Inject constructor(
   store: BoxStore,
@@ -24,32 +31,55 @@ class TagRepositoryImpl @Inject constructor(
   private val tags: Box<TagEntity> = store.boxFor(TagEntity::class.java)
   private val noteTags: Box<NoteTagEntity> = store.boxFor(NoteTagEntity::class.java)
 
-  override suspend fun create(tag: Tag): Tag = transaction {
-    val displayName = tag.name.trim()
-    require(displayName.isNotEmpty()) { "Tag name must not be blank" }
-    if (findEntityByName(displayName) != null) {
-      throw TagNameConflictException(displayName)
-    }
-    val entity = tag.copy(id = 0, name = displayName).toEntity()
-    entity.id = tags.put(entity)
-    entity.toDomain()
-  }
+  /**
+   * Observation uses the same revision-counter pattern as [NoteRepositoryImpl]: the singleton
+   * repository is the only writer, so bumping after a successful write is deterministic and avoids
+   * the ObjectBox 5.x reactive-query API.
+   */
+  private val revisions = MutableStateFlow(0L)
 
-  override suspend fun getOrCreate(name: String, createdAt: Long): Tag = transaction {
-    val displayName = name.trim()
-    require(displayName.isNotEmpty()) { "Tag name must not be blank" }
-    val existing = findEntityByName(displayName)
-    if (existing != null) {
-      existing.toDomain()
-    } else {
-      val entity = TagEntity(
-        name = displayName,
-        normalizedName = normalizeTagName(displayName),
-        createdAt = createdAt,
-      )
+  @OptIn(ExperimentalCoroutinesApi::class)
+  override fun observeAll(): Flow<List<Tag>> =
+    revisions
+      .flatMapConcat { flow { emit(queryAllTags()) } }
+      .distinctUntilChanged()
+
+  override suspend fun create(tag: Tag): Tag {
+    val created = transaction {
+      val displayName = tag.name.trim()
+      require(displayName.isNotEmpty()) { "Tag name must not be blank" }
+      if (findEntityByName(displayName) != null) {
+        throw TagNameConflictException(displayName)
+      }
+      val entity = tag.copy(id = 0, name = displayName).toEntity()
       entity.id = tags.put(entity)
       entity.toDomain()
     }
+    invalidate()
+    return created
+  }
+
+  override suspend fun getOrCreate(name: String, createdAt: Long): Tag {
+    var created = false
+    val tag = transaction {
+      val displayName = name.trim()
+      require(displayName.isNotEmpty()) { "Tag name must not be blank" }
+      val existing = findEntityByName(displayName)
+      if (existing != null) {
+        existing.toDomain()
+      } else {
+        val entity = TagEntity(
+          name = displayName,
+          normalizedName = normalizeTagName(displayName),
+          createdAt = createdAt,
+        )
+        entity.id = tags.put(entity)
+        created = true
+        entity.toDomain()
+      }
+    }
+    if (created) invalidate()
+    return tag
   }
 
   override suspend fun get(id: Long): Tag? = read { tags.get(id)?.toDomain() }
@@ -58,35 +88,51 @@ class TagRepositoryImpl @Inject constructor(
     findEntityByName(name)?.toDomain()
   }
 
-  override suspend fun listAll(): List<Tag> = read {
+  override suspend fun listAll(): List<Tag> = queryAllTags()
+
+  override suspend fun update(tag: Tag): Tag {
+    val updated = transaction {
+      val entity = tags.get(tag.id) ?: throw IllegalArgumentException("Tag ${tag.id} does not exist")
+      val displayName = tag.name.trim()
+      require(displayName.isNotEmpty()) { "Tag name must not be blank" }
+
+      val colliding = findEntityByName(displayName)
+      if (colliding != null && colliding.id != tag.id) {
+        throw TagNameConflictException(displayName)
+      }
+
+      entity.name = displayName
+      entity.normalizedName = normalizeTagName(displayName)
+      entity.createdAt = tag.createdAt
+      tags.put(entity)
+      entity.toDomain()
+    }
+    invalidate()
+    return updated
+  }
+
+  override suspend fun delete(id: Long): Boolean {
+    var removedLinks = false
+    val deleted = transaction {
+      val noteTagIds = noteTags.query(NoteTagEntity_.tagId.equal(id)).build().use { it.findIds() }
+      noteTags.removeByIds(noteTagIds.toList())
+      removedLinks = noteTagIds.isNotEmpty()
+      tags.remove(id)
+    }
+    if (deleted || removedLinks) invalidate()
+    return deleted
+  }
+
+  private suspend fun queryAllTags(): List<Tag> = read {
     tags.query().order(TagEntity_.normalizedName).build().use { query ->
       query.find().map(TagEntity::toDomain)
     }
   }
 
-  override suspend fun update(tag: Tag): Tag = transaction {
-    val entity = tags.get(tag.id) ?: throw IllegalArgumentException("Tag ${tag.id} does not exist")
-    val displayName = tag.name.trim()
-    require(displayName.isNotEmpty()) { "Tag name must not be blank" }
-
-    val colliding = findEntityByName(displayName)
-    if (colliding != null && colliding.id != tag.id) {
-      throw TagNameConflictException(displayName)
-    }
-
-    entity.name = displayName
-    entity.normalizedName = normalizeTagName(displayName)
-    entity.createdAt = tag.createdAt
-    tags.put(entity)
-    entity.toDomain()
-  }
-
-  override suspend fun delete(id: Long): Boolean = transaction {
-    val noteTagIds = noteTags.query(NoteTagEntity_.tagId.equal(id)).build().use { it.findIds() }
-    noteTags.removeByIds(noteTagIds.toList())
-    tags.remove(id)
-  }
-
   private fun findEntityByName(name: String): TagEntity? =
     tags.query(TagEntity_.normalizedName.equal(normalizeTagName(name))).build().use { it.findFirst() }
+
+  private fun invalidate() {
+    revisions.update { it + 1 }
+  }
 }

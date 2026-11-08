@@ -1,6 +1,7 @@
 package com.thoughts.app.domain.repository
 
 import com.thoughts.app.domain.model.Tag
+import kotlinx.coroutines.flow.Flow
 
 /**
  * CRUD surface for [Tag]. Tag names are unique case-insensitively; [getOrCreate] resolves a name to
@@ -16,6 +17,12 @@ interface TagRepository {
   suspend fun findByName(name: String): Tag?
 
   suspend fun listAll(): List<Tag>
+
+  /**
+   * Emits every tag ordered by normalized name. The first emission happens as soon as collection
+   * starts, then after every successful [create], [update] and [delete].
+   */
+  fun observeAll(): Flow<List<Tag>>
 
   /** Renames the tag. Throws [TagNameConflictException] on a case-insensitive collision. */
   suspend fun update(tag: Tag): Tag

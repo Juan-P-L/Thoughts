@@ -63,26 +63,53 @@ directly.
   Compose tests can render them with fixed state.
 - ViewModels live in `feature/notes` and are created with the Navigation 3 basic factory recipe,
   because the shell intentionally does not depend on `hilt-navigation-compose`.
-  `NotesEntryPoint` is a Hilt `@EntryPoint` exposing `NoteRepository`, read once in `Navigation.kt`
-  with `EntryPointAccessors.fromApplication`. `rememberViewModelStoreNavEntryDecorator()` scopes each
+  `NotesEntryPoint` is a Hilt `@EntryPoint` exposing `NoteRepository`, `TagRepository` and
+  `NoteTagRepository`, read once in `Navigation.kt` with `EntryPointAccessors.fromApplication`. `rememberViewModelStoreNavEntryDecorator()` scopes each
   ViewModel to its `NavEntry`, so every `NoteEditor(noteId)` gets a fresh editor ViewModel.
-- `NotesViewModel` observes `NoteRepository.observeActive()`, creates notes before pushing the typed
-  editor route, and owns the session-scoped delete window: `softDelete` immediately, restore on Undo,
-  `purge` after the 5-second `UNDO_DELETE_WINDOW_MS` or on snackbar dismiss, and
+- `NotesViewModel` combines `NoteRepository.observeActive()`, `TagRepository.observeAll()` and
+  `NoteTagRepository.observeAll()` with its own selected-tag `MutableStateFlow`, then maps them
+  through the pure `feature/notes/NoteListBuilder.buildNoteList()` (O(n + m), `distinctUntilChanged()`).
+  The builder owns tag display and filter semantics: card tags and filter options only come from tags
+  attached to active notes, unused/orphan tags and links to missing notes or tags are ignored, and an
+  item's tags are sorted by normalized name. Filtering is AND over tag ids: a note is visible only when
+  it has every selected tag. The requested selection is intersected with the tags currently in use, so
+  a deleted or no-longer-used tag cannot silently reappear; if pruning empties the selection the list
+  shows every active note. Note order stays the repository `updatedAt` order; the builder never sorts
+  by tags and tag edits never touch `Note.updatedAt`.
+- The filter selection is session-scoped ViewModel state, not database or `SavedStateHandle` state. It
+  survives tab switches, editor push/pop and activity recreation because the Notes `NavEntry` owns the
+  ViewModel; a process restart starts unfiltered. `createNote` clears the selection before pushing the
+  editor so a new untagged note is not hidden.
+- `NotesViewModel` also owns the session-scoped delete window: `softDelete` immediately, restore on
+  Undo, `purge` after the 5-second `UNDO_DELETE_WINDOW_MS` or on snackbar dismiss, and
   `purgeDeletedBefore(Long.MAX_VALUE)` on init to finalize rows left by a previous process. Only one
   pending delete exists at a time; there is no trash screen.
+- `NotesScreen` renders a horizontally scrollable `TagFilterRow` above the list when the active notes
+  use tags. Selected chips use the emerald `primaryContainer` pair plus an explicit check icon;
+  unselected chips use `surfaceContainerHigh`. `NoteCard` shows up to three display-only `TagLabel`
+  chips plus `+N`; the full tag set is only in the editor. Empty-state precedence is loading, no
+  notes, filtered-empty with `Clear filters`, then the list. The filter row stays visible in the
+  filtered-empty state.
 - `NoteEditorViewModel` autosaves after a 500 ms `AUTOSAVE_DEBOUNCE_MS` debounce. Saves are
   single-flight behind a `Mutex`; an edit that lands during a save stays `UNSAVED` and schedules
   another debounce. A save writes `updatedAt` and `IndexState.STALE` for non-blank bodies or
   `NOT_INDEXED` for blank ones. The editor flushes on top-bar back, system back (`BackHandler`) and
   `ON_STOP`. Process death can lose at most the current debounce; zero-loss autosave is not claimed.
+- Editor tag writes are metadata only: `submitTag()` resolves the trimmed name through
+  `TagRepository.getOrCreate()` (case-insensitive, first spelling kept), attaches it with the
+  idempotent `NoteTagRepository.add()`, and merges the returned tag into the chip list by id.
+  `removeTag()` deletes only the note-tag link; the tag row stays. Writes are serialized behind a
+  second `Mutex` and the tag controls are disabled while busy. Blank input is ignored and cleared;
+  a failed write keeps the input, sets `tagError`, and never shows an unpersisted chip. `flush()` and
+  `flushThen()` wait for the tag mutex after saving title/body, so backing out immediately after
+  adding a tag cannot cancel the write. Tag writes never call `NoteRepository.update()`.
 - Markdown is an in-house, read-only subset: ATX headings, bold, italic, unordered/ordered lists,
   read-only checklists, links rendered as styled text, inline code and fenced code blocks. The
   formatting toolbar inserts Markdown into the body (`MarkdownEditing`); the body string stays the
   single source of truth and there is no WYSIWYG model or Markdown library dependency.
-- `app/src/androidTest/.../notes/NotesTestEntryPoint` exposes `NoteRepository` to instrumented tests;
-  `AppNavigationTest` and `NoteEditorCrudTest` purge active and soft-deleted notes in `@Before`/`@After`
-  so tests never share data.
+- `app/src/androidTest/.../notes/NotesTestEntryPoint` exposes the note and tag repositories to
+  instrumented tests; `clearLibrary()` purges notes and deletes every tag, and the notes suites call
+  it in `@Before`/`@After` so tests never share data.
 
 ## Persistence Layer
 
@@ -124,8 +151,18 @@ directly.
   `purgeDeletedBefore(cutoffMillis: Long): Int`. Observation uses a `MutableStateFlow<Long>` revision
   counter that every note write bumps, mapped to `queryActive()` on the IO dispatcher; there is no
   ObjectBox reactive query and no schema change. Expired soft deletes are purged through the existing
-  `deletedAt` index. The other repositories still expose suspending CRUD only, and no HNSW query API
-  exists yet.
+  `deletedAt` index.
+- `TagRepositoryImpl.observeAll()` and `NoteTagRepositoryImpl.observeAll()` use the same
+  per-repository revision-counter pattern. `observeAll()` emits the current rows immediately and
+  re-queries after every successful write that actually changes rows (tag create/update/delete;
+  link add/remove/non-empty `deleteForNote`); the tag list is ordered by `normalizedName`, the link
+  list by `noteId` then `tagId`. No new entity, index, dependency or reactive-query API is involved.
+- Cross-repository staleness is accepted and bounded: a note purge deletes note-tag links inside
+  `NoteRepositoryImpl` without bumping the tag-link revision. The pure list builder ignores links
+  whose note or tag is missing, so stale snapshots never produce a visible card, chip or filter
+  option; the next tag write re-queries and drops them. A crash between `getOrCreate()` and `add()`
+  can leave an unused tag row, which stays hidden until the user types that name again. HNSW query
+  APIs and the embedding/indexing pipeline are still not implemented.
 - Schema/source policy:
   - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
     `com.android.legacy-kapt`. The model file is committed and is the schema baseline; never
@@ -183,10 +220,12 @@ directly.
 
 - Unit tests: `./gradlew testDebugUnitTest`. This includes the ObjectBox JVM repository suite,
   which needs the plugin-copied host native library but no emulator or device, plus the Notes
-  ViewModel, Markdown parser/editing and repository-observation suites.
+  ViewModel, `NoteListBuilder`, Markdown parser/editing and repository-observation suites.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
-  `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry; `AppNavigationTest`
-  covers the shell and per-test note cleanup.
+  `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry;
+  `TagManagementTest` covers UI tag add/remove, case-insensitive resolution, one/two-tag AND
+  filtering, the filtered-empty state, and filter persistence across navigation and activity
+  recreation; `AppNavigationTest` covers the shell. Every suite uses `clearLibrary()`.
 - Screenshot tests: `./gradlew updateDebugScreenshotTestDefaultTestSuite` regenerates references
   under `app/src/screenshotTestDefaultDebug/reference/`, and
   `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against them. The suite uses Compose

@@ -14,6 +14,10 @@
     <string name="notes_empty_title">No notes yet</string>
     <string name="notes_empty_body">Capture a thought, a list, or a meeting note. Everything stays on this device.</string>
     <string name="notes_empty_example">For example: “Ideas for the weekend” with three bullet points.</string>
+    <string name="notes_no_matches_title">No notes match these tags</string>
+    <string name="notes_no_matches_body">Try another combination or clear the filters.</string>
+    <string name="notes_clear_filters">Clear filters</string>
+    <string name="notes_more_tags">+%1$d</string>
     <string name="notes_loading">Loading notes</string>
     <string name="note_untitled">Untitled</string>
     <string name="note_no_text">No text yet</string>
@@ -74,6 +78,11 @@
     <string name="note_editor_unsaved">Unsaved changes</string>
     <string name="note_editor_save_error">Could not save</string>
     <string name="note_editor_missing">This note is no longer available</string>
+    <string name="tags_label">Tags</string>
+    <string name="tag_add_hint">Add a tag</string>
+    <string name="tag_add">Add tag</string>
+    <string name="tag_remove">Remove tag %1$s</string>
+    <string name="tag_update_error">Could not update tags</string>
     <plurals name="note_editor_word_count">
         <item quantity="one">%d word</item>
         <item quantity="other">%d words</item>

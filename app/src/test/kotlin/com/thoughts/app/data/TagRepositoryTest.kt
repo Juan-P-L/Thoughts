@@ -1,6 +1,7 @@
 package com.thoughts.app.data
 
 import com.thoughts.app.domain.repository.TagNameConflictException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -56,5 +57,44 @@ class TagRepositoryTest : ObjectBoxTestBase() {
     assertNotNull(noteRepository().get(note.id))
     assertTrue(noteTagRepository().tagsForNote(note.id).isEmpty())
     assertTrue(noteTagRepository().noteIdsForTag(tag.id).isEmpty())
+  }
+
+  @Test
+  fun observeAllEmitsTheInitialListInNormalizedNameOrder() = runTest {
+    val repository = tagRepository()
+
+    assertTrue(repository.observeAll().first().isEmpty())
+
+    repository.create(tag("zeta"))
+    repository.create(tag("Alpha"))
+    repository.create(tag("Beta"))
+
+    assertEquals(
+      listOf("Alpha", "Beta", "zeta"),
+      repository.observeAll().first().map { it.name },
+    )
+  }
+
+  @Test
+  fun observeAllReflectsUpdateAndDelete() = runTest {
+    val repository = tagRepository()
+    val alpha = repository.create(tag("Alpha"))
+    repository.create(tag("Zeta"))
+
+    repository.update(alpha.copy(name = "Beta"))
+    assertEquals(listOf("Beta", "Zeta"), repository.observeAll().first().map { it.name })
+
+    assertTrue(repository.delete(alpha.id))
+    assertEquals(listOf("Zeta"), repository.observeAll().first().map { it.name })
+  }
+
+  @Test
+  fun getOrCreateOfAnExistingTagDoesNotCreateASecondRow() = runTest {
+    val repository = tagRepository()
+    repository.create(tag("Work"))
+
+    repository.getOrCreate("WORK", createdAt = 9_000)
+
+    assertEquals(1, repository.observeAll().first().size)
   }
 }
