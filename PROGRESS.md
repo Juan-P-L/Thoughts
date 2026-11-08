@@ -12,6 +12,8 @@
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
 - Last verified at: `2026-11-08`
 
+- Harness policy update (`2026-11-08`): `github-flow` now distinguishes worktree isolation from host-level Android resources. Parallel sessions may run isolated build/unit-test work, while device-backed tests must be serialized unless a session has an explicitly assigned device via `ANDROID_SERIAL`; no emulator name or serial is hardcoded as a repository requirement.
+
 ## Stack As Built
 
 - Single `:app` module, `namespace`/`applicationId` `com.thoughts.app`, `minSdk 29`, `compileSdk`/`targetSdk 37`.

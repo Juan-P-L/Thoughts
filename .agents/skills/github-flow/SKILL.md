@@ -24,6 +24,7 @@ All four inputs are required. If any is missing, ask before doing anything.
 - Merge is always out of scope. Never merge a PR and never enable auto-merge.
 - If a request repeats, reuse the existing issue, worktree, and PR. Never duplicate them. Never delete or rewrite existing work: no worktree removal, branch deletion, force push, or issue/PR closing.
 - One feature per session. Never two features in the same session. One independent session per worktree via `opencode run --dir <worktree>`.
+- Worktree isolation covers repository state only; it does not isolate host-level or external resources. Sessions may run concurrently for isolated operations, but operations that use a shared external resource must be serialized unless that resource is explicitly assigned exclusively to a session. Do not assume resource names, device identifiers, emulator names, or host-specific paths.
 - All worktrees branch from one common base SHA fixed at the start of `execute`.
 - A blocked feature is reported with its blocking dependency ids. Never silently skip it and never substitute a later feature.
 - `feature-flow` owns the role loop and acceptance inside a worktree session; its commit and validation rules still apply there.
@@ -35,7 +36,7 @@ Checked before `execute` is allowed to mutate anything. `plan` runs the same che
 1. Dependencies accepted: every id in `depends_on` has status `accepted` in `feature_list.json`.
 2. Clean base: the base checkout has no staged, modified, or deleted tracked files (`git status --porcelain` has no tracked entries; untracked files are allowed and reported), no merge/rebase in progress, and `base_branch` resolves.
 3. Permissions: `gh auth status` shows an account that can manage issues and PRs in the repository, and the user explicitly granted push permission (otherwise work stays local and `publish` cannot push or open PRs).
-4. Independent environments: one worktree per feature outside the base checkout, one session per worktree, no shared mutable state between features (each worktree runs its own `./init.sh` and local database).
+4. Independent environments: one worktree per feature outside the base checkout, one session per worktree, no shared mutable repository state between features (each worktree runs its own `./init.sh` and local database). This does not imply isolation of host-level or external resources; shared-resource operations must follow their resource policy.
 
 If any precondition fails, report the failing features and stop before mutating anything.
 
@@ -70,7 +71,7 @@ Read-only. Produce the plan report only.
 4. For each ready feature, independently:
    1. Reuse or create the issue (lookup first).
    2. Reuse or create the worktree and branch from `base_sha`: `git worktree add <worktrees-root>/<feature-id> -b feature/<feature-id> <base_sha>`.
-   3. Launch exactly one session: `opencode run --dir <worktrees-root>/<feature-id> "Use feature-flow for <feature-id> only, until accepted."` Never two features in one session. Different features use different worktrees and different sessions; they may run concurrently because the environments are independent.
+   3. Launch exactly one session: `opencode run --dir <worktrees-root>/<feature-id> "Use feature-flow for <feature-id> only, until accepted."` Never two features in one session. Different features use different worktrees and different sessions. Run isolated operations concurrently when useful; serialize operations that access shared external resources unless each session has an exclusive resource assignment.
    4. Collect the `feature-flow` outcome (validator `accept` / `revise` / `block`) and the local commit created on accept.
    5. Keep the issue body updated with status and evidence (GitHub writes are allowed here; push is still gated).
 5. Emit the output report.
