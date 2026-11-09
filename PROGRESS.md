@@ -1,4 +1,4 @@
-﻿# Progress Log
+# Progress Log
 
 ## Current Verified State
 
@@ -22,17 +22,6 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
-
-### Session 016
-
-- Date: `2026-11-09`
-- Goal: Diagnose and fix the reported `export-import-backup` import failure after PR #9 merged into `main`, then re-verify and revalidate.
-- Completed: reproduced the failure end to end on `emulator-5554` (cleared install, SAF picker, 347-byte backup ZIP) and traced it to `IllegalArgumentException: ID is higher or equal to internal ID sequence: 1 (vs. 1)` at `ObjectBoxBackupRepository.restore`. A fresh ObjectBox store starts its ID sequence at 1, while a same-device backup carries IDs from 1 upward; the explicit-ID `put` was rejected and the UI only showed the generic error. `restore()` now reserves each entity's ID sequence with disposable rows and deletes them before the real writes, preserving same-device upsert semantics; the generic Settings catch now logs the unexpected failure with `Log.w("Backup", ...)`. Added regression tests for notes/tags/links and AI provenance imported into an empty store, plus an out-of-range rejection after the validator's hardening finding (archived IDs are capped at 1,000,000). The independent feature-validator returned `accept` with no Critical or High findings.
-- Verification run: focused backup unit suite without the fix (13 tests, 2 failed with `IllegalArgumentException`) and with it (green); `bash scripts/gw.sh :app:testDebugUnitTest --rerun`; `bash scripts/gw.sh :app:assembleDebug`; `bash scripts/gw.sh :app:connectedDebugAndroidTest`; fresh-install device smoke test through the SAF picker; `./init.sh`.
-- Evidence captured: unit 16 suites / 101 tests / 0 failures / 0 errors / 0 skipped; connected 16 tests / 0 failures / 0 errors on `Thoughts_Test(AVD) - 17`; the cleared install imported the ZIP and showed `Restored 2 notes and 1 tag.` with `Imported A`, `Imported B` and the `Work` tag in the Notes list; `app/objectbox-models/default.json` content unchanged; no permission, dependency, archive-format or backup-policy change.
-- Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepository.kt`, `app/src/main/kotlin/com/thoughts/app/ui/settings/BackupSettingsRoute.kt`, `app/src/test/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepositoryTest.kt`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `feature_list.json`, `PROGRESS.md`, `docs/validations/export-import-backup.md`.
-- Known risk or unresolved issue: the pre-existing tag-name collision behavior is unchanged (re-import fails when a tag with the same normalized name exists under a different ID); importing an archive whose highest ID is far above the current sequence briefly inserts and removes placeholder rows, now bounded by the 1,000,000 ID cap.
-- Next best step: review and merge PR #11; it was commented on issue #8 with the fix evidence.
 
 ### Session 021
 
@@ -88,6 +77,17 @@
 - Files or artifacts updated: Notes feature/state/UI/tests, EN/ES strings and search vector, screenshot previews/references, `ARCHITECTURE.md`, `docs/technical-discovery.md`, `docs/risks-and-open-questions.md`, `docs/specs/home-search.md`, `feature_list.json`, `PROGRESS.md`.
 - Known risk or unresolved issue: Home search is intentionally a simple lexical library matcher and does not establish quality for the later BM25-lite Ask AI retrieval scorer; that evaluation and FTS5 fallback remain open. Independent validator acceptance and the feature commit remain to be done by the orchestrator.
 - Next best step: run independent `feature-validator` for `home-search`; only the orchestrator should persist `accepted` and create the local feature commit after an `accept`.
+
+### Session 016
+
+- Date: `2026-11-09`
+- Goal: Diagnose and fix the reported `export-import-backup` import failure after PR #9 merged into `main`, then re-verify and revalidate.
+- Completed: reproduced the failure end to end on `emulator-5554` (cleared install, SAF picker, 347-byte backup ZIP) and traced it to `IllegalArgumentException: ID is higher or equal to internal ID sequence: 1 (vs. 1)` at `ObjectBoxBackupRepository.restore`. A fresh ObjectBox store starts its ID sequence at 1, while a same-device backup carries IDs from 1 upward; the explicit-ID `put` was rejected and the UI only showed the generic error. `restore()` now reserves each entity's ID sequence with disposable rows and deletes them before the real writes, preserving same-device upsert semantics; the generic Settings catch now logs the unexpected failure with `Log.w("Backup", ...)`. Added regression tests for notes/tags/links and AI provenance imported into an empty store, plus an out-of-range rejection after the validator's hardening finding (archived IDs are capped at 1,000,000). The independent feature-validator returned `accept` with no Critical or High findings.
+- Verification run: focused backup unit suite without the fix (13 tests, 2 failed with `IllegalArgumentException`) and with it (green); `bash scripts/gw.sh :app:testDebugUnitTest --rerun`; `bash scripts/gw.sh :app:assembleDebug`; `bash scripts/gw.sh :app:connectedDebugAndroidTest`; fresh-install device smoke test through the SAF picker; `./init.sh`.
+- Evidence captured: unit 16 suites / 101 tests / 0 failures / 0 errors / 0 skipped; connected 16 tests / 0 failures / 0 errors on `Thoughts_Test(AVD) - 17`; the cleared install imported the ZIP and showed `Restored 2 notes and 1 tag.` with `Imported A`, `Imported B` and the `Work` tag in the Notes list; `app/objectbox-models/default.json` content unchanged; no permission, dependency, archive-format or backup-policy change.
+- Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepository.kt`, `app/src/main/kotlin/com/thoughts/app/ui/settings/BackupSettingsRoute.kt`, `app/src/test/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepositoryTest.kt`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `feature_list.json`, `PROGRESS.md`, `docs/validations/export-import-backup.md`.
+- Known risk or unresolved issue: the pre-existing tag-name collision behavior is unchanged (re-import fails when a tag with the same normalized name exists under a different ID); importing an archive whose highest ID is far above the current sequence briefly inserts and removes placeholder rows, now bounded by the 1,000,000 ID cap.
+- Next best step: review and merge PR #11; it was commented on issue #8 with the fix evidence.
 
 ### Session 015
 
