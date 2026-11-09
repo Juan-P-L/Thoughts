@@ -7,7 +7,7 @@
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with an emulator running
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted features: `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current implemented feature: none in progress; the `export-import-backup` post-merge defect fix is committed on branch `fix/backup-import-fresh-store` (worktree `my_thoughts-worktrees/backup-import-fix`, based on merged `main` `e87586c`) and not yet pushed.
+- Current implemented feature: none in progress; the `export-import-backup` post-merge defect fix is committed on branch `fix/backup-import-fresh-store` (worktree `my_thoughts-worktrees/backup-import-fix`, based on merged `main` `e87586c`) and pushed as PR #11 (open, not merged).
 - Current next ready feature: `model-pack-download` and `home-search` (both dependency-ready).
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
 - Last verified at: `2026-11-09`
@@ -32,7 +32,7 @@
 - Evidence captured: unit 16 suites / 101 tests / 0 failures / 0 errors / 0 skipped; connected 16 tests / 0 failures / 0 errors on `Thoughts_Test(AVD) - 17`; the cleared install imported the ZIP and showed `Restored 2 notes and 1 tag.` with `Imported A`, `Imported B` and the `Work` tag in the Notes list; `app/objectbox-models/default.json` content unchanged; no permission, dependency, archive-format or backup-policy change.
 - Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepository.kt`, `app/src/main/kotlin/com/thoughts/app/ui/settings/BackupSettingsRoute.kt`, `app/src/test/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepositoryTest.kt`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `feature_list.json`, `PROGRESS.md`, `docs/validations/export-import-backup.md`.
 - Known risk or unresolved issue: the pre-existing tag-name collision behavior is unchanged (re-import fails when a tag with the same normalized name exists under a different ID); importing an archive whose highest ID is far above the current sequence briefly inserts and removes placeholder rows, now bounded by the 1,000,000 ID cap.
-- Next best step: push `fix/backup-import-fresh-store` and open a PR to `main` with the validation record.
+- Next best step: review and merge PR #11; it was commented on issue #8 with the fix evidence.
 
 ### Session 015
 
