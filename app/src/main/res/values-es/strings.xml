@@ -46,9 +46,24 @@
 
     <!-- Transformar -->
     <string name="transform_title">Transformar</string>
-    <string name="transform_headline">Convierte tus notas en algo nuevo</string>
-    <string name="transform_body">Elige notas y un preset para resumir, extraer ideas clave o redactar una nota nueva. Todo se procesa en este dispositivo.</string>
-    <string name="transform_continue">Continuar</string>
+    <string name="transform_presets_label">Preset</string>
+    <string name="transform_preset_summarize">Resumir</string>
+    <string name="transform_preset_key_insights">Ideas clave</string>
+    <string name="transform_preset_action_items">Tareas</string>
+    <string name="transform_preset_timeline">Cronología</string>
+    <string name="transform_preset_generate_note">Generar nota</string>
+    <string name="transform_select_all">Seleccionar todo</string>
+    <string name="transform_deselect_all">Deseleccionar todo</string>
+    <string name="transform_action">Transformar (%1$d)</string>
+    <string name="transform_on_device">En el dispositivo</string>
+    <string name="transform_empty_title">No hay notas para transformar</string>
+    <string name="transform_empty_body">Crea una nota primero y vuelve para elegirla.</string>
+    <string name="transform_loading">Cargando notas</string>
+    <plurals name="transform_selected_count">
+        <item quantity="one">%d nota seleccionada</item>
+        <item quantity="many">%d notas seleccionadas</item>
+        <item quantity="other">%d notas seleccionadas</item>
+    </plurals>
 
     <!-- Preguntar a la IA -->
     <string name="ask_ai_title">Preguntar a la IA</string>
@@ -120,7 +135,8 @@
 
     <!-- Pantallas anidadas -->
     <string name="transform_prompt_title">Prompt de transformación</string>
-    <string name="transform_prompt_body">Los presets, los prompts y la vista previa generada llegan en una próxima versión.</string>
+    <string name="transform_prompt_preset">Preset: %1$s</string>
+    <string name="transform_prompt_body">El prompt y la vista previa generada llegan en próximas funciones de IA.</string>
 
     <!-- Acciones compartidas -->
     <string name="action_back">Atrás</string>

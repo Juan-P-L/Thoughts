@@ -13,7 +13,7 @@
 | Concern | Decision | Notes |
 | --- | --- | --- |
 | UI | Jetpack Compose + Material 3 | Compose BOM, Material 3, dynamic color optional. |
-| Navigation | Navigation 3 | Adopted at bootstrap from the official `empty-activity` template (`androidx.navigation3` `1.0.1`). Supersedes the earlier Navigation Compose decision. `app-navigation-shell` implements the multiple-back-stacks recipe: one `rememberNavBackStack` per top-level route (Notes, Transform, Ask AI), saveable-state and ViewModelStore entry decorators, and "exit through home". The selected route is stored as a saveable index because `NavKey` is not bundle-saveable; `rememberNavKey` does not exist in `1.0.1`. Settings and the editor/prompt placeholders are nested routes, never bottom-bar items. |
+| Navigation | Navigation 3 | Adopted at bootstrap from the official `empty-activity` template (`androidx.navigation3` `1.0.1`). Supersedes the earlier Navigation Compose decision. `app-navigation-shell` implements the multiple-back-stacks recipe: one `rememberNavBackStack` per top-level route (Notes, Transform, Ask AI), saveable-state and ViewModelStore entry decorators, and "exit through home". The selected route is stored as a saveable index because `NavKey` is not bundle-saveable; `rememberNavKey` does not exist in `1.0.1`. Settings, the editor and the typed Transform prompt are nested routes, never bottom-bar items. |
 | Architecture | MVVM + unidirectional data flow | Immutable UI state, `StateFlow`, use cases for AI, indexing, and retrieval. |
 | DI | Hilt | Standard Android integration; confirm version compatibility with LiteRT-LM metadata. |
 | Persistence | ObjectBox | Notes, tags, chunks, embeddings, AI jobs, model packs, provenance, local metrics. `objectbox-domain-storage` ships the annotations, schema, mappers and suspending CRUD repositories; reactive Flow queries are added by the UI feature that needs observation. |
@@ -78,6 +78,18 @@ results visible while typing), title occurrences and full-phrase matches receive
 scores preserve the repository's updated-at order. The query is session-scoped and combines with
 the AND tag filters. This lightweight library search does not replace the later BM25-lite scorer
 used for Ask AI retrieval.
+
+### Transform Selection
+
+`TransformSelectionViewModel` reuses `NoteRepository.observeActive()` and the tag/link revision flows
+with the pure `buildNoteList(selectedTagIds = emptySet(), query = "")`; it does not query ObjectBox
+or read the Notes tab's query and filters. Selection (`Set<Long>` of note ids) and the single preset
+are in-memory `MutableStateFlow`s. After each emission the ViewModel intersects the selection with
+the emitted note ids and writes the pruned set back, so a note removed by any writer leaves the count
+without an extra query. `handoff()` returns the ids in rendered `updatedAt` order plus the stable
+preset id and passes them to the nested route as serializable arguments (`List<Long>`, `String`).
+Nothing is persisted and no AI job is created; process death resets the selection, while activity
+recreation and prompt back preserve it through the Transform `NavEntry` ViewModel.
 
 ### Chunking
 
@@ -285,13 +297,16 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
   `note-editor-crud` adds `NoteEditorCrudTest` (create/edit, activity relaunch, delete/undo/expiry) and
   keeps `AppNavigationTest` green with per-test note cleanup through an instrumented Hilt entry point.
-  JVM coverage includes `NoteRepositoryObservationTest`, `NotesViewModelTest`, `NoteEditorViewModelTest`
-  and the Markdown parser/editing suites.
+  `transform-note-selection` adds `TransformSelectionTest` (select/deselect/select-all, preset
+  single-choice, typed handoff and back preservation, empty state, Notes-filter independence and
+  deletion pruning) and updates `AppNavigationTest` to seed a note before the handoff cases.
+  JVM coverage includes `NoteRepositoryObservationTest`, `NotesViewModelTest`, `NoteEditorViewModelTest`,
+  `TransformSelectionViewModelTest`, `TransformPresetTest` and the Markdown parser/editing suites.
 - Markdown rendering: a small in-house block/inline parser and Compose renderer (`MarkdownParser`,
   `MarkdownPreview`, `MarkdownEditing`) covers headings, bold, italic, lists, read-only checklists,
   links as styled text, inline code and fenced code. The preview is read-only; the toolbar inserts
   Markdown into the body. No Markdown library was added.
-- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase.
+- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase; `transform-note-selection` adds Transform selection light/dark, selected with Key insights, empty, 320 dp/1.3x and the prompt summary.
 - Instrumented tests on emulator; a small acceptance suite on the reference device.
 - Network assertion: an OkHttp interceptor or a strict no-network test confirms that AI actions make no requests.
 - Retrieval evaluation: 20-30 bilingual questions with expected source notes; measure recall@k, source precision, and groundedness. Compare lexical-only, semantic-only, and hybrid.

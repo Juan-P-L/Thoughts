@@ -236,6 +236,20 @@ Mitigation: flush on top-bar back, system back and `ON_STOP`, keep the text in m
 and document the limit instead of claiming zero-loss autosave. A future slice may persist a draft on
 every keystroke.
 
+### Transform Selection Is Session-Scoped and Unfiltered
+The Transform selection and preset live in the Transform `NavEntry` ViewModel, so they survive tab
+switches, the prompt push/pop and activity recreation but reset on process death. The picker also
+lists every active note and deliberately does not reuse the Notes tab's search query or tag filters,
+so a large library cannot be narrowed there. Mitigation: document the limit, keep the handoff to ids
+only so it stays bundle-small, and treat filtered selection as a follow-up rather than duplicating
+the Home search/filter UI.
+
+### Placeholder Transform Prompt Boundary
+`TransformPrompt` is a typed handoff only. A later feature must not grow prompt construction, model
+calls, streaming or save behavior inside the selection screen; the carried source ids can go stale
+if a note is deleted after the push, so later AI code must resolve ids against the repository and
+handle missing notes. Mitigation: keep the prompt route a summary until the AI feature owns it.
+
 ### Reactive Note Observation Assumes One Writer
 `observeActive()` invalidates through a revision counter bumped only by `NoteRepositoryImpl`. A
 second writer path (import, AI job, background worker) that bypasses the repository would leave the

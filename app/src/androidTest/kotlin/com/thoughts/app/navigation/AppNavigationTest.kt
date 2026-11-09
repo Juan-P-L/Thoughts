@@ -3,6 +3,8 @@ package com.thoughts.app.navigation
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,7 +16,12 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.thoughts.app.MainActivity
 import com.thoughts.app.R
+import com.thoughts.app.domain.model.IndexState
+import com.thoughts.app.domain.model.Note
+import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.notes.clearLibrary
+import com.thoughts.app.notes.notesRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -43,7 +50,8 @@ class AppNavigationTest {
   private val noteEditorScreen = "note_editor_screen"
   private val transformPromptScreen = "transform_prompt_screen"
 
-  private fun string(resId: Int): String = composeTestRule.activity.getString(resId)
+  private fun string(resId: Int, vararg args: Any): String =
+    composeTestRule.activity.getString(resId, *args)
 
   @Test
   fun launchLandsOnNotesWithThreeBottomDestinations() {
@@ -116,17 +124,26 @@ class AppNavigationTest {
   }
 
   @Test
-  fun continuePushesTransformPromptAndBackReturns() {
+  fun transformSelectionPushesPromptAndBackReturns() {
+    seedNote("Nav note")
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
-    composeTestRule.onNodeWithText(string(R.string.transform_continue)).performClick()
+    waitForTransformRows(1)
+    composeTestRule
+      .onNode(hasTestTag("transform_note_row") and hasText("Nav note"))
+      .performClick()
+    waitForTransformAction(1)
+    composeTestRule.onNodeWithTag("transform_action").performClick()
 
     composeTestRule.onNodeWithTag(transformPromptScreen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("transform_prompt_context").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("transform_prompt_preset").assertIsDisplayed()
 
     composeTestRule
       .onNodeWithContentDescription(string(R.string.action_back))
       .performClick()
 
     composeTestRule.onNodeWithTag(transformScreen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("transform_action").assertIsDisplayed()
   }
 
   @Test
@@ -142,8 +159,14 @@ class AppNavigationTest {
 
   @Test
   fun navigationStateSurvivesActivityRecreation() {
+    seedNote("Nav note")
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
-    composeTestRule.onNodeWithText(string(R.string.transform_continue)).performClick()
+    waitForTransformRows(1)
+    composeTestRule
+      .onNode(hasTestTag("transform_note_row") and hasText("Nav note"))
+      .performClick()
+    waitForTransformAction(1)
+    composeTestRule.onNodeWithTag("transform_action").performClick()
     composeTestRule.onNodeWithTag(transformPromptScreen).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("bottom_nav_ask_ai").performClick()
@@ -157,6 +180,7 @@ class AppNavigationTest {
 
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     composeTestRule.onNodeWithTag(transformPromptScreen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("transform_prompt_context").assertIsDisplayed()
   }
 
   private fun waitForNotesLoaded() {
@@ -173,6 +197,37 @@ class AppNavigationTest {
   private fun waitForEditor() {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag(noteEditorScreen).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
+  private fun waitForTransformRows(count: Int) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("transform_note_row").fetchSemanticsNodes().size == count
+    }
+  }
+
+  private fun waitForTransformAction(selected: Int) {
+    val label = string(R.string.transform_action, selected)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+        .onAllNodes(hasTestTag("transform_action") and hasText(label))
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+    }
+  }
+
+  private fun seedNote(title: String) {
+    runBlocking {
+      notesRepository().create(
+        Note(
+          title = title,
+          bodyMarkdown = "body",
+          origin = NoteOrigin.USER,
+          createdAt = 1_000,
+          updatedAt = 1_000,
+          indexState = IndexState.NOT_INDEXED,
+        ),
+      )
     }
   }
 }

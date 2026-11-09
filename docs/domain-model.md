@@ -26,7 +26,7 @@ A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `ru
 The product-level state derived from model packs and the index: `NOTES_ONLY`, `READY`, or `DEGRADED`.
 
 ### AI Job
-One user-triggered AI operation. Fields: `id`, `action` (`SUMMARIZE`, `PRESET`, `GENERATE`, `ASK`), `scope` (`SELECTION` or `LIBRARY`), `sourceNoteIds`, `presetId`, `userPrompt`, `llmModelVersion`, `embeddingModelVersion`, `promptTemplateVersion`, `createdAt`, `state`, `error`.
+One user-triggered AI operation. Fields: `id`, `action` (`SUMMARIZE`, `PRESET`, `GENERATE`, `ASK`), `scope` (`SELECTION` or `LIBRARY`), `sourceNoteIds`, `presetId`, `userPrompt`, `llmModelVersion`, `embeddingModelVersion`, `promptTemplateVersion`, `createdAt`, `state`, `error`. The Transform picker does not create a job; it hands the ephemeral selected ids and preset id to the later AI feature, which snapshots them into this model.
 
 ### AI Result
 The output of an AI Job. Fields: `id`, `jobId`, `contentMarkdown`, `createdAt`, `savedNoteId`, `completedAt`. An AI Result is not a Note until the user saves it.
@@ -144,6 +144,9 @@ The user creates a note. The app saves the note and its tags, marks the index `S
 ### Organize and Filter by Tags
 The user opens a saved note, types a tag name and submits it; the app resolves the name case-insensitively, reuses an existing tag if present, and attaches it to the note. Removing a tag detaches only that note; the tag row is kept. The Notes list shows tags on cards and offers the tags used by active notes as filters. Selecting several filters narrows the list to notes that have all of them (AND). Unused filters are cleared automatically, and the filter selection lives for the current app process only: activity recreation and in-app navigation keep it, a process restart starts unfiltered.
 
+### Select Notes for Transform
+The user opens Transform and sees every active note, independent of the Notes tab's search and tag filters. Tapping a row or its checkbox toggles that note; Select all and Deselect all act on the rendered list, and a note soft-deleted or purged by any writer disappears from the list and the selection. The user chooses exactly one preset (Summarize by default). The selected count and the `Transform (n)` action reflect the selection, and the action is disabled at zero. The selection and preset are ephemeral ViewModel state: they survive tab switches, the prompt push/pop and activity recreation, but a process restart starts empty. The prompt handoff carries only `sourceNoteIds` in rendered order and `presetId`; no AI Job, prompt template or result exists until a later feature creates one.
+
 ### Summarize a Selection
 The user selects one or more notes and chooses Summarize. The app reads a snapshot, builds a grounded prompt, streams the result into a preview, and shows Save as Note / Discard. Saving creates a Generated Note with provenance. Discarding leaves the Library unchanged.
 
@@ -168,6 +171,7 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - A note is longer than the model context: Summarize and presets use a map-reduce flow (chunk summaries, then a final synthesis). Ask AI retrieves only the most relevant chunks.
 - A tag name differs only by case: it resolves to the existing tag.
 - A tag is renamed or deleted: note associations follow the rename; deletion removes the association, not the notes.
+- A note selected on Transform is soft-deleted or purged elsewhere: the observation flow removes it from the list and the selection, and the count and action update.
 - A tag filter selection stops matching active notes (last link removed or note deleted): the tag is dropped from the filter row and from the selection; if no filter remains, all active notes are shown.
 - A note has more tags than the card shows: the card shows up to three and a `+N` label; the editor shows the full set.
 - A note is edited while an AI Job runs: the job keeps its snapshot; the result is still valid for that snapshot and is marked with the snapshot time.

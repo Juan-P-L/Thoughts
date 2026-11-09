@@ -154,7 +154,7 @@ mapping, manifest policy, permission/transport rule, lazy startup), `docs/domain
 resume, corrupt, cancel, preflight, sideload), `docs/technical-discovery.md` (client, Range, digest,
 storage, testing, permission), and `docs/risks-and-open-questions.md` (blank-release blocker,
 datatransport decision, no-background-execution handoff, ETag/storage risks). `feature_list.json`
-records `passing` with implementer evidence; `PROGRESS.md` Session 026 records the same. `init.sh` is
+records `passing` with implementer evidence; `PROGRESS.md` Session 028 records the same. `init.sh` is
 unchanged and remains the standard startup gate. No UI/navigation/screenshot update was needed.
 
 Validator recommendation: persist `accepted` in `feature_list.json` (orchestrator only) and keep the six

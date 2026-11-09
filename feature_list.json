@@ -344,14 +344,23 @@
       "note-editor-crud",
       "tag-management-and-filtering"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "UI test selects, deselects, and selects all notes.",
       "Preset chips are visible and selectable.",
       "The bottom action reflects the selected count."
     ],
-    "evidence": [],
-    "notes": "Presets: Summarize, Key insights, Action items, Timeline, Generate note. See DESIGN.md."
+    "evidence": [
+      "2026-11-09: ./init.sh -> 'Baseline verification passed.'; assembleDebug BUILD SUCCESSFUL in 13s (44 tasks up-to-date).",
+      "2026-11-09: bash scripts/gw.sh :app:testDebugUnitTest --rerun -> BUILD SUCCESSFUL; 23 suites / 159 tests / 0 failures / 0 errors / 0 skipped. New TransformSelectionViewModelTest 9 tests and TransformPresetTest 4 tests.",
+      "2026-11-09: ANDROID_SERIAL=emulator-5554 bash scripts/gw.sh :app:connectedDebugAndroidTest -> BUILD SUCCESSFUL; 25 tests / 0 failures / 0 errors / 0 skipped on Thoughts_Test(AVD) - 17 (API 37). AppNavigationTest 8 (including transformSelectionPushesPromptAndBackReturns and navigationStateSurvivesActivityRecreation); TransformSelectionTest 6: selectsDeselectsAndSelectsAllNotes, presetChipsAreVisibleAndSingleChoice, transformActionOpensPromptWithSelectionAndPreset, emptyLibraryHidesRowsButKeepsPresetsAndDisablesTheAction, transformSelectionIsIndependentOfNotesFilters, selectedNoteDeletedElsewhereIsPrunedFromTheCount.",
+      "2026-11-09: bash scripts/gw.sh :app:updateDebugScreenshotTestDefaultTestSuite -> BUILD SUCCESSFUL; :app:testDebugScreenshotTestDefaultTestSuite -> BUILD SUCCESSFUL; 25 preview cases / 0 failures (AppShell 5, Notes 14, TransformSelection 6). New references under app/src/screenshotTestDefaultDebug/reference/com/thoughts/app/ui/TransformSelectionScreenshotTestKt/ (6) plus the regenerated AppShellScreenshotTestKt/TransformScreenPreview_transform_a9e00d28_0.png. Screenshot engine logged a non-fatal slow-render warning for the AppShell Transform preview.",
+      "2026-11-09: bash scripts/gw.sh :app:lintDebug -> BUILD SUCCESSFUL; 0 errors / 12 warnings (pre-existing dependency-version warnings, NotesScreen modifier, DataExtractionRules, ObsoleteSdkInt and one path-aliased backup-manifest warning); no new Transform-source warning.",
+      "2026-11-09: git diff --exit-code -- app/objectbox-models/default.json -> exit 0; git diff --check -> exit 0. No schema, dependency, permission, network, backup or init.sh change; the ObjectBox line-ending .bak file was removed.",
+      "2026-11-09: EN/ES preset, select-all, selected-count, action, empty/loading and prompt strings added; transform_headline, transform_body and transform_continue removed.",
+      "2026-11-09 (independent validator): ACCEPT. All Validator Checklist items pass; no Critical, High or blocking Medium findings. Independently reran the focused :app:testDebugUnitTest --rerun --tests \"com.thoughts.app.feature.transform.*\" (TransformPresetTest 4, TransformSelectionViewModelTest 9, 0 failures/errors), git diff --exit-code -- app/objectbox-models/default.json (exit 0) and git diff --check (exit 0). Inspected fresh raw evidence from the same working tree: unit 23 suites / 159 tests / 0 failures / 0 errors / 0 skipped; connected XML 25 tests / 0 failures / 0 errors including TransformSelectionTest 6 and AppNavigationTest 8; screenshot comparison 25/25 with 6 new Transform references plus the regenerated AppShell Transform reference; lint 0 errors / 12 pre-existing warnings. Confirmed no AI/inference/model/network/persistence scope, no schema/dependency/permission/backup/init.sh change, complete EN/ES strings, 48 dp targets, merged checkbox semantics/checked state, filter independence, typed rendered-order handoff and back/recreation preservation. Low non-blocking notes: tab-switch survival is covered indirectly; image inspection limitation; no explicit disabled-state assertion for Select all/Deselect all; a source deleted after push leaves a stale prompt count for later AI features to resolve. Record: docs/validations/transform-note-selection.md."
+    ],
+    "notes": "Presets: Summarize, Key insights, Action items, Timeline, Generate note with stable ids summarize, key_insights, action_items, timeline, generate_note and Summarize as default. TransformSelectionViewModel combines observeActive()/tag/link flows with an ephemeral Set<Long> selection and single preset, lists every active note independently of the Notes search/tag filters, prunes deleted ids, and hands off TransformPrompt(sourceNoteIds, presetId) in rendered order. The prompt route is a summary only: no prompt construction, model, streaming, AI job or persistence. Selection is session-scoped (survives tab switches, prompt back and activity recreation; resets on process death). Independently accepted by the validator on 2026-11-09. See DESIGN.md and docs/specs/transform-note-selection.md."
   },
   {
     "id": "summarize-selection",
