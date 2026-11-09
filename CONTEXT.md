@@ -69,7 +69,7 @@ The app state that describes whether AI actions can run: notes-only, ready, or d
 The local search structures derived from notes: chunks, embeddings, lexical metadata, and the HNSW vector index. The index is disposable and can be rebuilt from notes.
 
 ### Index State
-The per-note or global state of the search index: not indexed, indexing, indexed, stale, or failed.
+The per-note or global state of the search index: not indexed, stale, indexing, chunked, indexed, or failed. `Chunked` means chunks, offsets, hashes, and the chunking version are current but embeddings and lexical metadata are not built yet; only `Indexed` means the note is ready for semantic retrieval.
 
 ### Reference Device
 The physical device used for performance and acceptance validation: Xiaomi Redmi Note 8 Pro with 6 GB RAM. Development and automated tests run on the emulator.

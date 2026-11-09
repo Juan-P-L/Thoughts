@@ -1,6 +1,7 @@
 package com.thoughts.app.feature.notes
 
 import com.thoughts.app.domain.backup.BackupRepository
+import com.thoughts.app.domain.index.ReindexScheduler
 import com.thoughts.app.domain.repository.NoteRepository
 import com.thoughts.app.domain.repository.NoteTagRepository
 import com.thoughts.app.domain.repository.TagRepository
@@ -24,4 +25,6 @@ interface NotesEntryPoint {
   fun tagRepository(): TagRepository
 
   fun noteTagRepository(): NoteTagRepository
+
+  fun reindexScheduler(): ReindexScheduler
 }

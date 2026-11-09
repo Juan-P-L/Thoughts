@@ -11,6 +11,7 @@ import com.thoughts.app.data.objectbox.entity.NoteTagEntity
 import com.thoughts.app.data.objectbox.entity.NoteTagEntity_
 import com.thoughts.app.data.objectbox.mapper.toDomain
 import com.thoughts.app.data.objectbox.mapper.toEntity
+import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.repository.NoteRepository
 import io.objectbox.Box
@@ -73,6 +74,23 @@ class NoteRepositoryImpl @Inject constructor(
   }
 
   override suspend fun get(id: Long): Note? = read { notes.get(id)?.toDomain() }
+
+  override suspend fun setIndexStateIfBodyUnchanged(
+    id: Long,
+    expectedBodyMarkdown: String,
+    indexState: IndexState,
+  ): Note? {
+    val updated = transaction {
+      val entity = notes.get(id) ?: return@transaction null
+      if (entity.deletedAt != null) return@transaction null
+      if (entity.bodyMarkdown != expectedBodyMarkdown) return@transaction null
+      entity.indexState = indexState.name
+      notes.put(entity)
+      entity.toDomain()
+    }
+    if (updated != null) invalidate()
+    return updated
+  }
 
   override suspend fun listActive(): List<Note> = queryActiveNotes()
 

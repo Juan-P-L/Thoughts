@@ -6,10 +6,10 @@
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with an emulator running
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
-- Current accepted features: `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current implemented feature: none in progress; `home-search` is accepted after prefix revalidation and published on `feature/home-search` (PR #10, open, not merged).
-- Current next ready feature: `model-pack-download`, `note-chunking-and-index-state` and `transform-note-selection` (all dependency-ready per `feature_list.json`)
-- Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
+- Current accepted features: `note-chunking-and-index-state` (independent validation, `2026-11-09`), `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
+- Current implemented feature: none in progress; `note-chunking-and-index-state` is accepted on local branch `feature/note-chunking-and-index-state`; `home-search` is accepted and merged via PR #10.
+- Current next ready feature: `transform-note-selection` is the selected next feature for the Transform-first demo path; `model-pack-download` and `lexical-scorer` are also dependency-ready per `feature_list.json`. `embedding-pipeline` (not yet ready) must consume `CHUNKED` notes.
+- Current blocker: `none for the harness; AI work is gated on the reference-device model benchmark and a model-hosting decision (pinned HTTPS URL or developer sideload)`
 - Last verified at: `2026-11-09`
 
 - Harness policy update (`2026-11-08`): `github-flow` now distinguishes worktree isolation from host-level Android resources. Parallel sessions may run isolated build/unit-test work, while device-backed tests must be serialized unless a session has an explicitly assigned device via `ANDROID_SERIAL`; no emulator name or serial is hardcoded as a repository requirement.
@@ -22,6 +22,39 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 024
+
+- Date: `2026-11-09`
+- Goal: Independently validate `note-chunking-and-index-state`, persist acceptance, and commit the accepted feature.
+- Completed: the independent `feature-validator` returned `accept` with all 9 Validator Checklist items passing and no Critical/High/blocking Medium findings; it independently reran the baseline and unit suite, inspected the fresh connected and screenshot reports, and confirmed scope. Persisted `accepted` in `feature_list.json`, appended the validator evidence, marked the spec's Implementation Tasks complete, and clarified the as-built notes (lexical metadata and user-facing index display are deferred). No product code changed after validation.
+- Verification run: validator reran `./init.sh` and `bash scripts/gw.sh :app:testDebugUnitTest --rerun`; it inspected the connected XML and screenshot report, `git diff --check`, the schema diff, and the `IndexState.INDEXED` grep. The orchestrator re-checked the resulting harness artifacts and the diff before committing.
+- Evidence captured: baseline `Baseline verification passed.` with `BUILD SUCCESSFUL`; unit 21 suites / 146 tests / 0 failures / 0 errors; connected 19 tests / 0 failures (same source revision, emulator-5554 API 37); screenshot 19/19 with no reference changes; schema unchanged; no production `INDEXED` writer; validation record at `docs/validations/note-chunking-and-index-state.md`.
+- Files or artifacts updated: `feature_list.json` (status `accepted` + validator evidence + as-built note), `PROGRESS.md`, `docs/specs/note-chunking-and-index-state.md` (tasks checked), plus the feature sources/tests/docs from Session 023.
+- Known risk or unresolved issue: a process kill between `INDEXING` and `CHUNKED` can leave a note `INDEXING`, and a kill before the in-process pass leaves it `STALE`; there is no startup sweep until `index-rebuild-and-resilience`. `embedding-pipeline` must consume `CHUNKED`, set `INDEXING`, and own the `INDEXED` transition plus WorkManager.
+- Next best step: plan and implement `transform-note-selection`, then `model-pack-download` and `ai-readiness-states` before `summarize-selection`.
+
+### Session 023
+
+- Date: `2026-11-09`
+- Goal: Implement `note-chunking-and-index-state` as the first Transform-path AI feature, without committing, and leave it ready for independent validation.
+- Completed: added `IndexState.CHUNKED` between `INDEXING` and `INDEXED` with no ObjectBox schema change (enums are stored as strings, so `default.json` is unchanged and `INDEXED` still has no production writer). Added the atomic body-guarded `NoteRepository.setIndexStateIfBodyUnchanged` CAS. Implemented `NoteChunker` (paragraph/sentence/word units, 250-word cap, ~15% overlap, exact UTF-16 offsets, lowercase SHA-256, `CHUNKER_VERSION`/`indexVersion = 1`), `IndexNoteUseCase` (`STALE -> INDEXING -> CHUNKED`, blank clearing, atomic `replaceForNote`, superseded-body handling, `FAILED` only while the body is current, manifest upsert preserving pending embedding/lexical/HNSW markers), and an in-process `InProcessReindexScheduler` behind the `domain/index/ReindexScheduler` port (app-wide serialization, per-note coalescing). Wired Hilt through `ai/di/IndexingModule`, `NotesEntryPoint`, `Navigation`, and `NoteEditorViewModel`; the editor schedules once after a successful changed save (blank and non-blank) and not on no-op or failed saves. No WorkManager, LLM, MediaPipe, embedding, retrieval, network, UI, schema, or dependency change was added.
+- Verification run: `./init.sh`; `bash scripts/gw.sh :app:testDebugUnitTest --rerun`; `bash scripts/gw.sh :app:connectedDebugAndroidTest` with `ANDROID_SERIAL=emulator-5554`; `bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite`; `git diff --exit-code -- app/objectbox-models/default.json`; `git grep -n 'IndexState\.INDEXED' -- app/src/main/kotlin`; `git diff --check`.
+- Evidence captured: baseline printed "Baseline verification passed." with `BUILD SUCCESSFUL`; unit 21 suites / 146 tests / 0 failures / 0 errors (`NoteChunkerTest` 9, `IndexNoteUseCaseTest` 9, `InProcessReindexSchedulerTest` 5, `NoteRepositoryIndexStateTest` 4, `NoteEditorViewModelTest` 19 including 4 new scheduling cases); connected 19 tests / 0 failures / 0 errors on `Thoughts_Test(AVD)` / `emulator-5554` API 37; screenshot comparison passed with no reference changes; schema diff exit 0; no `IndexState.INDEXED` match in `app/src/main/kotlin`; `git diff --check` clean.
+- Files or artifacts updated: `ai/indexing/{NoteChunker,IndexNoteUseCase,InProcessReindexScheduler}.kt`, `ai/di/IndexingModule.kt`, `domain/index/ReindexScheduler.kt`, `domain/model/Note.kt`, `domain/repository/NoteRepository.kt`, `data/repository/NoteRepositoryImpl.kt`, `feature/notes/{NoteEditorViewModel,NotesEntryPoint}.kt`, `Navigation.kt`, the new unit tests/fakes, `ARCHITECTURE.md`, `CONTEXT.md`, `docs/domain-model.md`, `docs/technical-discovery.md`, `docs/risks-and-open-questions.md`, `docs/specs/note-chunking-and-index-state.md`, `feature_list.json` (status `passing` + evidence), `PROGRESS.md`.
+- Known risk or unresolved issue: a process kill between the `INDEXING` and `CHUNKED` writes can leave a note `INDEXING`, and a kill before the in-process pass leaves it `STALE`; there is no startup sweep until `index-rebuild-and-resilience`, and the next edit re-schedules. `embedding-pipeline` must consume `CHUNKED` notes, set `INDEXING`, then own the `INDEXED` transition. Status is `passing`, not `accepted`.
+- Next best step: run independent `feature-validator` for `note-chunking-and-index-state`; only the orchestrator should persist `accepted` and create the local feature commit after an `accept`.
+
+### Session 022
+
+- Date: `2026-11-09`
+- Goal: Review the current project state and choose the safest path to a functional on-device AI demo.
+- Completed: confirmed 7 accepted features and 20 `not_started`, with no `ai/` package and only placeholder Transform/Ask screens; traced the dependency graph and compared the Transform path (~5 features to the first streamed result) with the Ask path (~10 features plus a bilingual retrieval/groundedness evaluation). Chose Transform-first. Re-scoped two over-specified dependencies in `feature_list.json`: `summarize-selection` no longer depends on `embedding-pipeline` (summarization uses the LLM over selected notes and chunk-based map-reduce), and `generated-note-provenance` no longer depends on `save-answer-as-note` (the provenance model is shared and must not wait for Ask). Recorded capability-aware AI readiness (Transform can be `READY` with the language pack; Ask also needs the embedding pack and an indexed library) and Transform-first model-pack ordering.
+- Verification run: `./init.sh` through Git Bash after copying the git-ignored `local.properties` into this worktree.
+- Evidence captured: `BUILD SUCCESSFUL in 18s`, 44 actionable tasks, `Baseline verification passed.`, exit 0; `feature_list.json` parses as 27 features and the dependency-ready set is still `model-pack-download`, `note-chunking-and-index-state`, `transform-note-selection`; worktree clean.
+- Files or artifacts updated: `feature_list.json`, `PROGRESS.md`.
+- Known risk or unresolved issue: no AI code exists yet; the reference-device Gemma benchmark and the model-hosting/license decision remain the gates before AI feature validation. `ai-readiness-states` must resolve the global-readiness wording in `CONTEXT.md`/`docs/domain-model.md` in favor of capability-aware readiness, or the Transform demo will wait for embeddings.
+- Next best step: plan `note-chunking-and-index-state`, then `transform-note-selection`, before `model-pack-download` and `ai-readiness-states`.
 
 ### Session 021
 

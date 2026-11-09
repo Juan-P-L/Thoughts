@@ -212,7 +212,7 @@
       "Notes remain usable if the download is skipped or fails."
     ],
     "evidence": [],
-    "notes": "Host models on a project-controlled HTTPS URL; Gemma and EmbeddingGemma are gated on Hugging Face. About 0.7 GB installed; about 1.5 GB free during download."
+    "notes": "Host models on a project-controlled HTTPS URL; Gemma and EmbeddingGemma are gated on Hugging Face. About 0.7 GB installed; about 1.5 GB free during download. Transform-first order (2026-11-09): the language pack is the first demo requirement; the embedding pack follows with Ask AI. Developer sideloading of the model file is acceptable for the course demo (docs/build-brief.md), but the user-facing download path still needs a pinned HTTPS URL and SHA-256."
   },
   {
     "id": "ai-readiness-states",
@@ -229,7 +229,7 @@
       "The engine warm-up state is visible before the first AI action."
     ],
     "evidence": [],
-    "notes": "AI Readiness is defined in CONTEXT.md and docs/domain-model.md. First model load can take several seconds."
+    "notes": "AI Readiness is defined in CONTEXT.md and docs/domain-model.md. First model load can take several seconds. Readiness must be capability-aware for the Transform-first demo: Transform can be READY with the language pack installed, while Ask additionally requires the embedding pack and an indexed library. Keep the product-level NOTES_ONLY / DEGRADED / READY states plus the transient engine-initializing state."
   },
   {
     "id": "note-chunking-and-index-state",
@@ -240,14 +240,19 @@
       "objectbox-domain-storage",
       "note-editor-crud"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Unit tests cover paragraph-boundary chunking, overlap, offsets, and hashes.",
       "Index state moves from stale to indexing to indexed.",
       "Editing a note marks it stale and schedules reindexing."
     ],
-    "evidence": [],
-    "notes": "Chunk size 150-250 words, about 15% overlap, 512-token embedding limit. See docs/technical-discovery.md."
+    "evidence": [
+      "2026-11-09 (implementer): ./init.sh passed with 'Baseline verification passed.' and BUILD SUCCESSFUL. :app:testDebugUnitTest --rerun passed 21 suites / 146 tests / 0 failures / 0 errors. :app:connectedDebugAndroidTest passed 19 tests / 0 failures / 0 errors on emulator-5554 (Thoughts_Test AVD, API 37: AppNavigationTest 8, HomeSearchTest 3, NoteEditorCrudTest 3, TagManagementTest 5). :app:testDebugScreenshotTestDefaultTestSuite passed with no reference changes. git diff --exit-code -- app/objectbox-models/default.json exited 0; git grep 'IndexState.INDEXED' -- app/src/main/kotlin returned no matches; git diff --check exited 0.",
+      "2026-11-09: NoteChunkerTest (9) covers paragraph/sentence/word boundaries, the 250-word cap, ~15% overlap, ordered 0-based ordinals, exact UTF-16 offsets (`bodyMarkdown.substring(startOffset, endOffset) == text`), lowercase SHA-256 hashes, deterministic output, and CHUNKER_VERSION/indexVersion 1. IndexNoteUseCaseTest (9) asserts STALE -> INDEXING -> CHUNKED, that INDEXED is never written, blank/whitespace bodies clear chunks and stay NOT_INDEXED, superseded saves leave the note STALE, replaceForNote is used, failures CAS to FAILED only while the body is current, and manifest chunkingVersion=1 with preserved pending embedding/lexical/HNSW markers. InProcessReindexSchedulerTest (5) covers per-note coalescing and app-wide serialization. NoteRepositoryIndexStateTest (4) exercises the real ObjectBox CAS (body match, body mismatch, missing/deleted note, no content/updatedAt change). NoteEditorViewModelTest (19, including 4 new scheduling cases) proves scheduling happens once after a successful changed save (blank and non-blank) and not on no-op or failed saves.",
+      "2026-11-09: the feature-list phrase 'stale to indexing to indexed' is satisfied at the chunk stage as STALE -> INDEXING -> CHUNKED; the literal INDEXED transition is deliberately deferred to embedding-pipeline, as resolved in docs/specs/note-chunking-and-index-state.md lines 42-53. No ObjectBox schema, dependency, permission, or UI/screenshot change was added. Status is passing, not accepted; independent validation remains.",
+      "2026-11-09 (independent validator): ACCEPT. All 9 Validator Checklist items pass; no Critical, High or blocking Medium findings. Independent reruns: ./init.sh exit 0 ('Baseline verification passed.'); :app:testDebugUnitTest --rerun 21 suites / 146 tests / 0 failures / 0 errors (NoteChunkerTest 9, IndexNoteUseCaseTest 9, InProcessReindexSchedulerTest 5, NoteRepositoryIndexStateTest 4, NoteEditorViewModelTest 19); connected XML 19 tests / 0 failures from the same source revision; screenshot suite 19/19 with no reference changes; git diff --check clean; schema diff exit 0; no production IndexState.INDEXED writer. Non-blocking Low findings are recorded in docs/validations/note-chunking-and-index-state.md."
+    ],
+    "notes": "Chunk size 150-250 words, about 15% overlap, 512-token embedding limit. See docs/technical-discovery.md. Added IndexState.CHUNKED (chunks current; embeddings/lexical metadata pending) between INDEXING and INDEXED; INDEXED has no writer in this slice. Chunking/state writes use an atomic body-guarded CAS, and reindexing runs in-process through a serialized ReindexScheduler port; embedding-pipeline later consumes CHUNKED, sets INDEXING, and owns the INDEXED transition plus WorkManager. As-built: this slice produces chunks, offsets, hashes and the CHUNKED state; lexical metadata and user-facing index display are deferred to lexical-scorer and a later UI slice."
   },
   {
     "id": "embedding-pipeline",
@@ -347,7 +352,6 @@
     "depends_on": [
       "ai-readiness-states",
       "note-chunking-and-index-state",
-      "embedding-pipeline",
       "transform-note-selection"
     ],
     "status": "not_started",
@@ -357,7 +361,7 @@
       "Saving creates a Generated Note with provenance."
     ],
     "evidence": [],
-    "notes": "Use LiteRT-LM with a single-thread executor. Long selections use map-reduce. See docs/technical-discovery.md."
+    "notes": "Use LiteRT-LM with a single-thread executor. Long selections use map-reduce. See docs/technical-discovery.md. Dependency re-scoped on 2026-11-09: summarization reads the selected notes through the language model and chunk-based map-reduce; it does not require the embedding pipeline or retrieval. Embeddings and HNSW remain required for Ask AI."
   },
   {
     "id": "transform-presets",
@@ -453,8 +457,7 @@
     "user_visible_behavior": "Generated notes show an AI badge and source count; opening provenance lists source notes, and deleted sources are marked unavailable.",
     "depends_on": [
       "summarize-selection",
-      "generate-note-from-selection",
-      "save-answer-as-note"
+      "generate-note-from-selection"
     ],
     "status": "not_started",
     "verification": [
@@ -463,7 +466,7 @@
       "Editing a generated note keeps origin AI."
     ],
     "evidence": [],
-    "notes": "Use AI Sources with a title snapshot. See docs/domain-model.md."
+    "notes": "Use AI Sources with a title snapshot. See docs/domain-model.md. Re-scoped on 2026-11-09: the provenance UI is shared by Transform and Ask, but it must not wait for the Ask answer flow. Transform-generated notes ship the badge, source count and source-unavailable state; Ask answers reuse the same model when save-answer-as-note arrives."
   },
   {
     "id": "ai-settings-and-diagnostics",

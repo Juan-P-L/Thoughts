@@ -27,6 +27,7 @@ class NoteEditorViewModelTest {
   private val repository = FakeNoteRepository()
   private val tagRepository = FakeTagRepository()
   private val noteTagRepository = FakeNoteTagRepository(tagRepository)
+  private val reindexScheduler = FakeReindexScheduler()
   private var now = 20_000L
 
   private fun newViewModel(noteId: Long) =
@@ -35,6 +36,7 @@ class NoteEditorViewModelTest {
       repository = repository,
       tagRepository = tagRepository,
       noteTagRepository = noteTagRepository,
+      reindexScheduler = reindexScheduler,
       clock = { now },
     )
 
@@ -239,6 +241,65 @@ class NoteEditorViewModelTest {
     advanceUntilIdle()
 
     assertEquals(IndexState.NOT_INDEXED, repository.get(note.id)?.indexState)
+  }
+
+  @Test
+  fun aChangedSaveSchedulesIndexingOnceForThatNote() = runTest {
+    val note = repository.create(note(title = "Original", body = "Old"))
+    val viewModel = newViewModel(note.id)
+    advanceUntilIdle()
+
+    viewModel.onBodyChange(TextFieldValue("New body"))
+    advanceTimeBy(NoteEditorViewModel.AUTOSAVE_DEBOUNCE_MS + 1)
+    runCurrent()
+    advanceUntilIdle()
+
+    assertEquals(listOf(note.id), reindexScheduler.scheduledNoteIds)
+  }
+
+  @Test
+  fun aBlankBodySaveAlsoSchedulesIndexing() = runTest {
+    val note = repository.create(note(title = "Original", body = "Some body"))
+    val viewModel = newViewModel(note.id)
+    advanceUntilIdle()
+
+    viewModel.onBodyChange(TextFieldValue("   "))
+    advanceTimeBy(NoteEditorViewModel.AUTOSAVE_DEBOUNCE_MS + 1)
+    runCurrent()
+    advanceUntilIdle()
+
+    assertEquals(IndexState.NOT_INDEXED, repository.get(note.id)?.indexState)
+    assertEquals(listOf(note.id), reindexScheduler.scheduledNoteIds)
+  }
+
+  @Test
+  fun aNoOpFlushDoesNotScheduleIndexing() = runTest {
+    val note = repository.create(note(title = "Original", body = "Old"))
+    val viewModel = newViewModel(note.id)
+    advanceUntilIdle()
+
+    var flushed = false
+    viewModel.flushThen { flushed = true }
+    advanceUntilIdle()
+
+    assertTrue(flushed)
+    assertTrue(reindexScheduler.scheduledNoteIds.isEmpty())
+  }
+
+  @Test
+  fun aFailedSaveDoesNotScheduleIndexing() = runTest {
+    val note = repository.create(note(title = "Original", body = "Old"))
+    val viewModel = newViewModel(note.id)
+    advanceUntilIdle()
+    repository.failUpdates = true
+
+    viewModel.onBodyChange(TextFieldValue("Not saved"))
+    advanceTimeBy(NoteEditorViewModel.AUTOSAVE_DEBOUNCE_MS + 1)
+    runCurrent()
+    advanceUntilIdle()
+
+    assertEquals(SaveStatus.ERROR, viewModel.uiState.value.saveStatus)
+    assertTrue(reindexScheduler.scheduledNoteIds.isEmpty())
   }
 
   @Test

@@ -74,6 +74,15 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
   reserves the sequence with disposable rows inside the same transaction. Archived IDs are capped at
   1,000,000 to bound the reservation on tampered or hand-edited archives; a real same-device backup
   stays far below that. A future archive version could drop the cap by storing a sequence hint.
+- Chunk size and overlap: resolved for the chunk stage by `note-chunking-and-index-state`.
+  `NoteChunker` version 1 uses paragraph/sentence units, a 250-word cap, a 150-word target, and about
+  15% overlap (unit boundary preferred, word boundary fallback), with exact UTF-16 offsets and
+  SHA-256 hashes. Changing the values requires a `CHUNKER_VERSION` bump and a rebuild; bilingual
+  tuning remains a later evaluation task, not an open design question.
+- Index-state second writer: resolved by the body-guarded compare-and-set
+  `NoteRepository.setIndexStateIfBodyUnchanged`. The indexer never writes `NoteEntity` directly, and
+  an editor save during a pass leaves the editor's `STALE` state intact. The chunk stage writes only
+  `INDEXING`, `CHUNKED`, `NOT_INDEXED`, or `FAILED`; `INDEXED` remains owned by `embedding-pipeline`.
 
 ## Later / Not MVP
 
@@ -121,6 +130,17 @@ Model packs plus ObjectBox data plus exports can exhaust storage on a 6 GB devic
 
 ### Index Drift and Corruption
 Edits, imports, model changes, or process kills can leave stale or partial indexes. Mitigation: content hashes, atomic chunk replacement, index manifest versions, explicit rebuild, and retrieval that tolerates missing chunks.
+
+### Interrupted Chunk Indexing Has No Recovery Sweep
+Chunking runs in-process on an application coroutine scope. A kill after the `INDEXING` write but
+before `CHUNKED` can leave a note `INDEXING`; a kill before the scheduled pass runs leaves it
+`STALE`; an imported note stays `NOT_INDEXED`. This slice has no startup sweep and no automatic
+retry, so those notes are only reindexed on their next edit. Mitigation for the slice: the note stays
+usable, state is honest, the editor schedules a pass after every successful changed save, and the
+body-guarded compare-and-set prevents an old pass from overwriting a newer save.
+`index-rebuild-and-resilience` must add the startup recovery sweep (or a WorkManager enqueue) before
+claiming automatic recovery; `embedding-pipeline` must consume `CHUNKED` notes and re-use the
+`ReindexScheduler` seam.
 
 ### Background Work Restrictions
 Android may defer or kill indexing work. Mitigation: WorkManager with retries, incremental indexing, a visible index state, and an explicit reindex action.

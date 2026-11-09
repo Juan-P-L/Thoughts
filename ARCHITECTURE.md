@@ -18,8 +18,8 @@ Source root: `app/src/main/kotlin/com/thoughts/app/`.
 | --- | --- |
 | `ui/` | Compose screens, theme, and stateless UI building blocks. |
 | `data/` | ObjectBox entities (`data/objectbox/entity`), mappers (`data/objectbox/mapper`), repository implementations (`data/repository`), backup archive adapter (`data/backup`), Hilt modules (`data/di`), and DataStore preferences. |
-| `domain/` | Pure Kotlin models, enums, use cases, and repository interfaces, including the stream-based backup boundary (`domain/backup`). No ObjectBox, Android, Hilt, or AI runtime types. |
-| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, and retrieval. |
+| `domain/` | Pure Kotlin models, enums, use cases, repository interfaces, and scheduling ports, including the stream-based backup boundary (`domain/backup`) and reindex port (`domain/index`). No ObjectBox, Android, Hilt, or AI runtime types. |
+| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, and retrieval. The chunk-stage indexer lives in `ai/indexing`; `ai/di/IndexingModule` owns its Hilt graph. |
 | `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `ai`, `settings`). |
 
 Dependency direction: `ui` -> `feature` -> `domain` <- `data` / `ai`. `domain` must not depend on
@@ -140,6 +140,46 @@ directly.
 - Settings launches SAF `CreateDocument` / `OpenDocument` contracts and passes the granted URI's
   stream to the repository. No broad storage permission is used. Note, tag and note-tag observers are
   explicitly invalidated after the import transaction commits.
+
+## Indexing (Chunk Stage)
+
+- `domain/index/ReindexScheduler` is the scheduling port. `ai/indexing/InProcessReindexScheduler`
+  implements it on a Hilt-provided `@ApplicationScope` `CoroutineScope`
+  (`SupervisorJob + Dispatchers.Default`): one drain coroutine serializes passes app-wide, a
+  `LinkedHashSet` coalesces duplicate queued notes, and a note scheduled again after its pass
+  started is queued again for the newer edit. `schedule()` never blocks or throws.
+- `ai/indexing/NoteChunker` is pure Kotlin and deterministic (`CHUNKER_VERSION = 1`). Paragraphs end
+  at a blank or whitespace-only line; paragraphs over 250 words split after `.`/`!`/`?` followed by
+  whitespace or at a line break; an oversized sentence splits at the word boundary before the
+  250-word cap. Chunks pack whole units up to 250 words, target 150-250, and overlap the previous
+  chunk by about 15% (unit boundary preferred, word boundary fallback). Every chunk has
+  `startOffset..endOffset` as exact UTF-16 indices into the original `bodyMarkdown`, lowercase SHA-256
+  `contentHash`, ordinals from 0, and `indexVersion = 1`. Markdown is not stripped or normalized.
+- `ai/indexing/IndexNoteUseCase` owns the state machine `STALE -> INDEXING -> CHUNKED`; a blank body
+  becomes `NOT_INDEXED` and deletes the note's chunks/embeddings; a failure becomes `FAILED`.
+  `INDEXED` is never written here because embeddings and lexical metadata do not exist yet. Chunk
+  writes go through `ChunkRepository.replaceForNote`, so old chunks and embeddings are removed and
+  the replacement set is stored in one transaction.
+- Every index-state write uses
+  `NoteRepository.setIndexStateIfBodyUnchanged(id, expectedBodyMarkdown, state)`. It runs in one
+  transaction, only for an active note, only when the body still matches, changes no content or
+  `updatedAt`, bumps the note revision counter, and returns `null` otherwise. This is the
+  second-writer rule: a save that lands during a pass leaves the editor's `STALE` state intact and
+  the pass reports `SUPERSEDED` instead of overwriting it. The indexer writes only through
+  repositories, never through `NoteEntity` directly.
+- The single `IndexManifest` row records `chunkingVersion = 1` and `lastIndexedNoteAt = clock()` on
+  a successful chunk write. Existing `embeddingModelId`, `lexicalScorerVersion`,
+  `hnswIndexVersion`, and `lastFullIndexAt` are preserved; the defaults `""`, `0`, `0`, and `null`
+  explicitly mean embeddings/lexical metadata are not built yet.
+- The editor calls `ReindexScheduler.schedule(noteId)` once after each successful changed save,
+  including a blank-body save; no-op flushes and failed saves do not schedule. Nothing starts
+  indexing at app startup, and there is no recovery sweep yet.
+- WorkManager is deliberately not used for chunking: this stage is cheap, bounded, model-free text
+  processing, so deterministic in-process passes keep save-to-chunk behavior testable. The port is
+  the seam for `embedding-pipeline`, which owns WorkManager (model loading, constraints, retries,
+  cancellation) and must consume `CHUNKED` notes, set `INDEXING`, add embeddings/lexical metadata,
+  and only then set `INDEXED`. `ReindexScheduler` lets that feature either enqueue a combined worker
+  or keep chunking in-process and enqueue the embedding pass.
 
 ## Persistence Layer
 
