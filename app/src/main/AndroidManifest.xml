@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        The MediaPipe Tasks dependency chain pulls com.google.android.datatransport:transport-backend-cct,
-        which requests android.permission.INTERNET. This slice makes no network calls, so the permission
-        is stripped from the merged manifest. model-pack-download is the only feature that may bring it
-        back, and it must delete this line when it does. See ARCHITECTURE.md and
-        docs/risks-and-open-questions.md.
+        INTERNET is used only by the one-time model-pack download. Inference stays offline, and the
+        network-capable MediaPipe telemetry backend (com.google.android.datatransport:transport-backend-cct)
+        is excluded in app/build.gradle.kts. See ARCHITECTURE.md and docs/risks-and-open-questions.md.
     -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
         Thoughts is local-only: notes must not leave the device through Android Backup. Cloud backup

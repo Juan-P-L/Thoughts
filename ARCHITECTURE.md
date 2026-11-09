@@ -18,8 +18,8 @@ Source root: `app/src/main/kotlin/com/thoughts/app/`.
 | --- | --- |
 | `ui/` | Compose screens, theme, and stateless UI building blocks. |
 | `data/` | ObjectBox entities (`data/objectbox/entity`), mappers (`data/objectbox/mapper`), repository implementations (`data/repository`), backup archive adapter (`data/backup`), Hilt modules (`data/di`), and DataStore preferences. |
-| `domain/` | Pure Kotlin models, enums, use cases, repository interfaces, and scheduling ports, including the stream-based backup boundary (`domain/backup`) and reindex port (`domain/index`). No ObjectBox, Android, Hilt, or AI runtime types. |
-| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, and retrieval. The chunk-stage indexer lives in `ai/indexing`; `ai/di/IndexingModule` owns its Hilt graph. |
+| `domain/` | Pure Kotlin models, enums, use cases, repository interfaces, and scheduling ports, including the stream-based backup boundary (`domain/backup`), the reindex port (`domain/index`), and the model-pack HTTP port (`domain/download`). No ObjectBox, Android, Hilt, or AI runtime types. |
+| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, retrieval, and the model-pack download engine (`ai/download`). The chunk-stage indexer lives in `ai/indexing`; `ai/di/IndexingModule` owns its Hilt graph and `ai/di/ModelDownloadModule` owns the lazy download graph. |
 | `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `ai`, `settings`). |
 
 Dependency direction: `ui` -> `feature` -> `domain` <- `data` / `ai`. `domain` must not depend on
@@ -181,14 +181,60 @@ directly.
   and only then set `INDEXED`. `ReindexScheduler` lets that feature either enqueue a combined worker
   or keep chunking in-process and enqueue the embedding pass.
 
+## Model Pack Download
+
+- `domain/download/ModelPackHttpClient` is the HTTP port: one HTTPS GET with an optional
+  `rangeStart` and a streaming `Flow<ByteArray>` body. `ai/download/HttpUrlConnectionModelPackHttpClient`
+  is the production adapter (`HttpURLConnection`, identity encoding, 15 s connect / 30 s read
+  timeouts, 64 KiB chunks, `Range: bytes=<n>-` only when resuming, redirects through the platform,
+  connection disconnected when the body flow finishes or is cancelled, HTTPS enforced before
+  connecting). No third-party HTTP client or MockWebServer dependency is added.
+- `ai/download/ContentRange` is pure: it builds `Range` headers, parses byte and unsatisfied
+  `Content-Range` values, and classifies transient (`408`, `429`, `5xx`) versus fatal client errors.
+- `ai/download/ModelPackFileStore` / `FileModelPackFileStore` own the app-private models directory:
+  `getExternalFilesDir("models")` with an internal `filesDir/models` fallback, created lazily on the
+  first download/verify, never at startup. Final path `models/<fileName>`, partial
+  `models/<fileName>.part`; file names must be a single `[A-Za-z0-9._-]+` segment and cannot contain
+  `..`, `/`, or `\`. Operations are size, usable space, append, truncate, delete, streaming SHA-256
+  (64 KiB buffer, lowercase hex), and atomic install (fsync, replace the final only after
+  verification, rename, copy-through-`final.tmp` fallback).
+- `ai/download/ModelPackDownloader` is an injectable `@Singleton` with an injectable
+  `List<PinnedModelPack>`, HTTP client, file store, `ModelPackRepository`, `clock`, and
+  `RetryPolicy` (3 attempts, 1 s/2x backoff, 8 s cap). `status` is a conflated `StateFlow`;
+  `events` is a 64-slot `SharedFlow` of every transition and progress update. An internal `Mutex`
+  serializes sessions. The on-disk partial is the resume source of truth; no progress column exists.
+- State mapping: `DOWNLOADING` at session start, `VERIFYING` before hashing, `INSTALLED` plus
+  `installedAt` after atomic install; `CORRUPT` (partial deleted) for size/SHA mismatch, overshoot,
+  or server-total disagreement; `FAILED` (partial kept) for exhausted transient retries or a fatal
+  HTTP error; cancellation persists `ABSENT` unless a valid installed file still exists. A blocked
+  preflight leaves the persisted row unchanged, sends no request, and writes no body bytes; an
+  invalid manifest also leaves the row unchanged and makes no network call. Pre-preflight
+  housekeeping can still delete stale local files (an oversized partial or an unverified leftover
+  final), and the models directory is created lazily. The persisted `ModelPack` row keeps the pinned
+  metadata and state only.
+- `PinnedModelPacks.PRODUCTION` is the single production manifest constant, one entry per role.
+  `sourceUrl`, `sha256`, and `sizeBytes` are blank/zero until verified release values exist;
+  validation is fail-closed and rejects partial pins, non-HTTPS URLs, non-lowercase-64-hex digests,
+  non-positive sizes, blank versions, and unsafe file names. No remote manifest fetch, update check,
+  or version negotiation exists.
+- The engine is not injected at startup and no UI calls it. `ai-readiness-states` owns the setup UI,
+  progress presentation, retry action, and readiness state machine. The later model loader must trust
+  an `INSTALLED` row written by this engine or call `verifyInstalled(role)`; it must never load a
+  mismatched file.
+- `HttpURLConnectionModelPackHttpClient` is intentionally not exercised with a real socket in unit
+  tests; `FakeModelPackHttpClient` is the deterministic seam for progress, resume, retry, and
+  corruption cases.
+
 ## Persistence Layer
 
 - `domain/model/` holds pure-Kotlin `data class` models and enums: `Note`, `Tag`, `NoteTag`,
-  `Chunk`, `Embedding`, `AiJob`, `AiResult`, `AiSource`, `ModelPack`, `IndexManifest`, plus the
+  `Chunk`, `Embedding`, `AiJob`, `AiResult`, `AiSource`, `ModelPack`, `IndexManifest`,
+  `PinnedModelPack`, and the `ModelPackDownloadStatus`/`ModelPackDownloadFailure` types, plus the
   `NoteOrigin`, `IndexState`, `AiAction`, `AiScope`, `AiJobState`, `ModelPackRole`,
   `ModelPackRuntime`, `ModelPackFormat` and `ModelPackState` enums. Timestamps are UTC epoch
   milliseconds (`Long`). `domain/repository/` holds the suspending CRUD interfaces and
-  `TagNameConflictException`.
+  `TagNameConflictException`; `domain/download/` holds the HTTP port. The download slice adds no
+  entity, column, index, query, or Flow, so `app/objectbox-models/default.json` is unchanged.
 - `data/objectbox/entity/` holds the ten `@Entity` classes. They mirror the domain fields and are the
   only place ObjectBox annotations appear:
   - `NoteEntity`, `TagEntity`, `NoteTagEntity`, `ChunkEntity`, `EmbeddingEntity`, `AiJobEntity`,
@@ -256,12 +302,13 @@ directly.
 - Model files live outside the APK, under app-specific external storage. They are never bundled in
   `assets/` and never added to the APK.
 - No backend, no accounts, no sync, and no cloud AI. The only network operation is the one-time
-  model pack download, which owns the `INTERNET` permission.
-- The app declares only one `uses-permission` node, and it is a `tools:node="remove"` for
-  `android.permission.INTERNET`. MediaPipe's dependency chain pulls
-  `com.google.android.datatransport:transport-backend-cct` (telemetry transport) which requests that
-  permission; stripping it keeps the app incapable of network calls. Remove the strip only in
-  `model-pack-download`.
+  model pack download, which owns the `INTERNET` permission. Inference stays offline.
+- The app declares `android.permission.INTERNET` (normal, install-time) for the download engine
+  only. `app/build.gradle.kts` excludes
+  `com.google.android.datatransport:transport-backend-cct`, the only network-capable upload backend
+  in the MediaPipe telemetry chain, while keeping `transport-runtime` available for MediaPipe to
+  link. Do not re-add the backend. No broad storage permission is declared; model files live in
+  app-private storage.
 - WorkManager contributes `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` and
   `FOREGROUND_SERVICE` to the merged APK; none of them grants network egress.
 - Data must not leave the device through Android Backup: `android:allowBackup="false"` and
@@ -290,7 +337,13 @@ directly.
 
 - Unit tests: `./gradlew testDebugUnitTest`. This includes the ObjectBox JVM repository suite,
   which needs the plugin-copied host native library but no emulator or device, plus the Notes
-  ViewModel, `NoteListBuilder`, Markdown parser/editing and repository-observation suites.
+  ViewModel, `NoteListBuilder`, Markdown parser/editing and repository-observation suites. The
+  model-pack slice adds `ModelPackDownloaderTest` (progress, resume, 200-ignores-Range, checksum,
+  overshoot/total mismatch, retry/backoff, exhaustion, truncated body, preflight, cancellation,
+  unconfigured manifest, already-installed/adoption, `verifyInstalled`), `DownloadProtocolTest`
+  (Range/Content-Range/status classification), `FileModelPackFileStoreTest` (append/truncate,
+  SHA-256 vectors, atomic install, safe names), `PinnedModelPacksTest`, and the real-ObjectBox
+  `ModelPackDownloadPersistenceTest`. No test opens a socket, loads a model, or needs a device.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
   `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry;
   `TagManagementTest` covers UI tag add/remove, case-insensitive resolution, one/two-tag AND

@@ -28,7 +28,7 @@
 | Serialization | Kotlinx Serialization | Model pack manifest and export/import metadata. |
 | Export/import | Storage Access Framework | User-chosen ZIP location; no storage permission required. |
 | Markdown | Minimal in-house renderer or lightweight Compose Markdown library | MVP supports headings, bold, italic, lists, checklists, links, code, and paragraphs. |
-| Download | `DownloadManager` or a resumable HTTP client | Download to app-specific external files, verify size and SHA-256, pass the absolute path to the runtime. |
+| Download | `HttpURLConnection` resumable client behind an injectable port | Download to app-specific external files (`models/`), verify exact size and streaming SHA-256, install atomically, pass the absolute path to the runtime. No third-party HTTP client; tests use a deterministic fake body flow instead of MockWebServer. |
 
 MediaPipe LLM Inference (`.task`) is the legacy alternative for the language model. The official Android guide now routes to LiteRT-LM, and LiteRT-LM is the production path for new projects. The MVP uses LiteRT-LM. The `.task` build of Gemma 3 1B exists and can be used if the course explicitly requires MediaPipe LLM Inference.
 
@@ -128,6 +128,46 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - Keep the vector cache hint modest for the target device; do not rely on the 2 GB default.
 - Measure recall@k and query latency on the reference device; HNSW is approximate.
 
+### Model Pack Download
+
+- `domain/download/ModelPackHttpClient` is the test seam: one `execute(ModelPackHttpRequest)` call
+  returns a status, optional `Content-Range` start/total, content length, and a cold
+  `Flow<ByteArray>` body. Production is `HttpUrlConnectionModelPackHttpClient`; JVM tests use
+  `FakeModelPackHttpClient`. No MockWebServer, OkHttp, or Ktor dependency is added.
+- The production client rejects non-HTTPS URLs before connecting, sends `Accept-Encoding: identity`
+  and `Range: bytes=<n>-` only when resuming, uses 15 s connect / 30 s read timeouts, follows
+  platform redirects, streams 64 KiB chunks, and disconnects the connection when the body finishes
+  or is cancelled. Error responses are disconnected immediately because the engine never reads their
+  body.
+- Resume is file-based: `models/<fileName>.part` is the source of truth and its length becomes the
+  `Range` start. A `206` must report a `Content-Range` start equal to that length and a total equal
+  to the pinned size. A `200` means the server ignored Range: the partial is truncated and rewritten
+  from zero. `416` verifies when the partial is already complete and otherwise deletes it and
+  retries from zero.
+- The final file `models/<fileName>` is created only after the partial length equals the pinned size
+  and its streaming SHA-256 (64 KiB buffer, lowercase hex) matches the manifest. Installation fsyncs
+  the partial, replaces the old final only after verification, and renames; a filesystem that cannot
+  rename over the final uses a `final.tmp` copy fallback.
+- Storage preflight compares usable space in the models directory against the remaining bytes plus a
+  64 MiB safety margin. `File.getUsableSpace()` is advisory, so write/verify failures are still
+  handled as `FAILED`. External app storage is preferred; `filesDir/models` is the fallback when it
+  is unavailable.
+- Production pins are a single compile-time `PinnedModelPacks.PRODUCTION` constant with one entry
+  per role. `sourceUrl`, `sha256`, and `sizeBytes` are blank/zero until verified release values
+  exist; validation rejects partial pins, non-HTTPS URLs, non-lowercase-64-hex digests, non-positive
+  sizes, blank versions, and unsafe file names. There is no remote manifest fetch or update check.
+- Retry policy: three attempts with 1 s initial backoff, 2x multiplier, 8 s cap. `408`, `429`, `5xx`,
+  IO/timeouts, and clean truncated bodies are retryable and resume from the partial; other `4xx`
+  responses are fatal. Checksum/size corruption deletes the partial and is not auto-retried. Tests
+  inject zero delays.
+- The engine is a cancellable suspend API, not WorkManager/foreground work. It is never injected at
+  app startup; `ai-readiness-states` owns the caller, progress UI, retry action, and readiness state.
+- Permission/dependency decision: `android.permission.INTERNET` is declared once for this download.
+  `app/build.gradle.kts` excludes `com.google.android.datatransport:transport-backend-cct`, the only
+  network-capable upload backend in the MediaPipe telemetry chain, while `transport-runtime` stays
+  on the runtime classpath for MediaPipe linking. `dependencyInsight` reports no CCT backend and the
+  merged manifest contains only `transport-runtime` scheduling components.
+
 ### Prompting
 
 - System instruction: answer in the UI language, use only the supplied notes, do not invent facts, and say when the notes do not contain enough information.
@@ -188,7 +228,10 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   in-flight tag write is not cancelled. Tag writes never touch the note row, `updatedAt` or
   `indexState`.
 - DataStore for simple app preferences that do not belong to the domain model.
-- Model files: app-specific external storage under a versioned `models/` directory.
+- Model files: app-private storage under `models/` (`getExternalFilesDir("models")` with an internal
+  `filesDir/models` fallback). The partial is `models/<fileName>.part`; the final is
+  `models/<fileName>` and exists only after verification. The filesystem is the resume source of
+  truth, so no download progress column is stored.
 - Exports: a ZIP containing `manifest.json`, `notes/*.md`, and metadata for tags, timestamps, origin, and AI provenance.
 - Estimated local data for 2,000 notes (about 300 words each): text under 10 MB, chunks about 15 MB, 10,000 embeddings at 768 float dimensions about 30 MB, ObjectBox overhead included in a budget under 100 MB. The model pack dominates storage at about 0.7 GB.
 - All timestamps stored in UTC and rendered in the device time zone. Note bodies are UTF-8.
@@ -197,8 +240,16 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - No backend, no accounts, no sync, no analytics, and no cloud AI.
 - The only network operation is the one-time model pack download. The MVP installs one pinned model version and does not check for updates; model updates are a later feature. Downloads use HTTPS with pinned manifest URLs and SHA-256 verification.
-- Model hosting: a versioned JSON manifest plus files on Hugging Face (pinned revision) or a project release asset. The manifest includes role, runtime, format, version, size, SHA-256, URL, license, and minimum app version.
-- No cleartext traffic. The `INTERNET` permission is used only for model downloads.
+- Model hosting: a compile-time pinned manifest, one entry per role, with a project-controlled
+  HTTPS URL, exact size, SHA-256, runtime, format, version, and license. The single production
+  constant currently ships blank pins because the hosting location and verified digests are still a
+  release blocker; the engine fails closed until they are filled. There is no remote manifest fetch
+  and no model update check. Developer sideloading is acceptable for the course demo only together
+  with `verifyInstalled` and a verified digest.
+- No cleartext traffic. The `INTERNET` permission is used only for model downloads. The
+  network-capable MediaPipe telemetry backend `transport-backend-cct` is excluded; only the
+  non-uploading `transport-runtime` scheduling classes remain. Revalidate MediaPipe initialization
+  when `embedding-pipeline` adds the embedder.
 
 ## Authentication and Authorization
 
@@ -220,6 +271,15 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ## Testing and Verification
 
 - Tests: `chunking` and chunk offsets/hashes are covered by JVM `NoteChunkerTest`; `IndexNoteUseCaseTest` covers the chunk-stage transitions, CAS supersession, failure and manifest markers on fakes; `InProcessReindexSchedulerTest` covers coalescing and serialization; `NoteRepositoryIndexStateTest` uses a real temporary ObjectBox store. BM25-lite lexical scoring, hybrid normalization, source mapping and prompt construction remain later coverage.
+- Model-pack download tests are JVM-only and never open a socket or load a model:
+  `ModelPackDownloaderTest` covers progress ordering, Range resume, `200`-ignores-Range,
+  checksum mismatch, overshoot and server-total disagreement, retry/backoff success and exhaustion,
+  truncated bodies, storage preflight, cancellation plus resume, unconfigured/invalid manifests,
+  already-installed/adoption, and `verifyInstalled`; `DownloadProtocolTest` covers header building,
+  `Content-Range` parsing, and status classification; `FileModelPackFileStoreTest` covers file
+  operations, SHA-256 vectors, atomic install, and traversal-unsafe names; `PinnedModelPacksTest`
+  covers the fail-closed manifest; `ModelPackDownloadPersistenceTest` uses a real temporary ObjectBox
+  store and proves the row reaches `INSTALLED`/`CORRUPT` without a schema change.
 - ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. HNSW query correctness is still deferred to `hnsw-semantic-retrieval`.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
@@ -271,7 +331,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
   `CHUNKER_VERSION` and rebuilding the index.
 - Prompt templates and output caps, tuned for Spanish and English.
-- Model hosting location and pinned manifest policy.
+- Model hosting: the compile-time pin policy is decided (one blank-able constant, fail-closed); the
+  verified HTTPS URL, SHA-256, and size per role remain a release blocker. Do not invent them.
 - Modularization and DI framework version.
 - Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
   delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a
