@@ -146,6 +146,18 @@ inspect generated code for that evidence.
 ### Lexical Retrieval Without FTS
 ObjectBox has no BM25 or full-text index. A custom scorer may miss exact names, dates, or multi-word phrases. Mitigation: build a bilingual evaluation set, measure recall, and keep the SQLite FTS5 sidecar as a documented fallback.
 
+Home search now uses a separate deterministic title/body matcher for ordinary note lookup. It is
+intentionally simple and is not evidence that the later BM25-lite Ask AI scorer meets retrieval
+quality targets; keep the retrieval evaluation and FTS5 fallback open.
+
+### Home Search Rescoring Runs on the Main Thread
+Every query change re-tokenizes and rescores the whole active-note snapshot synchronously inside the
+`NotesViewModel` combine collector on the main dispatcher. This is fine for the MVP's small libraries,
+but keystrokes can become janky as note count and body length grow (the eventual target is up to 2,000
+notes). Mitigation: keep the matcher pure, and if profiling shows main-thread cost, move mapping to
+`Dispatchers.Default`, debounce the query, or cache normalized tokens per note revision. Do not add a
+persistent search index for this lexical Home search until measured.
+
 ### HNSW Approximation
 HNSW is approximate; recall depends on parameters and data distribution. Mitigation: measure recall@k, tune `neighborsPerNode` and `indexingSearchCount`, and keep a brute-force fallback for small libraries or debugging.
 

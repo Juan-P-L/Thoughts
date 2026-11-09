@@ -20,12 +20,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Owns the Notes list, tag filter selection, note creation and the session-scoped delete/undo window.
+ * Owns the Notes list, the session-scoped tag filter selection and Home search query, note creation
+ * and the session-scoped delete/undo window.
  *
  * The repositories are the single writers; this ViewModel only reacts to their observation
- * surfaces. The tag selection is session-scoped ViewModel state: it survives tab switches, editor
- * push/pop and activity recreation because the Notes `NavEntry` owns this ViewModel, but a process
- * restart starts unfiltered.
+ * surfaces. The tag selection and search query are session-scoped ViewModel state: they survive tab
+ * switches, editor push/pop and activity recreation because the Notes `NavEntry` owns this ViewModel,
+ * but a process restart starts unfiltered and with an empty query. Search never writes to storage.
  */
 class NotesViewModel(
   private val repository: NoteRepository,
@@ -38,6 +39,7 @@ class NotesViewModel(
   val uiState: StateFlow<NotesUiState> = _uiState.asStateFlow()
 
   private val selectedTagIds = MutableStateFlow<Set<Long>>(emptySet())
+  private val searchQuery = MutableStateFlow("")
   private var purgeJob: Job? = null
 
   init {
@@ -47,8 +49,15 @@ class NotesViewModel(
         tagRepository.observeAll(),
         noteTagRepository.observeAll(),
         selectedTagIds,
-      ) { notes, tags, links, selected ->
-        buildNoteList(notes = notes, tags = tags, links = links, selectedTagIds = selected)
+        searchQuery,
+      ) { notes, tags, links, selected, query ->
+        buildNoteList(
+          notes = notes,
+          tags = tags,
+          links = links,
+          selectedTagIds = selected,
+          query = query,
+        )
       }
         .distinctUntilChanged()
         .collect { content ->
@@ -63,6 +72,8 @@ class NotesViewModel(
               visibleNotes = content.visibleItems,
               filterTags = content.filterTags,
               selectedTagIds = content.effectiveSelectedTagIds,
+              searchQuery = content.searchQuery,
+              hasSearchTerms = content.hasSearchTerms,
               isLoading = false,
             )
           }
@@ -80,6 +91,7 @@ class NotesViewModel(
     if (_uiState.value.isCreating) return
     // A new note is untagged, so an active filter would hide it on return. Clear filters first.
     selectedTagIds.value = emptySet()
+    searchQuery.value = ""
     _uiState.update { it.copy(isCreating = true) }
     viewModelScope.launch {
       try {
@@ -113,6 +125,11 @@ class NotesViewModel(
   /** Clears every selected tag so all active notes are visible again. */
   fun clearTagFilters() {
     selectedTagIds.value = emptySet()
+  }
+
+  /** Updates the session-scoped Home query without writing to storage. */
+  fun setSearchQuery(query: String) {
+    searchQuery.value = query
   }
 
   /** Soft-deletes [noteId] and arms the five-second undo window. */

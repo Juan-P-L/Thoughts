@@ -69,7 +69,8 @@ directly.
   ViewModel to its `NavEntry`, so every `NoteEditor(noteId)` gets a fresh editor ViewModel.
 - `NotesViewModel` combines `NoteRepository.observeActive()`, `TagRepository.observeAll()` and
   `NoteTagRepository.observeAll()` with its own selected-tag `MutableStateFlow`, then maps them
-  through the pure `feature/notes/NoteListBuilder.buildNoteList()` (O(n + m), `distinctUntilChanged()`).
+  with the session-scoped Home search query through the pure
+  `feature/notes/NoteListBuilder.buildNoteList()` (O(n + m), `distinctUntilChanged()`).
   The builder owns tag display and filter semantics: card tags and filter options only come from tags
   attached to active notes, unused/orphan tags and links to missing notes or tags are ignored, and an
   item's tags are sorted by normalized name. Filtering is AND over tag ids: a note is visible only when
@@ -77,6 +78,16 @@ directly.
   a deleted or no-longer-used tag cannot silently reappear; if pruning empties the selection the list
   shows every active note. Note order stays the repository `updatedAt` order; the builder never sorts
   by tags and tag edits never touch `Note.updatedAt`.
+- Home search is lexical-only over active note titles and Markdown bodies. `NoteSearch` normalizes
+  case and diacritics, requires every distinct query term to be a prefix of a title or body token
+  (so typing `stre` keeps a note containing `strength` visible), boosts title terms and full-phrase
+  matches, and preserves repository order for score ties. `NoteListBuilder` applies the AND tag
+  filter before ranking. The query is in-memory ViewModel state; clearing it preserves tag filters,
+  while creating a new note clears both query and filters. `hasSearchTerms` is token-based, so
+  punctuation-only text keeps the raw query in the field and the trailing clear icon but does not
+  switch the no-results copy/actions into search mode. Rescoring is synchronous per query change;
+  the scale mitigation (index/cache or off-main mapping) is recorded in
+  `docs/risks-and-open-questions.md`.
 - The filter selection is session-scoped ViewModel state, not database or `SavedStateHandle` state. It
   survives tab switches, editor push/pop and activity recreation because the Notes `NavEntry` owns the
   ViewModel; a process restart starts unfiltered. `createNote` clears the selection before pushing the
@@ -89,8 +100,8 @@ directly.
   use tags. Selected chips use the emerald `primaryContainer` pair plus an explicit check icon;
   unselected chips use `surfaceContainerHigh`. `NoteCard` shows up to three display-only `TagLabel`
   chips plus `+N`; the full tag set is only in the editor. Empty-state precedence is loading, no
-  notes, filtered-empty with `Clear filters`, then the list. The filter row stays visible in the
-  filtered-empty state.
+  notes, filtered-empty with `Clear search` and/or `Clear filters`, then the list. The filter row
+  stays visible in the filtered-empty state.
 - `NoteEditorViewModel` autosaves after a 500 ms `AUTOSAVE_DEBOUNCE_MS` debounce. Saves are
   single-flight behind a `Mutex`; an edit that lands during a save stays `UNSAVED` and schedules
   another debounce. A save writes `updatedAt` and `IndexState.STALE` for non-blank bodies or
@@ -244,7 +255,9 @@ directly.
   `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry;
   `TagManagementTest` covers UI tag add/remove, case-insensitive resolution, one/two-tag AND
   filtering, the filtered-empty state, and filter persistence across navigation and activity
-  recreation; `AppNavigationTest` covers the shell. Every suite uses `clearLibrary()`.
+  recreation; `HomeSearchTest` covers query entry, ranked results, the no-results state, clear
+  search, query+tag composition and the search-field accessible label; `AppNavigationTest` covers
+  the shell. Every suite uses `clearLibrary()`.
 - Screenshot tests: `./gradlew updateDebugScreenshotTestDefaultTestSuite` regenerates references
   under `app/src/screenshotTestDefaultDebug/reference/`, and
   `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against them. The suite uses Compose

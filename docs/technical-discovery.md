@@ -19,6 +19,7 @@
 | Persistence | ObjectBox | Notes, tags, chunks, embeddings, AI jobs, model packs, provenance, local metrics. `objectbox-domain-storage` ships the annotations, schema, mappers and suspending CRUD repositories; reactive Flow queries are added by the UI feature that needs observation. |
 | Vector search | ObjectBox HNSW | `@HnswIndex(dimensions = 768, distanceType = VectorDistanceType.COSINE)` on the chunk embedding property. |
 | Lexical retrieval | Kotlin BM25-lite scorer over ObjectBox data | ObjectBox has no FTS/BM25; tokenize and rank candidates in Kotlin. |
+| Home search | Pure Kotlin title/body lexical matching | Local, synchronous search over active notes; all query terms must match and title matches rank above body-only matches. This is separate from BM25-lite AI retrieval. |
 | Preferences | DataStore | Onboarding, AI setup, theme, language override. |
 | Background work | WorkManager | Incremental indexing, full reindex, model verification, retries. |
 | LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load `gemma3-1b-it-int4.litertlm` from an absolute device path. CPU default; GPU optional with CPU fallback. |
@@ -67,6 +68,16 @@ The models are chosen by size, license, and Spanish/English quality on the refer
 - Use `TextFormatContext` with `RETRIEVAL_DOCUMENT` and the note title for chunks, and `RETRIEVAL_QUERY` for questions. This is required for EmbeddingGemma quality.
 
 ## Retrieval and Generation
+
+### Home Search
+
+Home search scans the active note snapshot already observed by `NotesViewModel`; it does not query
+ObjectBox directly, search tags, or use embeddings. Query terms are case- and diacritic-insensitive,
+every distinct term must prefix-match a token in the title or Markdown body (so partial words keep
+results visible while typing), title occurrences and full-phrase matches receive boosts, and equal
+scores preserve the repository's updated-at order. The query is session-scoped and combines with
+the AND tag filters. This lightweight library search does not replace the later BM25-lite scorer
+used for Ask AI retrieval.
 
 ### Chunking
 
