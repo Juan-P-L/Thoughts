@@ -178,10 +178,12 @@
     "verification": [
       "Round-trip test preserves notes, tags, timestamps, and provenance.",
       "A malformed ZIP is rejected with an actionable error.",
-      "Import queues reindexing."
+      "Import queues reindexing.",
+      "Import succeeds on a fresh install where the ObjectBox ID sequences are still at 1."
     ],
     "evidence": [
-      "2026-11-09: independent feature-validator returned accept on the second pass after a revise repair; all 7 Validator Checklist items pass. ./init.sh printed 'Baseline verification passed.'; :app:testDebugUnitTest --rerun 16 suites / 98 tests / 0 failures / 0 errors; :app:testDebugScreenshotTestDefaultTestSuite 16/16; connected 16 tests / 0 failures / 0 errors on Thoughts_Test API 37; merged manifest has no broad storage permission. Record: docs/validations/export-import-backup.md."
+      "2026-11-09: independent feature-validator returned accept on the second pass after a revise repair; all 7 Validator Checklist items pass. ./init.sh printed 'Baseline verification passed.'; :app:testDebugUnitTest --rerun 16 suites / 98 tests / 0 failures / 0 errors; :app:testDebugScreenshotTestDefaultTestSuite 16/16; connected 16 tests / 0 failures / 0 errors on Thoughts_Test API 37; merged manifest has no broad storage permission. Record: docs/validations/export-import-backup.md.",
+      "2026-11-09 (post-acceptance defect fix): a valid backup failed to import on a fresh install with IllegalArgumentException 'ID is higher or equal to internal ID sequence: 1 (vs. 1)' at ObjectBoxBackupRepository.restore. Reproduced on emulator-5554 through the SAF picker with a 347-byte backup.zip (notes 1-2, tag 1, link 1) after pm clear; the UI showed the generic error. restore() now reserves each box's internal ID sequence with disposable rows before explicit-ID writes, so same-device upserts keep their archived IDs, and the Settings catch logs unexpected failures with Log.w for diagnosability. Archived IDs are capped at 1,000,000 so a tampered archive fails validation instead of reserving an extreme sequence. The 3 new regression tests cover fresh-store notes/tags/links, fresh-store AI provenance, and the out-of-range rejection; the first two fail with IllegalArgumentException without the fix. Verification: :app:testDebugUnitTest --rerun 16 suites / 101 tests / 0 failures / 0 errors; :app:connectedDebugAndroidTest 16 tests / 0 failures / 0 errors; device import into the cleared install showed 'Restored 2 notes and 1 tag.' and both notes plus the Work tag in the Notes list. Independent revalidation returned accept with no Critical or High findings; its non-blocking Medium unbounded-ID item was applied via the 1,000,000 cap. app/objectbox-models/default.json content unchanged; no permission, dependency, archive-format or backup-policy change."
     ],
     "notes": "Use Storage Access Framework; no storage permission. See docs/build-brief.md."
   },

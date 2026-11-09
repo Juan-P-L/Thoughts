@@ -342,6 +342,108 @@ class ObjectBoxBackupRepositoryTest : ObjectBoxTestBase() {
     assertEquals(1, tags.listAll().size)
   }
 
+  @Test
+  fun importIntoEmptyStoreRestoresNotesTagsAndLinks() = runTest {
+    val notes = noteRepository()
+    val tags = tagRepository()
+    val links = noteTagRepository()
+    val archive = BackupArchive(
+      schemaVersion = 1,
+      exportedAt = 1,
+      notes = listOf(
+        BackupNote(1, "Imported A", "Body A", "USER", 10, 20, null, null),
+        BackupNote(2, "Imported B", "Body B", "USER", 30, 40, null, null),
+      ),
+      tags = listOf(BackupTag(1, "Work", 5)),
+      noteTags = listOf(BackupNoteTag(1, noteId = 1, tagId = 1, createdAt = 12)),
+      aiJobs = emptyList(),
+      aiResults = emptyList(),
+      aiSources = emptyList(),
+    )
+
+    val result = backupRepository(notes, tags, links).importFrom(ByteArrayInputStream(zip(archive)))
+
+    assertEquals(2, result.restoredNotes)
+    assertEquals(1, result.restoredTags)
+    assertEquals("Imported A", notes.get(1)?.title)
+    assertEquals("Body B", notes.get(2)?.bodyMarkdown)
+    assertEquals(listOf(1L), tags.listAll().map { it.id })
+    assertEquals(listOf(1L), links.tagsForNote(1).map { it.id })
+  }
+
+  @Test
+  fun importIntoEmptyStoreRestoresAiProvenanceWithOriginalIds() = runTest {
+    val notes = noteRepository()
+    val tags = tagRepository()
+    val links = noteTagRepository()
+    val ai = aiRepository()
+    val archive = BackupArchive(
+      schemaVersion = 1,
+      exportedAt = 1,
+      notes = listOf(
+        BackupNote(1, "Source", "Body", "USER", 10, 20, null, null),
+        BackupNote(2, "Generated", "Draft note", "AI", 30, 40, null, 1),
+      ),
+      tags = listOf(BackupTag(1, "Work", 5)),
+      noteTags = listOf(BackupNoteTag(1, noteId = 1, tagId = 1, createdAt = 12)),
+      aiJobs = listOf(
+        BackupAiJob(
+          id = 1,
+          action = "SUMMARIZE",
+          scope = "SELECTION",
+          sourceNoteIds = listOf(1),
+          presetId = null,
+          userPrompt = null,
+          llmModelVersion = "llm-1",
+          embeddingModelVersion = "emb-1",
+          promptTemplateVersion = "pt-1",
+          createdAt = 45,
+          state = "COMPLETED",
+          error = null,
+        ),
+      ),
+      aiResults = listOf(BackupAiResult(1, jobId = 1, contentMarkdown = "Summary", createdAt = 46, savedNoteId = 2, completedAt = 47)),
+      aiSources = listOf(BackupAiSource(1, resultId = 1, noteId = 1, rank = 1, excerpt = "Keep this", noteTitleSnapshot = "Source")),
+    )
+
+    backupRepository(notes, tags, links).importFrom(ByteArrayInputStream(zip(archive)))
+
+    assertEquals("Generated", notes.get(2)?.title)
+    assertEquals(1L, notes.get(2)?.aiResultId)
+    assertEquals(listOf(1L), ai.getJob(1)?.sourceNoteIds)
+    assertEquals(1L, ai.getResult(1)?.jobId)
+    assertEquals(2L, ai.getResult(1)?.savedNoteId)
+    assertEquals("Summary", ai.getResult(1)?.contentMarkdown)
+    val source = ai.sourcesForResult(1).single()
+    assertEquals(1L, source.noteId)
+    assertNull(source.chunkId)
+  }
+
+  @Test
+  fun outOfRangeArchivedIdIsRejectedWithoutChangingTheLibrary() = runTest {
+    val notes = noteRepository()
+    val tags = tagRepository()
+    val links = noteTagRepository()
+    val (existingNote, existingTag) = seedLibrary(notes, tags, links)
+    val archive = BackupArchive(
+      schemaVersion = 1,
+      exportedAt = 1,
+      notes = listOf(BackupNote(1_000_001L, "Huge", "Body", "USER", 1, 2, null, null)),
+      tags = emptyList(),
+      noteTags = emptyList(),
+      aiJobs = emptyList(),
+      aiResults = emptyList(),
+      aiSources = emptyList(),
+    )
+
+    assertThrows<IllegalArgumentException> {
+      runBlocking { importFrom(notes, tags, links, zip(archive)) }
+    }
+
+    assertNull(notes.get(1_000_001L))
+    assertLibraryUnchanged(notes, tags, links, existingNote, existingTag)
+  }
+
   private fun backupRepository(
     notes: com.thoughts.app.domain.repository.NoteRepository,
     tags: com.thoughts.app.domain.repository.TagRepository,

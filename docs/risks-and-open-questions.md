@@ -70,6 +70,10 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
   ZIP, validates before one transaction, upserts same-device IDs, keeps unrelated records, and omits
   rebuildable index/model data. Imported notes are marked `NOT_INDEXED`; a later indexing feature must
   consume that state. AI source excerpts/title snapshots remain portable while chunk IDs are cleared.
+- Fresh-install restore: ObjectBox rejects archived IDs at or above its internal sequence, so import
+  reserves the sequence with disposable rows inside the same transaction. Archived IDs are capped at
+  1,000,000 to bound the reservation on tampered or hand-edited archives; a real same-device backup
+  stays far below that. A future archive version could drop the cap by storing a sequence hint.
 
 ## Later / Not MVP
 

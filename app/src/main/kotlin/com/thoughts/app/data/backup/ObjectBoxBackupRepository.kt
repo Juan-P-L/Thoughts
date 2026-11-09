@@ -167,6 +167,22 @@ class ObjectBoxBackupRepository @Inject constructor(
   private fun restore(archive: BackupArchive): BackupImportResult {
     val noteIds = archive.notes.mapTo(mutableSetOf()) { it.id }
     val resultIds = archive.aiResults.mapTo(mutableSetOf()) { it.id }
+
+    // ObjectBox rejects explicit IDs that are not below the store's internal ID sequence. A fresh
+    // install starts at 1, so restoring a same-device backup (IDs 1..N) would otherwise fail on the
+    // first row. Reserve each sequence up to the highest archived ID with disposable rows and delete
+    // them: the sequence never decreases, so the explicit-ID writes below are accepted and
+    // same-device upserts keep their IDs.
+    reserveIds(notes, archive.notes.maxOfOrNull { it.id } ?: 0L) { NoteEntity() }
+    reserveIds(tags, archive.tags.maxOfOrNull { it.id } ?: 0L) { index ->
+      val placeholderName = "$ID_RESERVATION_PREFIX${System.nanoTime()}_$index"
+      TagEntity(name = placeholderName, normalizedName = normalizeTagName(placeholderName))
+    }
+    reserveIds(noteTags, archive.noteTags.maxOfOrNull { it.id } ?: 0L) { NoteTagEntity() }
+    reserveIds(aiJobs, archive.aiJobs.maxOfOrNull { it.id } ?: 0L) { AiJobEntity() }
+    reserveIds(aiResults, archive.aiResults.maxOfOrNull { it.id } ?: 0L) { AiResultEntity() }
+    reserveIds(aiSources, archive.aiSources.maxOfOrNull { it.id } ?: 0L) { AiSourceEntity() }
+
     removeLinksFor(noteIds)
     removeSourcesFor(resultIds)
     removeIndexFor(noteIds)
@@ -231,15 +247,40 @@ class ObjectBoxBackupRepository @Inject constructor(
   }
 
   private fun uniqueIds(kind: String, ids: List<Long>) {
-    require(ids.all { it > 0 } && ids.toSet().size == ids.size) {
-      "The backup contains an invalid or duplicate $kind ID."
+    require(ids.all { it in 1..MAX_RESTORABLE_ID } && ids.toSet().size == ids.size) {
+      "The backup contains an invalid, out-of-range or duplicate $kind ID."
     }
+  }
+
+  /**
+   * Advances [box]'s internal ID sequence past [highestId] by inserting and removing placeholder
+   * rows, so a later `put` with an explicit archived ID is treated as an update/insert instead of
+   * being rejected. Sequences never decrease, so the reservation survives the placeholder removal.
+   */
+  private fun <T> reserveIds(box: Box<T>, highestId: Long, createPlaceholder: (Int) -> T) {
+    if (highestId <= 0L) return
+    var assigned = box.put(createPlaceholder(0))
+    val placeholders = mutableListOf(assigned)
+    var index = 1
+    while (assigned < highestId) {
+      assigned = box.put(createPlaceholder(index++))
+      placeholders += assigned
+    }
+    box.removeByIds(placeholders)
   }
 
   companion object {
     private const val SCHEMA_VERSION = 1
     private const val PAYLOAD_NAME = "backup.json"
     private const val MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
+
+    /**
+     * Upper bound for archived IDs. Restoring an explicit ID advances ObjectBox's ID sequence one
+     * step at a time, so unbounded values from untrusted input could stall the write transaction.
+     * Real same-device backups stay far below this limit.
+     */
+    private const val MAX_RESTORABLE_ID = 1_000_000L
+    private const val ID_RESERVATION_PREFIX = "__backup-id-reservation-"
     private val ACTIONS = setOf("SUMMARIZE", "PRESET", "GENERATE", "ASK")
     private val SCOPES = setOf("SELECTION", "LIBRARY")
     private val JOB_STATES = setOf("QUEUED", "RETRIEVING", "GENERATING", "STREAMING", "COMPLETED", "CANCELLED", "FAILED")
