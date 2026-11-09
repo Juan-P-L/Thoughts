@@ -34,6 +34,7 @@ Read optional docs only when relevant:
 - Screenshot tests: `bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite` compares against the references in `app/src/screenshotTestDefaultDebug/reference/`; regenerate them with `bash scripts/gw.sh :app:updateDebugScreenshotTestDefaultTestSuite` and commit the changed images.
 - Windows failure mode: if a build prints `BUILD SUCCESSFUL` but the call does not return, a daemon descendant is holding it open. Run `./gradlew --status`, stop the reported daemon, and do not treat it as a build failure.
 - Give every Gradle shell call an explicit timeout; 600 s is enough for this repo.
+- Run `./init.sh` as the startup baseline. After changes, avoid a separate `assembleDebug` when the required post-change test task already compiles the affected app variant's sources and resources; run it separately when packaging is relevant or no selected test compiles that variant. Validators should inspect the raw implementation evidence and rerun only focused checks whose evidence is missing, stale, or contradictory. Evidence should name the source revision or working-tree state so freshness is verifiable. A fresh device-backed result can be reused when the tested implementation and test code are unchanged.
 - `local.properties` is machine-specific and git-ignored; never commit it.
 - Configuration cache stays disabled while ObjectBox 5.x is in use, and ObjectBox code generation runs through `com.android.legacy-kapt`.
 

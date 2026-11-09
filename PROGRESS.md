@@ -4,7 +4,7 @@
 
 - Repository root: `D:\Documents_main\Academico\Cursos\AntonioLeiva\AI_Expert\Thoughts_V2\my_thoughts`
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
-- Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with an emulator running
+- Post-change verification path: focused feature checks such as `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with a device; `./init.sh` is the startup baseline (`gradlew --version` + `assembleDebug`) and is not repeated when those checks already compile the changed variant.
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted features: `note-chunking-and-index-state` (independent validation, `2026-11-09`), `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
 - Current implemented feature: none in progress; `note-chunking-and-index-state` is accepted on local branch `feature/note-chunking-and-index-state`; `home-search` is accepted and merged via PR #10.
@@ -13,6 +13,7 @@
 - Last verified at: `2026-11-09`
 
 - Harness policy update (`2026-11-08`): `github-flow` now distinguishes worktree isolation from host-level Android resources. Parallel sessions may run isolated build/unit-test work, while device-backed tests must be serialized unless a session has an explicitly assigned device via `ANDROID_SERIAL`; no emulator name or serial is hardcoded as a repository requirement.
+- Harness policy update (`2026-11-09`): implementation verification owns post-change test execution; validators inspect raw evidence and rerun only focused checks when evidence is missing, stale, or contradictory. Avoid duplicate `assembleDebug` when a post-change test task already compiles the affected variant's sources and resources; reuse device-backed evidence only when the recorded revision and relevant test code are unchanged.
 
 ## Stack As Built
 
@@ -22,6 +23,17 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 025
+
+- Date: `2026-11-09`
+- Goal: reduce feature-flow verification time without weakening Android coverage.
+- Completed: clarified that implementers run post-change feature checks and record exact commands/results plus the source revision or working-tree state; validators independently inspect raw artifacts and rerun only targeted checks when evidence does not cover the current change. Avoided redundant standalone `assembleDebug` after test tasks that compile the affected variant's sources and resources, while retaining explicit packaging verification and relevant device suites. Aligned `AGENTS.md`, both role skills, and `ARCHITECTURE.md` on startup-gate versus post-change verification terminology.
+- Verification run: `git diff --check` passed after each edit round. No application tests or startup build were run because this change only updates harness documentation; an attempted startup invocation failed before Gradle because `timeout` resolved to the Windows command rather than a usable Git Bash timeout utility.
+- Evidence captured: clean `git diff --check`; no application code, build output, or runtime behavior changed.
+- Files or artifacts updated: `AGENTS.md`, `ARCHITECTURE.md`, `.agents/skills/feature-implementer/SKILL.md`, `.agents/skills/feature-validator/SKILL.md`, `PROGRESS.md`.
+- Known risk or unresolved issue: exact runtime savings depend on feature task graphs and Gradle's incremental build state; evidence reuse also depends on implementers recording the source revision, otherwise validators must treat it as stale and rerun focused checks.
+- Next best step: apply the evidence-first validator policy to subsequent feature-flow runs and compare elapsed verification time.
 
 ### Session 024
 

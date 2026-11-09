@@ -306,5 +306,7 @@ directly.
   Preview registers a release preview task and AGP 9 disables release unit tests by default; AGP 9
   hides the old `enableUnitTest` property, so the host-test builder entry is used instead.
 - Static analysis: `./gradlew :app:lintDebug`.
-- Standard gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` and must never start a
-  long-running process.
+- Startup gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` as the session baseline and
+  must never start a long-running process. Post-change verification runs focused feature checks and
+  does not repeat the baseline build when those checks already compile the changed variant's sources
+  and resources.
