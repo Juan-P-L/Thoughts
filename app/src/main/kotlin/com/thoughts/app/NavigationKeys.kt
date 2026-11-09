@@ -21,4 +21,8 @@ import kotlinx.serialization.Serializable
 /** Opens the editor for one note. The id is stable across process death. */
 @Serializable data class NoteEditor(val noteId: Long) : NavKey
 
-@Serializable data object TransformPrompt : NavKey
+/**
+ * Transform prompt handoff. [sourceNoteIds] and [presetId] are the ephemeral selection and preset
+ * chosen on the Transform picker; they are tiny, bundle-safe arguments and start no AI work here.
+ */
+@Serializable data class TransformPrompt(val sourceNoteIds: List<Long>, val presetId: String) : NavKey

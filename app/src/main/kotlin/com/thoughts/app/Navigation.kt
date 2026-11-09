@@ -26,14 +26,15 @@ import androidx.navigation3.ui.NavDisplay
 import com.thoughts.app.feature.notes.NoteEditorViewModel
 import com.thoughts.app.feature.notes.NotesEntryPoint
 import com.thoughts.app.feature.notes.NotesViewModel
+import com.thoughts.app.feature.transform.TransformSelectionViewModel
 import com.thoughts.app.ui.askai.AskAiScreen
 import com.thoughts.app.ui.notes.NoteEditorRoute
 import com.thoughts.app.ui.notes.NotesRoute
 import com.thoughts.app.ui.settings.BackupSettingsRoute
 import com.thoughts.app.ui.shell.AppBottomBar
 import com.thoughts.app.ui.shell.TopLevelRoutes
-import com.thoughts.app.ui.transform.TransformPromptPlaceholderScreen
-import com.thoughts.app.ui.transform.TransformScreen
+import com.thoughts.app.ui.transform.TransformPromptScreen
+import com.thoughts.app.ui.transform.TransformRoute
 import dagger.hilt.android.EntryPointAccessors
 
 /**
@@ -95,7 +96,26 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
               )
             }
             entry<Transform> {
-              TransformScreen(onContinue = { navigator.push(TransformPrompt) })
+              val viewModel: TransformSelectionViewModel =
+                viewModel(
+                  factory =
+                    TransformSelectionViewModel.Factory(
+                      noteRepository = repositories.notes,
+                      tagRepository = repositories.tags,
+                      noteTagRepository = repositories.noteTags,
+                    ),
+                )
+              TransformRoute(
+                viewModel = viewModel,
+                onOpenPrompt = { handoff ->
+                  navigator.push(
+                    TransformPrompt(
+                      sourceNoteIds = handoff.sourceNoteIds,
+                      presetId = handoff.presetId,
+                    ),
+                  )
+                },
+              )
             }
             entry<AskAi> { AskAiScreen() }
             entry<Settings> { BackupSettingsRoute(onBack = navigator::goBack) }
@@ -113,7 +133,13 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
                 )
               NoteEditorRoute(viewModel = viewModel, onBack = navigator::goBack)
             }
-            entry<TransformPrompt> { TransformPromptPlaceholderScreen(onBack = navigator::goBack) }
+            entry<TransformPrompt> { key ->
+              TransformPromptScreen(
+                sourceNoteIds = key.sourceNoteIds,
+                presetId = key.presetId,
+                onBack = navigator::goBack,
+              )
+            }
           }
         ),
       onBack = navigator::goBack,

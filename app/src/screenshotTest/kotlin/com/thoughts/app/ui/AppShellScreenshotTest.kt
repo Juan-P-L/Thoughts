@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import com.thoughts.app.Notes
 import com.thoughts.app.feature.notes.NotesUiState
+import com.thoughts.app.feature.transform.TransformSelectionUiState
 import com.thoughts.app.ui.askai.AskAiScreen
 import com.thoughts.app.ui.notes.NotesScreen
 import com.thoughts.app.ui.settings.SettingsScreen
@@ -83,7 +84,16 @@ private fun AppShellPreview(darkTheme: Boolean) {
 )
 @Composable
 fun TransformScreenPreview() {
-  ThoughtsTheme { TransformScreen(onContinue = {}) }
+  ThoughtsTheme {
+    TransformScreen(
+      state = TransformSelectionUiState(isLoading = false),
+      onToggleNote = {},
+      onSelectAll = {},
+      onDeselectAll = {},
+      onSelectPreset = {},
+      onTransform = {},
+    )
+  }
 }
 
 @PreviewTest
