@@ -1,7 +1,7 @@
 # Validation: model-pack-download
 
 - Feature id: `model-pack-download`
-- Worktree / branch: `model-pack-download` (`feature/model-pack-download`), uncommitted working tree
+- Worktree / branch: `model-pack-download` (`feature/model-pack-download`), extension committed as `3701d5e`
 - Original base commit: `f27870d`; extension base: `b760908` (`chore: reopen model-pack-download for real-artifact extension`)
 - Spec: `docs/specs/model-pack-download.md`
 - Validated on: 2026-11-09 (original slice and extension, independent feature-validator subagent)
@@ -46,6 +46,9 @@ below, which is kept as history.
   `docs/risks-and-open-questions.md` no longer claim hosting is undecided or that the embedding pack
   is `.task`; they record the decided hosting, owner-accepted Gemma Terms, shipped notice/terms,
   third-party redistribution risk, and release-tag immutability.
+- Historical note: the original-slice checklist row that says `status passing, not accepted` is
+  superseded by this extension acceptance; `feature_list.json` records `accepted` with the extension
+  evidence.
 
 The sections below document the original slice and are historical where they describe blank pins or a
 `.task` embedding artifact.
