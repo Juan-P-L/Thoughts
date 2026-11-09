@@ -20,7 +20,7 @@ A contiguous fragment of a Note used for retrieval. Fields: `id`, `noteId`, `ord
 The vector representation of a Chunk for a specific embedding model. Fields: `chunkId`, `modelId`, `dimensions` (768 for EmbeddingGemma 300M in the MVP), `vector`, `createdAt`.
 
 ### Model Pack
-A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `runtime` (`LITERT_LM` or `MEDIAPIPE_TEXT`), `format` (`LITERTLM` or `TASK`), `version`, `fileName`, `sizeBytes`, `sha256`, `sourceUrl`, `license`, `installedAt`, `state`.
+A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `runtime` (`LITERT_LM` or `MEDIAPIPE_TEXT`), `format` (`LITERTLM`, `TFLITE`, or legacy `TASK`), `version`, `fileName`, `sizeBytes`, `sha256`, `sourceUrl`, `license`, `installedAt`, `state`. Production ships one `LITERTLM` LLM pack and one `TFLITE` embedding pack; `TASK` remains readable for historical rows and test fixtures.
 
 ### AI Readiness
 The product-level state derived from model packs and the index: `NOTES_ONLY`, `READY`, or `DEGRADED`.
@@ -103,6 +103,14 @@ Rules:
 - `NOTES_ONLY` applies when no usable pack is installed. `DEGRADED` applies when at least one pack is installed but AI cannot run, for example because the embedding pack is corrupt or the index failed.
 - Replacing the LLM pack does not require reindexing. Replacing the embedding pack does.
 - The app never loads a pack whose size or SHA-256 does not match the manifest.
+- Before the first download, the setup UI must show the Gemma notice (`model-packs/NOTICE.txt`) and terms (`model-packs/GEMMA_TERMS.md`) plus an explicit acceptance; `model-pack-download` ships the artifacts only, and `ai-readiness-states` owns the acceptance UI.
+- The pinned manifest is compile-time; there is no remote manifest fetch, update check, or version negotiation. Production pins are verified against the immutable `model-packs-v1` release: each role's `sourceUrl`, `sha256`, and `sizeBytes` are filled with the hosted release values. A synthetic blank or partially pinned entry fails closed as `NotConfigured`, sends no request, and writes no row; production being configured does not weaken that validation. Changing a pin is a release action that needs a new release tag and a fresh size/SHA-256 check.
+- Downloads land in app-private `models/<fileName>.part`; `models/<fileName>` is created only after the exact byte length and lowercase SHA-256 match. The partial length is the resume source of truth. Resume sends `Range: bytes=<n>-` and requires a `206` whose `Content-Range` start equals the partial length and whose total equals the pinned size. A server that ignores Range (`200`) truncates the partial and rewrites it from zero.
+- Storage preflight blocks before any network call when usable app-private space is below the remaining bytes plus a 64 MiB safety margin; a complete partial may verify with no extra space. A blocked preflight leaves the persisted row unchanged.
+- Size mismatch, byte overshoot, a server total different from the pinned size, and SHA-256 mismatch are `CORRUPT`; the partial is deleted so the next session restarts from zero. Exhausted transient retries (network errors, timeouts, `408`, `429`, `5xx`) or a fatal HTTP error are `FAILED` and keep the partial for a later resume. Transient failures are retried with backoff before failing.
+- Cancellation keeps the partial, emits `Cancelled`, and persists `ABSENT` unless a valid installed file still exists; the caller's cancellation is rethrown. There is no WorkManager, foreground service, or notification: the caller owns the coroutine lifecycle, and a process kill is recovered by resuming from the partial on the next call.
+- A final file left without an `INSTALLED` row is hashed before use: a match adopts it, a mismatch deletes it and starts a fresh download. `verifyInstalled` is the explicit full SHA-256 re-check for a sideloaded or suspicious final file.
+- Download state changes never touch notes, the index, or the ObjectBox schema; failures are confined to the `ModelPack` row.
 
 ### AI Job State
 - `QUEUED`: accepted but not started.
@@ -153,7 +161,7 @@ The user selects notes, writes an optional instruction, and generates. The resul
 The user asks a question. The app retrieves chunks with hybrid search, builds a context block with note titles and IDs, and streams a grounded answer. Sources are hidden by default and expandable. If no chunk passes the relevance threshold, the app returns a fixed "insufficient information" answer without calling the model. The user may save the answer as a note.
 
 ### Model Setup
-The user opens AI setup, sees the total size and license, starts the download, and can leave the screen while it runs. The app verifies the checksum, installs both packs, runs a small readiness check, and enables AI actions. If the download fails, the user can retry or continue in Notes-Only Mode.
+The user opens AI setup, sees the total size and license, starts the download, and can leave the screen while it runs. The download engine preflights app-private storage, writes a resumable partial file, reports progress and retries, verifies the exact size and SHA-256, and installs the verified file atomically. If the download fails or is cancelled, the user can retry or continue in Notes-Only Mode; notes are never blocked by model setup.
 
 ### Import
 The user imports a versioned ZIP bundle through the Storage Access Framework. The app validates the archive and all required relationships before a single database transaction, then upserts records by their same-device IDs while preserving unrelated local records. Notes, tags, note-tag links, timestamps, AI jobs/results and AI source snapshots are restored. Chunks and embeddings are disposable and omitted; imported notes are marked `NOT_INDEXED` for the indexer to process, the old index manifest is cleared, and source chunk IDs are cleared while source excerpts/title snapshots remain readable if a source note is unavailable. Invalid archives make no database changes. The archive is a user-managed plain ZIP; encryption and cross-device ID reconciliation are not part of this feature.
@@ -169,9 +177,13 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - A note has more tags than the card shows: the card shows up to three and a `+N` label; the editor shows the full set.
 - A note is edited while an AI Job runs: the job keeps its snapshot; the result is still valid for that snapshot and is marked with the snapshot time.
 - A source note is deleted after a Generated Note is saved: the generated note remains; the source entry shows "source deleted".
-- Storage is nearly full during download or indexing: the app blocks the operation, explains the required space, and offers cleanup or retry.
-- The process is killed during download: the download resumes or restarts according to the downloader's capabilities.
+- Storage is nearly full during download or indexing: the app blocks the operation, explains the required space, and offers cleanup or retry. The download preflight uses   the remaining bytes plus a 64 MiB margin, leaves the persisted row unchanged, and writes no body
+  bytes when blocked; pre-preflight housekeeping can still delete a stale partial or unverified final.
+- The process is killed during download: the partial file remains and the next download session resumes from its length with `Range`. Background progress while the app is gone is not part of this slice.
 - The process is killed during indexing: the note stays `STALE`, `INDEXING`, or `FAILED` until the next edit schedules a pass. This slice has no startup recovery sweep.
+- The server ignores `Range` or the hosted bytes change: a `200` response rewrites the partial from zero, and a changed server object is caught by the final SHA-256 and deleted as `CORRUPT` (no ETag/If-Range). This is safe but can force a full re-download.
+- A synthetic pinned manifest entry is blank or partially filled: `download` reports `NotConfigured`, sends no request, and never invents a URL or digest. Production entries are fully pinned.
+- A final model file exists without a matching `INSTALLED` row: it is hashed and adopted on a match; a mismatch is deleted before a fresh download.
 - The model pack is corrupt: it is marked `CORRUPT`, AI Readiness becomes `NOTES_ONLY` or `DEGRADED` depending on whether the other pack is usable, and the user is offered a re-download.
 - The embedding model changes: the entire index is rebuilt; notes remain available during the rebuild.
 - The user switches the UI language: note content is unchanged; new AI responses follow the new UI language.

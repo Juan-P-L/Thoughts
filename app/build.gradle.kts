@@ -64,6 +64,13 @@ kotlin {
   jvmToolchain(17)
 }
 
+// MediaPipe pulls the datatransport telemetry chain. The CCT backend is the only network-capable
+// upload component, so it is removed while transport-runtime stays available for MediaPipe to link.
+// Do not exclude the whole group unless a build/link failure forces it; record that deviation.
+configurations.configureEach {
+  exclude(group = "com.google.android.datatransport", module = "transport-backend-cct")
+}
+
 // Compose Preview, which backs the screenshot test suite, needs Android resources packaged into a
 // test APK for every variant it registers a preview task for. Release unit tests are otherwise
 // disabled by default, so enable them here. AGP 9 hides the old `enableUnitTest` property; the

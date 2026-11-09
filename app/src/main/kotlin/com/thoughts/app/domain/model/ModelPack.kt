@@ -12,6 +12,7 @@ enum class ModelPackRuntime {
 
 enum class ModelPackFormat {
   LITERTLM,
+  TFLITE,
   TASK,
 }
 
