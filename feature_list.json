@@ -156,11 +156,12 @@
       "note-editor-crud",
       "tag-management-and-filtering"
     ],
-    "status": "accepted",
+    "status": "passing",
     "verification": [
       "Unit tests rank title and body matches.",
       "UI test shows matching notes and an empty state.",
-      "Combining query and tag filter narrows results."
+      "Combining query and tag filter narrows results.",
+      "Typing a partial word keeps notes whose title or body contains a longer word visible instead of showing the no-results state."
     ],
     "evidence": [
       "2026-11-09 (implementer): ./init.sh passed with 'Baseline verification passed.' and BUILD SUCCESSFUL; :app:testDebugUnitTest --rerun passed 15 suites / 95 tests / 0 failures / 0 errors; :app:connectedDebugAndroidTest passed 17 tests / 0 failures / 0 errors on emulator-5554 (Thoughts_Test AVD API 37; HomeSearchTest 2); :app:testDebugScreenshotTestDefaultTestSuite passed 19 preview cases / 0 failures; git diff --check clean.",
@@ -168,7 +169,8 @@
       "2026-11-09: HomeSearchTest (2 tests) drives the real UI for query entry, filtering, no-results, clear search, query+tag composition, and asserts the search field exposes R.string.notes_search_hint as its semantics content description while keeping the notes_search_field tag.",
       "2026-11-09: search field passes explicit TextFieldDefaults.colors: surfaceContainer containers (#EAEDFF light / #1E293B dark), transparent indicators, onSurface/onSurfaceVariant/primary text/icon/cursor roles. Regenerated references: NotesSearchResultsPreview, NotesSearchResultsDarkPreview and NotesSearchEmptyPreview. Pixel audit of the search references found 0 px of #E6E0E9 and 0 px of #36343B, with #EAEDFF present in the light search previews (NotesSearchResultsPreview 462,891 px; NotesSearchEmptyPreview 133,149 px) and #1E293B present in NotesSearchResultsDarkPreview (462,718 px).",
       "2026-11-09 (validator revise repair): token-based hasSearchTerms is propagated through NoteListContent and NotesUiState so punctuation-only input keeps the raw query and clear icon but does not switch to search-specific no-results copy/actions. NotesScreen/NotesViewModel KDoc updated, PROGRESS next-ready list corrected, and the main-thread rescoring scale risk recorded in ARCHITECTURE.md and docs/risks-and-open-questions.md.",
-      "2026-11-09 (independent validator): ACCEPT on re-validation after the revise repairs; all prior Medium findings fixed, 0 Critical/High/blocking findings, no AI/network/tag-text/query-persistence scope added, security review clean. Validation record: docs/validations/home-search.md."
+      "2026-11-09 (independent validator): ACCEPT on re-validation after the revise repairs; all prior Medium findings fixed, 0 Critical/High/blocking findings, no AI/network/tag-text/query-persistence scope added, security review clean. Validation record: docs/validations/home-search.md.",
+      "2026-11-09 (UX fix, implementer): search-as-you-type now matches each query term as a token prefix (`stre` keeps a note containing `strength` visible), so the no-results state no longer flashes while a word is incomplete. Prefix AND terms, inner-fragment rejection (`trength`), over-long rejection (`strengths`), and title/body prefix scoring are covered by NoteSearchTest (8) and NoteListBuilderTest (14); HomeSearchTest (3) types `stre`, completes `ngth`, and only then enters a non-matching query to prove the empty state still works. Rebased onto origin/main f9ef2ee (PR #11 merged). Verification: ./init.sh passed with 'Baseline verification passed.' and BUILD SUCCESSFUL; :app:testDebugUnitTest --rerun 17 suites / 115 tests / 0 failures / 0 errors; :app:testDebugScreenshotTestDefaultTestSuite 19 previews / 0 failures; :app:connectedDebugAndroidTest 19 tests / 0 failures / 0 errors on Thoughts_Test API 37 (AppNavigationTest 8, HomeSearchTest 3, NoteEditorCrudTest 3, TagManagementTest 5); git diff --check clean. Status reset to passing pending independent revalidation of the changed match contract."
     ],
     "notes": "Home search is lexical-only; Ask AI uses hybrid retrieval. See docs/technical-discovery.md."
   },

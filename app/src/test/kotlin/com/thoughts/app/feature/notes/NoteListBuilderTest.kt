@@ -154,7 +154,7 @@ class NoteListBuilderTest {
   }
 
   @Test
-  fun partialTermMatchesAreExcludedAndTagTextIsNotSearchable() {
+  fun notesMatchingOnlySomeTermsAreExcludedAndTagTextIsNotSearchable() {
     val partial = note(id = 10, title = "Coast", updatedAt = 3_000)
     val splitAcrossFields =
       note(id = 11, title = "Coast", updatedAt = 2_000).copy(bodyMarkdown = "Book the trip")
@@ -171,6 +171,24 @@ class NoteListBuilderTest {
       )
 
     assertEquals(listOf(splitAcrossFields.id), content.visibleItems.map { it.note.id })
+    assertTrue(content.hasSearchTerms)
+  }
+
+  @Test
+  fun partialQueryTermsKeepLongerWordsVisibleWhileTyping() {
+    val strength = note(id = 10, title = "Strength plan", updatedAt = 3_000)
+    val stretch = note(id = 11, title = "Stretch routine", updatedAt = 2_000)
+
+    val content =
+      buildNoteList(
+        notes = listOf(strength, stretch),
+        tags = tags,
+        links = emptyList(),
+        selectedTagIds = emptySet(),
+        query = "stre pl",
+      )
+
+    assertEquals(listOf(strength.id), content.visibleItems.map { it.note.id })
     assertTrue(content.hasSearchTerms)
   }
 

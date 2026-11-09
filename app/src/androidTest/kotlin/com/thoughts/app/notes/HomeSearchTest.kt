@@ -76,6 +76,27 @@ class HomeSearchTest {
     composeTestRule.onNodeWithText("Coast trip").assertIsDisplayed()
   }
 
+  @Test
+  fun typingAPartialWordKeepsMatchingNotesInsteadOfShowingNoResults() {
+    seedNote("Strength plan", "Progressive overload", 2_000)
+    waitForNotes(1)
+
+    composeTestRule.onNodeWithTag("notes_search_field").performTextInput("stre")
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Strength plan").assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag("notes_no_matches_title").assertCountEquals(0)
+
+    composeTestRule.onNodeWithTag("notes_search_field").performTextInput("ngth")
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Strength plan").assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag("notes_no_matches_title").assertCountEquals(0)
+
+    composeTestRule.onNodeWithTag("notes_search_field").performTextInput("zzz")
+    waitForCondition {
+      composeTestRule.onAllNodesWithTag("notes_no_matches_title").fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
   private fun seedTag(name: String): Tag = runBlocking { tagRepository().getOrCreate(name, 1_000) }
 
   private fun seedNote(title: String, body: String, updatedAt: Long): Note =

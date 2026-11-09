@@ -47,7 +47,13 @@ Then only matching notes remain and title matches rank ahead of body-only matche
 
 Given notes where only some contain all query terms,
 When the user enters multiple words,
-Then a note matches only when every normalized query term occurs in its title or body.
+Then a note matches only when every normalized query term is a prefix of a token in its title or body.
+
+### Search while typing
+
+Given an active note whose title or body contains the word "strength",
+When the user types "stre" and then completes the word,
+Then the note stays visible and the no-results state does not appear while the shorter prefix still matches.
 
 ### Combined tag filters
 
@@ -94,7 +100,7 @@ When notes are created or edited, the visible search results update from reposit
 
 ## Technical Approach
 
-- Add a pure function in `feature/notes` that tokenizes the query and note title/body using Unicode letters and digits, lowercases with `Locale.ROOT`, strips combining marks for Spanish accent-insensitive matching, and requires all distinct query terms to occur in either title or body. A punctuation-only query is equivalent to an empty query.
+- Add a pure function in `feature/notes` that tokenizes the query and note title/body using Unicode letters and digits, lowercases with `Locale.ROOT`, strips combining marks for Spanish accent-insensitive matching, and requires every distinct query term to be a prefix of at least one title or body token. Prefix matching keeps results visible while the user is still typing a word. A punctuation-only query is equivalent to an empty query.
 - Rank matches deterministically: title term matches score higher than body matches; a normalized full-phrase occurrence adds a title/body boost. Stable sorting preserves the input updated-at order for ties. Keep the scoring constants private and document them in tests.
 - Add query text to `NotesUiState` and a session-scoped `MutableStateFlow` in `NotesViewModel`. Recompute the list with the existing repository observation and selected tag IDs; query updates must not write to repositories.
 - Add a localized filled search field below the large top app bar and above tag chips. Include Search keyboard semantics, an accessible clear button shown only for non-empty input, and a stable test tag.
@@ -136,6 +142,7 @@ When notes are created or edited, the visible search results update from reposit
 ## Implementation Tasks
 
 - [x] Add deterministic bilingual lexical search and unit tests for title/body ranking, all-term matching, punctuation, and accents.
+- [x] Add prefix matching plus unit/UI regression coverage so typing a partial word never shows the no-results state while it still matches.
 - [x] Combine query results with the existing AND tag filters and test query changes, live repository updates, and clear behavior.
 - [x] Add accessible localized Home search and matching/empty UI tests.
 - [x] Update durable architecture/discovery docs and harness evidence.
@@ -154,6 +161,12 @@ When notes are created or edited, the visible search results update from reposit
   keeping the stable `notes_search_field` test tag.
 - Rescoring per keystroke is synchronous on the main dispatcher; the scale risk and mitigation are
   recorded in `docs/risks-and-open-questions.md` and `ARCHITECTURE.md`.
+- Match terms against token prefixes (`token.startsWith(term)`) rather than exact tokens. A query for
+  `stre` therefore keeps a note containing `strength` visible, which removes the premature no-results
+  state reported during search-as-you-type. Terms still compose with AND, do not match inner
+  fragments (`trength`), and do not match longer queries (`strengths`). Scores are unchanged: a term
+  that prefix-matches a title token scores `TITLE_TERM_SCORE`, and a body token scores
+  `BODY_TERM_SCORE`; the phrase bonus still requires a contiguous normalized phrase.
 
 ## Verification Plan
 
@@ -166,16 +179,17 @@ When notes are created or edited, the visible search results update from reposit
 ## Evidence To Capture
 
 - `./init.sh`: “Baseline verification passed.”, `BUILD SUCCESSFUL`.
-- `:app:testDebugUnitTest --rerun`: 15 suites, 95 tests, 0 failures, 0 errors, including the strengthened `NoteSearchTest` (5), `NoteListBuilderTest` (13) and `NotesViewModelTest` (17).
-- `:app:connectedDebugAndroidTest`: 17 tests, 0 failures, 0 errors on the Gradle-detected API 37 AVD; includes both `HomeSearchTest` scenarios and the search-field semantics assertion.
+- `:app:testDebugUnitTest --rerun`: 17 suites, 115 tests, 0 failures, 0 errors, including `NoteSearchTest` (8), `NoteListBuilderTest` (14) and `NotesViewModelTest` (17).
+- `:app:connectedDebugAndroidTest`: 19 tests, 0 failures, 0 errors on the Gradle-detected API 37 AVD; includes the 3 `HomeSearchTest` scenarios, among them typing `stre` and completing the word without a no-results flash.
 - `:app:updateDebugScreenshotTestDefaultTestSuite` and `:app:testDebugScreenshotTestDefaultTestSuite`: successful; 19 reference previews present, including search results light/dark and the search empty state.
 - Pixel audit of the search references: 0 px of `#E6E0E9` and `#36343B`; `#EAEDFF` in the light search field (462,891 / 133,149 px) and `#1E293B` in the dark search field (462,718 px).
-- Final `feature_list.json` status `passing` and evidence; independent validation will set acceptance later.
+- Final `feature_list.json` status `passing` and evidence; independent validation of the prefix contract will set acceptance later.
 
 ## Validator Checklist
 
 - [ ] Query matching only inspects active note title/body and stays local.
-- [ ] Every distinct term must match title or body; title hits rank above body-only hits; ties preserve updated-at order.
+- [ ] Every distinct term must prefix-match a title or body token; title hits rank above body-only hits; ties preserve updated-at order.
+- [ ] Typing a partial word keeps notes with longer words visible instead of showing the no-results state.
 - [ ] Search composes with AND tag filters and clear-query preserves selected tags.
 - [ ] Home search and empty state are localized, accessible, and covered by UI tests.
 - [ ] Required verification evidence and durable docs are present.

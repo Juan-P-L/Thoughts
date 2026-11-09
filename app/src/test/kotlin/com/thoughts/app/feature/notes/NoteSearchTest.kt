@@ -34,6 +34,36 @@ class NoteSearchTest {
   }
 
   @Test
+  fun partialWordPrefixesMatchWhileTypingSoResultsDoNotDisappear() {
+    val strength =
+      item(id = 9, title = "Strength plan", body = "Progressive overload", updatedAt = 4)
+
+    assertEquals(listOf(strength), NoteSearch.rank(listOf(strength), "stre"))
+    assertEquals(listOf(strength), NoteSearch.rank(listOf(strength), "stren"))
+    assertEquals(listOf(strength), NoteSearch.rank(listOf(strength), "strength"))
+    assertEquals(listOf(strength), NoteSearch.rank(listOf(strength), "strength plan"))
+  }
+
+  @Test
+  fun eachPartialTermMustPrefixMatchATitleOrBodyToken() {
+    val splitAcrossFields = item(id = 9, title = "Strength", body = "Daily plan", updatedAt = 4)
+
+    assertEquals(listOf(splitAcrossFields), NoteSearch.rank(listOf(splitAcrossFields), "stre pla"))
+    assertTrue(NoteSearch.rank(listOf(splitAcrossFields), "stre groc").isEmpty())
+  }
+
+  @Test
+  fun onlyTokenPrefixesMatchSoInnerFragmentsAndLongerWordsAreExcluded() {
+    val strength =
+      item(id = 9, title = "Strength plan", body = "Progressive overload", updatedAt = 4)
+    val stretch = item(id = 10, title = "Stretch", body = "Mobility", updatedAt = 5)
+
+    assertTrue(NoteSearch.rank(listOf(strength, stretch), "trength").isEmpty())
+    assertTrue(NoteSearch.rank(listOf(strength, stretch), "strengths").isEmpty())
+    assertEquals(listOf(strength), NoteSearch.rank(listOf(strength, stretch), "stre pl"))
+  }
+
+  @Test
   fun partialTitleBodyAndTagOnlyMatchesAreRejectedUnlessEveryTermMatchesTitleOrBody() {
     val partial = item(id = 6, title = "Coast", body = "Plan a quiet weekend", updatedAt = 0)
     val splitAcrossFields = item(id = 7, title = "Coast", body = "Book the trip", updatedAt = 0)

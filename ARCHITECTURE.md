@@ -79,13 +79,14 @@ directly.
   shows every active note. Note order stays the repository `updatedAt` order; the builder never sorts
   by tags and tag edits never touch `Note.updatedAt`.
 - Home search is lexical-only over active note titles and Markdown bodies. `NoteSearch` normalizes
-  case and diacritics, requires every distinct query token to occur in either field, boosts title
-  terms and full-phrase matches, and preserves repository order for score ties. `NoteListBuilder`
-  applies the AND tag filter before ranking. The query is in-memory ViewModel state; clearing it
-  preserves tag filters, while creating a new note clears both query and filters. `hasSearchTerms`
-  is token-based, so punctuation-only text keeps the raw query in the field and the trailing clear
-  icon but does not switch the no-results copy/actions into search mode. Rescoring is synchronous
-  per query change; the scale mitigation (index/cache or off-main mapping) is recorded in
+  case and diacritics, requires every distinct query term to be a prefix of a title or body token
+  (so typing `stre` keeps a note containing `strength` visible), boosts title terms and full-phrase
+  matches, and preserves repository order for score ties. `NoteListBuilder` applies the AND tag
+  filter before ranking. The query is in-memory ViewModel state; clearing it preserves tag filters,
+  while creating a new note clears both query and filters. `hasSearchTerms` is token-based, so
+  punctuation-only text keeps the raw query in the field and the trailing clear icon but does not
+  switch the no-results copy/actions into search mode. Rescoring is synchronous per query change;
+  the scale mitigation (index/cache or off-main mapping) is recorded in
   `docs/risks-and-open-questions.md`.
 - The filter selection is session-scoped ViewModel state, not database or `SavedStateHandle` state. It
   survives tab switches, editor push/pop and activity recreation because the Notes `NavEntry` owns the

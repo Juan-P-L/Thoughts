@@ -6,8 +6,9 @@
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with an emulator running
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
-- Current accepted features: `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `home-search` (independent validation, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current implemented feature: `home-search` search-as-you-type prefix UX fix on branch `feature/home-search` (PR #10), in progress.
+- Current accepted features: `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
+- Current feature state: `home-search` is `passing` pending independent revalidation of the search-as-you-type prefix behavior; its earlier independent acceptance remains recorded in the Session 019 log and `docs/validations/home-search.md`.
+- Current implemented feature: `home-search` prefix-matching UX fix committed on branch `feature/home-search` (PR #10); pushed to update the PR.
 - Current next ready feature: `model-pack-download`, `note-chunking-and-index-state` and `transform-note-selection` (all dependency-ready per `feature_list.json`)
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
 - Last verified at: `2026-11-09`
@@ -33,6 +34,17 @@
 - Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepository.kt`, `app/src/main/kotlin/com/thoughts/app/ui/settings/BackupSettingsRoute.kt`, `app/src/test/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepositoryTest.kt`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `feature_list.json`, `PROGRESS.md`, `docs/validations/export-import-backup.md`.
 - Known risk or unresolved issue: the pre-existing tag-name collision behavior is unchanged (re-import fails when a tag with the same normalized name exists under a different ID); importing an archive whose highest ID is far above the current sequence briefly inserts and removes placeholder rows, now bounded by the 1,000,000 ID cap.
 - Next best step: review and merge PR #11; it was commented on issue #8 with the fix evidence.
+
+### Session 020
+
+- Date: `2026-11-09`
+- Goal: Rebase `feature/home-search` onto the current `main`, fix the reported search-as-you-type UX defect where typing a partial word showed the no-results state, then update PR #10 and the harness artifacts.
+- Completed: rebased the branch from `54ca168` onto `origin/main` `f9ef2ee` (PR #11 merged) and reconciled `PROGRESS.md` by keeping the merged backup sessions; changed `NoteSearch.rank` to match each query term against token prefixes (`token.startsWith(term)`) instead of exact tokens, so `stre` keeps a note containing `strength` visible while preserving AND terms, title/body scoring, phrase boosts, and stable updated-at ties; documented the contract as prefix matching while keeping punctuation-only `hasSearchTerms` unchanged; added unit, builder, and instrumented regression coverage; updated the spec, `ARCHITECTURE.md`, `docs/technical-discovery.md`, `feature_list.json` (status reset to `passing` pending revalidation), `PROGRESS.md`, and the validation record.
+- Verification run: `./init.sh`; `bash scripts/gw.sh :app:testDebugUnitTest --rerun`; `bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite`; `bash scripts/gw.sh :app:connectedDebugAndroidTest` with `ANDROID_SERIAL=emulator-5554` on the started `Thoughts_Test` AVD; `git diff --check`.
+- Evidence captured: baseline printed "Baseline verification passed." with `BUILD SUCCESSFUL`; unit 17 suites / 115 tests / 0 failures / 0 errors (`NoteSearchTest` 8, `NoteListBuilderTest` 14, `NotesViewModelTest` 17); connected 19 tests / 0 failures / 0 errors (`AppNavigationTest` 8, `HomeSearchTest` 3, `NoteEditorCrudTest` 3, `TagManagementTest` 5); screenshot comparison 19 preview cases / 0 failures; `git diff --check` clean.
+- Files or artifacts updated: `NoteSearch.kt`, `NoteSearchTest.kt`, `NoteListBuilderTest.kt`, `HomeSearchTest.kt`, `docs/specs/home-search.md`, `ARCHITECTURE.md`, `docs/technical-discovery.md`, `docs/validations/home-search.md`, `feature_list.json`, `PROGRESS.md`.
+- Known risk or unresolved issue: prefix matching changes the previously validated exact-token contract, so independent revalidation is required before restoring `accepted`; per-keystroke rescoring remains synchronous on the main dispatcher with the documented index/cache mitigation.
+- Next best step: run independent `feature-validator` for the prefix change; the PR remains open (no merge).
 
 ### Session 019
 

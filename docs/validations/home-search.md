@@ -110,3 +110,18 @@ remains the non-blocking `gradlew --version` + `assembleDebug` gate and passes. 
 and `PROGRESS.md` record the final 95/17/19 evidence and the independent acceptance. The spec,
 feature sources, tests, EN/ES strings, search vector, screenshot references, validation record and
 harness updates are untracked/modified and are included in the single local feature commit.
+
+## Post-acceptance change (2026-11-09): search-as-you-type prefix matching
+
+The acceptance above covers the original exact-token contract. A reported UX defect (typing `stre`
+for a note containing `strength` immediately showed the no-results state) required changing the
+match contract: each query term now matches when it is a prefix of a title or body token. The change
+keeps AND term composition, title/body scoring, phrase boosts, and stable updated-at ties, and it
+still rejects inner fragments (`trength`) and over-long queries (`strengths`). `NoteSearchTest` now
+has 8 tests, `NoteListBuilderTest` 14, and `HomeSearchTest` 3 with a `stre` → `ngth` scenario. The
+post-rebase verification recorded in `PROGRESS.md` Session 020 is `./init.sh` green, unit 17 suites /
+115 tests / 0 failures, screenshot 19 previews / 0 failures, and connected 19 tests / 0 failures.
+
+Because this changes previously validated behavior, `feature_list.json` was reset from `accepted`
+to `passing`; independent revalidation of the prefix behavior is required before acceptance is
+restored. The PR stays open.

@@ -72,11 +72,12 @@ The models are chosen by size, license, and Spanish/English quality on the refer
 ### Home Search
 
 Home search scans the active note snapshot already observed by `NotesViewModel`; it does not query
-ObjectBox directly, search tags, or use embeddings. Query tokens are case- and diacritic-insensitive,
-all distinct terms must occur in the title or Markdown body, title occurrences and full-phrase
-matches receive boosts, and equal scores preserve the repository's updated-at order. The query is
-session-scoped and combines with the AND tag filters. This lightweight library search does not
-replace the later BM25-lite scorer used for Ask AI retrieval.
+ObjectBox directly, search tags, or use embeddings. Query terms are case- and diacritic-insensitive,
+every distinct term must prefix-match a token in the title or Markdown body (so partial words keep
+results visible while typing), title occurrences and full-phrase matches receive boosts, and equal
+scores preserve the repository's updated-at order. The query is session-scoped and combines with
+the AND tag filters. This lightweight library search does not replace the later BM25-lite scorer
+used for Ask AI retrieval.
 
 ### Chunking
 
