@@ -174,13 +174,15 @@
       "note-editor-crud",
       "tag-management-and-filtering"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Round-trip test preserves notes, tags, timestamps, and provenance.",
       "A malformed ZIP is rejected with an actionable error.",
       "Import queues reindexing."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-09: independent feature-validator returned accept on the second pass after a revise repair; all 7 Validator Checklist items pass. ./init.sh printed 'Baseline verification passed.'; :app:testDebugUnitTest --rerun 16 suites / 98 tests / 0 failures / 0 errors; :app:testDebugScreenshotTestDefaultTestSuite 16/16; connected 16 tests / 0 failures / 0 errors on Thoughts_Test API 37; merged manifest has no broad storage permission. Record: docs/validations/export-import-backup.md."
+    ],
     "notes": "Use Storage Access Framework; no storage permission. See docs/build-brief.md."
   },
   {

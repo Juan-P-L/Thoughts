@@ -1,5 +1,6 @@
 package com.thoughts.app.feature.notes
 
+import com.thoughts.app.domain.backup.BackupRepository
 import com.thoughts.app.domain.repository.NoteRepository
 import com.thoughts.app.domain.repository.NoteTagRepository
 import com.thoughts.app.domain.repository.TagRepository
@@ -16,6 +17,8 @@ import dagger.hilt.components.SingletonComponent
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface NotesEntryPoint {
+  fun backupRepository(): BackupRepository
+
   fun noteRepository(): NoteRepository
 
   fun tagRepository(): TagRepository

@@ -61,6 +61,22 @@
     <string name="settings_section_index_body">Reindex your notes and review indexing state.</string>
     <string name="settings_section_data">Data</string>
     <string name="settings_section_data_body">Export or import a backup and review storage use.</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_import">Import backup</string>
+    <string name="backup_exporting">Creating backup…</string>
+    <string name="backup_importing">Restoring backup…</string>
+    <string name="backup_export_success">Backup saved.</string>
+    <string name="backup_import_success">Restored %1$s and %2$s.</string>
+    <string name="backup_invalid">This backup is invalid or uses an unsupported format. Choose a valid Thoughts ZIP backup.</string>
+    <string name="backup_operation_error">The backup operation could not finish. Check the selected file or location and try again.</string>
+    <plurals name="backup_import_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="backup_import_tags">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
+    </plurals>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_appearance_body">The theme follows the system. Dynamic color stays off in the MVP.</string>
     <string name="settings_section_about">About and licenses</string>

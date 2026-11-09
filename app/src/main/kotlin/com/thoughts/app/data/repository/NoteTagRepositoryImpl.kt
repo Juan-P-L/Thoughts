@@ -125,4 +125,6 @@ class NoteTagRepositoryImpl @Inject constructor(
   private fun invalidate() {
     revisions.update { it + 1 }
   }
+
+  override fun notifyExternalWrite() = invalidate()
 }

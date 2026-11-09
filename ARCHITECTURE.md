@@ -17,8 +17,8 @@ Source root: `app/src/main/kotlin/com/thoughts/app/`.
 | Package | Responsibility |
 | --- | --- |
 | `ui/` | Compose screens, theme, and stateless UI building blocks. |
-| `data/` | ObjectBox entities (`data/objectbox/entity`), mappers (`data/objectbox/mapper`), repository implementations (`data/repository`), Hilt modules (`data/di`), and DataStore preferences. |
-| `domain/` | Pure Kotlin models, enums, use cases, and repository interfaces. No ObjectBox, Android, Hilt, or AI runtime types. |
+| `data/` | ObjectBox entities (`data/objectbox/entity`), mappers (`data/objectbox/mapper`), repository implementations (`data/repository`), backup archive adapter (`data/backup`), Hilt modules (`data/di`), and DataStore preferences. |
+| `domain/` | Pure Kotlin models, enums, use cases, and repository interfaces, including the stream-based backup boundary (`domain/backup`). No ObjectBox, Android, Hilt, or AI runtime types. |
 | `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, and retrieval. |
 | `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `ai`, `settings`). |
 
@@ -63,8 +63,9 @@ directly.
   Compose tests can render them with fixed state.
 - ViewModels live in `feature/notes` and are created with the Navigation 3 basic factory recipe,
   because the shell intentionally does not depend on `hilt-navigation-compose`.
-  `NotesEntryPoint` is a Hilt `@EntryPoint` exposing `NoteRepository`, `TagRepository` and
-  `NoteTagRepository`, read once in `Navigation.kt` with `EntryPointAccessors.fromApplication`. `rememberViewModelStoreNavEntryDecorator()` scopes each
+  `NotesEntryPoint` is a Hilt `@EntryPoint` exposing `NoteRepository`, `TagRepository`,
+  `NoteTagRepository` and `BackupRepository`, read with `EntryPointAccessors.fromApplication`.
+  `rememberViewModelStoreNavEntryDecorator()` scopes each
   ViewModel to its `NavEntry`, so every `NoteEditor(noteId)` gets a fresh editor ViewModel.
 - `NotesViewModel` combines `NoteRepository.observeActive()`, `TagRepository.observeAll()` and
   `NoteTagRepository.observeAll()` with its own selected-tag `MutableStateFlow`, then maps them
@@ -110,6 +111,20 @@ directly.
 - `app/src/androidTest/.../notes/NotesTestEntryPoint` exposes the note and tag repositories to
   instrumented tests; `clearLibrary()` purges notes and deletes every tag, and the notes suites call
   it in `@Before`/`@After` so tests never share data.
+
+## Backup Feature
+
+- `BackupRepository` is a domain stream boundary; `ObjectBoxBackupRepository` owns a versioned
+  ZIP/JSON format and reads/writes note, tag, note-tag, AI job, AI result and AI source entities.
+  The fixed `backup.json` entry is schema version 1 and capped at 64 MiB when importing.
+- Import validates archive structure and relationships before one ObjectBox transaction. It upserts
+  by same-device IDs, keeps unrelated records, restores note/tag metadata and provenance, removes
+  stale chunks/embeddings for restored notes, clears the disposable index manifest, and marks
+  restored notes `NOT_INDEXED`. The next index feature can pick them up; no index worker exists yet.
+  AI source title snapshots and excerpts are retained while chunk IDs are cleared.
+- Settings launches SAF `CreateDocument` / `OpenDocument` contracts and passes the granted URI's
+  stream to the repository. No broad storage permission is used. Note, tag and note-tag observers are
+  explicitly invalidated after the import transaction commits.
 
 ## Persistence Layer
 

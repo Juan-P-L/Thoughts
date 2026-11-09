@@ -148,7 +148,7 @@ The user asks a question. The app retrieves chunks with hybrid search, builds a 
 The user opens AI setup, sees the total size and license, starts the download, and can leave the screen while it runs. The app verifies the checksum, installs both packs, runs a small readiness check, and enables AI actions. If the download fails, the user can retry or continue in Notes-Only Mode.
 
 ### Import
-The user imports an export bundle. The app validates the manifest, restores notes and tags, marks imported notes `NOT_INDEXED`, and queues indexing. Generated-note provenance is restored if the source notes are present; otherwise the provenance is marked unavailable.
+The user imports a versioned ZIP bundle through the Storage Access Framework. The app validates the archive and all required relationships before a single database transaction, then upserts records by their same-device IDs while preserving unrelated local records. Notes, tags, note-tag links, timestamps, AI jobs/results and AI source snapshots are restored. Chunks and embeddings are disposable and omitted; imported notes are marked `NOT_INDEXED` for the indexer to process, the old index manifest is cleared, and source chunk IDs are cleared while source excerpts/title snapshots remain readable if a source note is unavailable. Invalid archives make no database changes. The archive is a user-managed plain ZIP; encryption and cross-device ID reconciliation are not part of this feature.
 
 ## Edge Cases
 

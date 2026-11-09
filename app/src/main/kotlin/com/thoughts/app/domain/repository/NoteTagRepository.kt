@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
  * Explicit note-tag join. Implementations must never create duplicate `(noteId, tagId)` rows.
  */
 interface NoteTagRepository {
+  /** Notifies link observers after a transactional write performed by a sibling repository. */
+  fun notifyExternalWrite() {}
+
   suspend fun add(noteId: Long, tagId: Long, createdAt: Long): NoteTag
 
   suspend fun remove(noteId: Long, tagId: Long): Boolean

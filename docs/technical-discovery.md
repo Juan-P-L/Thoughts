@@ -119,6 +119,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ## Data and Storage
 
 - ObjectBox database: notes, tags, note-tag relations, chunks, embeddings, AI jobs, AI results, AI sources, model packs, index manifest, local metrics.
+- Backup format: version 1 ZIP with one fixed `backup.json` Kotlin-serialization payload. Import is bounded to 64 MiB, validates relationships before mutation, and restores records by same-device ObjectBox IDs in one transaction while keeping unrelated local rows. Index data and model packs are excluded; imported notes become `NOT_INDEXED`, stale derived data for restored notes is removed, and note/tag/link revision flows are notified after commit. Source excerpts/title snapshots survive restore; source chunk IDs are cleared.
+- Settings uses SAF `CreateDocument` and `OpenDocument` URI grants for the ZIP streams. No broad storage permission is declared. The file is a plain ZIP that the user stores at a chosen location; encryption and cross-device ID mapping are out of scope.
 - `objectbox-domain-storage` establishes the schema: ten `@Entity` rows under `data/objectbox/entity`,
   mappers under `data/objectbox/mapper`, and suspending repositories under `data/repository`. The
   domain models under `domain/model` stay ObjectBox-free.
@@ -145,7 +147,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   Cross-repository staleness is accepted: a note purge removes links without bumping the link
   revision, and the pure `NoteListBuilder.buildNoteList()` ignores links to missing notes or tags.
   Adding a shared invalidation channel or `Query.subscribe()` is deferred until a second writer
-  exists.
+  exists. The backup repository calls the three repository invalidation hooks after its transaction.
 - Tag filtering is in-memory and O(n + m): `NotesViewModel` combines the active-note, tag and
   note-tag flows with the session-scoped selected-tag ids, then builds card tags, filter options and
   the visible list in one pass. Selection is intersected with tags in use (stale ids are pruned), the

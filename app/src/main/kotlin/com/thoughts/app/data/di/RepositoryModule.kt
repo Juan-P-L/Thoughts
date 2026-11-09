@@ -1,5 +1,6 @@
 package com.thoughts.app.data.di
 
+import com.thoughts.app.data.backup.ObjectBoxBackupRepository
 import com.thoughts.app.data.repository.AiRepositoryImpl
 import com.thoughts.app.data.repository.ChunkRepositoryImpl
 import com.thoughts.app.data.repository.EmbeddingRepositoryImpl
@@ -9,6 +10,7 @@ import com.thoughts.app.data.repository.NoteRepositoryImpl
 import com.thoughts.app.data.repository.NoteTagRepositoryImpl
 import com.thoughts.app.data.repository.TagRepositoryImpl
 import com.thoughts.app.domain.repository.AiRepository
+import com.thoughts.app.domain.backup.BackupRepository
 import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.EmbeddingRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
@@ -25,6 +27,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+  @Binds
+  @Singleton
+  abstract fun bindBackupRepository(impl: ObjectBoxBackupRepository): BackupRepository
+
   @Binds
   @Singleton
   abstract fun bindNoteRepository(impl: NoteRepositoryImpl): NoteRepository

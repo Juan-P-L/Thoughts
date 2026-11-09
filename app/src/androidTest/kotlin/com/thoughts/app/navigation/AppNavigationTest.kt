@@ -93,6 +93,14 @@ class AppNavigationTest {
   }
 
   @Test
+  fun settingsDataSectionOffersBackupActions() {
+    composeTestRule.onNodeWithContentDescription(string(R.string.notes_open_settings)).performClick()
+
+    composeTestRule.onNodeWithText(string(R.string.backup_export)).assertIsDisplayed()
+    composeTestRule.onNodeWithText(string(R.string.backup_import)).assertIsDisplayed()
+  }
+
+  @Test
   fun newNotePushesEditorAndBackReturns() {
     waitForNotesLoaded()
     composeTestRule.onNodeWithTag("notes_new_note").performClick()

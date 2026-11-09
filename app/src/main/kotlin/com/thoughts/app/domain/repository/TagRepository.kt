@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
  * the existing tag instead of creating a second row.
  */
 interface TagRepository {
+  /** Notifies tag observers after a transactional write performed by a sibling repository. */
+  fun notifyExternalWrite() {}
+
   suspend fun create(tag: Tag): Tag
 
   suspend fun getOrCreate(name: String, createdAt: Long): Tag

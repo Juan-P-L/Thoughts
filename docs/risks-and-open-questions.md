@@ -23,7 +23,6 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
 - MediaPipe Text Embedder formatting, L2 normalization, and float output for HNSW.
 - ObjectBox license review (the schema question is resolved; see below).
 - Exact Hilt version and compatibility with LiteRT-LM metadata; whether to use Hilt or Koin.
-- Exact export/import schema and versioning of the ZIP manifest.
 - How AI Readiness is surfaced on the home screen without adding noise.
 - Whether the initial full index requires charging or only a non-low battery.
 - Reindex policy when the embedding model or chunking version changes.
@@ -67,6 +66,10 @@ The app needs stable pinned URLs, SHA-256 checksums, and recorded licenses for G
   the next tag write (the pure list builder hides them), a crash between `getOrCreate` and `add` can
   leave an unused tag row (hidden from filters), and a tag write in flight on process death can be
   lost even though back/`ON_STOP` flushes wait for it.
+- Backup contract: resolved by `export-import-backup`. Version 1 uses a fixed `backup.json` entry in a
+  ZIP, validates before one transaction, upserts same-device IDs, keeps unrelated records, and omits
+  rebuildable index/model data. Imported notes are marked `NOT_INDEXED`; a later indexing feature must
+  consume that state. AI source excerpts/title snapshots remain portable while chunk IDs are cleared.
 
 ## Later / Not MVP
 
@@ -168,7 +171,9 @@ bypass the flush. Mitigation: keep the editor's `BackHandler` inside `NoteEditor
 top-bar back and system back in tests.
 
 ### Data Loss Without Cloud Backup
-The app is local-only; a lost device or cleared data loses notes unless the user exported. Mitigation: prominent export/import, clear backup guidance, and no misleading sync affordances.
+The app is local-only; a lost device or cleared data loses notes unless the user exported. The in-app
+backup is a plain ZIP in a user-chosen location, not an encrypted or synchronized copy. Mitigation:
+make export/import visible in Settings and describe that the user controls where the archive is stored.
 
 ### Scope Creep
 The Stitch concepts suggest voice, images, sync, and editor AI actions that are not in the MVP. Mitigation: keep the non-goals explicit and review new requests against the vertical slice.
