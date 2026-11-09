@@ -1,5 +1,6 @@
 package com.thoughts.app.domain.repository
 
+import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.domain.model.Note
 import kotlinx.coroutines.flow.Flow
 
@@ -16,6 +17,21 @@ interface NoteRepository {
   suspend fun update(note: Note): Note
 
   suspend fun get(id: Long): Note?
+
+  /**
+   * Atomically sets [indexState] only while the active note's body still equals
+   * [expectedBodyMarkdown].
+   *
+   * Used by indexing so a pass never overwrites a newer editor save: a concurrent save changes the
+   * body, so the compare-and-set fails and the editor's `STALE` state wins. The write never changes
+   * the body, title or [Note.updatedAt]. Returns the updated note, or `null` when the note is
+   * missing, soft-deleted, or the body changed.
+   */
+  suspend fun setIndexStateIfBodyUnchanged(
+    id: Long,
+    expectedBodyMarkdown: String,
+    indexState: IndexState,
+  ): Note?
 
   /** Active (not soft-deleted) notes, most recently updated first. */
   suspend fun listActive(): List<Note>

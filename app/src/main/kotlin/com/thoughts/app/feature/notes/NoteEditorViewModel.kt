@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.model.Tag
+import com.thoughts.app.domain.index.ReindexScheduler
 import com.thoughts.app.domain.model.normalizeTagName
 import com.thoughts.app.domain.repository.NoteRepository
 import com.thoughts.app.domain.repository.NoteTagRepository
@@ -30,12 +31,16 @@ import kotlinx.coroutines.sync.withLock
  * are serialized behind a second [Mutex] and never touch the note row: tag edits are metadata edits,
  * so `updatedAt`, `indexState` and the list order stay unchanged. Back/ON_STOP flushes wait for both
  * mutexes so a just-added tag is not cancelled by leaving the editor.
+ *
+ * A successful content save calls [ReindexScheduler.schedule] exactly once for the note. No-op saves
+ * (unchanged text) and failed saves do not schedule anything.
  */
 class NoteEditorViewModel(
   private val noteId: Long,
   private val repository: NoteRepository,
   private val tagRepository: TagRepository,
   private val noteTagRepository: NoteTagRepository,
+  private val reindexScheduler: ReindexScheduler,
   private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -214,6 +219,7 @@ class NoteEditorViewModel(
 
       try {
         note = repository.update(update)
+        reindexScheduler.schedule(noteId)
         val latest = _uiState.value
         if (latest.title.text == title && latest.body.text == body) {
           _uiState.update { it.copy(saveStatus = SaveStatus.SAVED, lastSavedAt = savedAt) }
@@ -235,11 +241,19 @@ class NoteEditorViewModel(
     private val repository: NoteRepository,
     private val tagRepository: TagRepository,
     private val noteTagRepository: NoteTagRepository,
+    private val reindexScheduler: ReindexScheduler,
     private val clock: () -> Long = System::currentTimeMillis,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-      NoteEditorViewModel(noteId, repository, tagRepository, noteTagRepository, clock) as T
+      NoteEditorViewModel(
+        noteId,
+        repository,
+        tagRepository,
+        noteTagRepository,
+        reindexScheduler,
+        clock,
+      ) as T
   }
 
   companion object {

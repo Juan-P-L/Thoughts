@@ -61,6 +61,7 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
         notes = entryPoint.noteRepository(),
         tags = entryPoint.tagRepository(),
         noteTags = entryPoint.noteTagRepository(),
+        reindexScheduler = entryPoint.reindexScheduler(),
       )
     }
 
@@ -107,6 +108,7 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
                       repository = repositories.notes,
                       tagRepository = repositories.tags,
                       noteTagRepository = repositories.noteTags,
+                      reindexScheduler = repositories.reindexScheduler,
                     ),
                 )
               NoteEditorRoute(viewModel = viewModel, onBack = navigator::goBack)
@@ -125,6 +127,7 @@ private data class NotesRepositories(
   val notes: com.thoughts.app.domain.repository.NoteRepository,
   val tags: com.thoughts.app.domain.repository.TagRepository,
   val noteTags: com.thoughts.app.domain.repository.NoteTagRepository,
+  val reindexScheduler: com.thoughts.app.domain.index.ReindexScheduler,
 )
 
 /**

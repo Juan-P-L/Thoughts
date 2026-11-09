@@ -1,5 +1,6 @@
 package com.thoughts.app.feature.notes
 
+import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.repository.NoteRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -20,6 +21,9 @@ class FakeNoteRepository : NoteRepository {
   var failUpdates: Boolean = false
   var updateGate: CompletableDeferred<Unit>? = null
 
+  /** Index states written through the compare-and-set surface, in order. */
+  val recordedIndexStates: MutableList<IndexState> = mutableListOf()
+
   override suspend fun create(note: Note): Note {
     val created = note.copy(id = nextId++)
     notes.update { it + created }
@@ -36,6 +40,21 @@ class FakeNoteRepository : NoteRepository {
   }
 
   override suspend fun get(id: Long): Note? = notes.value.firstOrNull { it.id == id }
+
+  override suspend fun setIndexStateIfBodyUnchanged(
+    id: Long,
+    expectedBodyMarkdown: String,
+    indexState: IndexState,
+  ): Note? {
+    val current = notes.value.firstOrNull { it.id == id } ?: return null
+    if (current.deletedAt != null) return null
+    if (current.bodyMarkdown != expectedBodyMarkdown) return null
+    val updated = current.copy(indexState = indexState)
+    notes.update { all -> all.map { if (it.id == id) updated else it } }
+    recordedIndexStates.add(indexState)
+    invalidate()
+    return updated
+  }
 
   override suspend fun listActive(): List<Note> = activeNotes()
 

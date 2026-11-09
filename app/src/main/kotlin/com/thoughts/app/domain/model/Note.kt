@@ -6,10 +6,20 @@ enum class NoteOrigin {
   AI,
 }
 
-/** Lifecycle of a note's retrieval index. */
+/**
+ * Lifecycle of a note's retrieval index.
+ *
+ * [NOT_INDEXED] means there are no current chunks (blank body, new note or import). [STALE] means
+ * the content changed and the stored chunks may be old. [INDEXING] means an indexing pass is in
+ * progress. [CHUNKED] means chunks, offsets, hashes and the chunking version are current, but
+ * embeddings and lexical metadata are not built yet. [INDEXED] means chunks, embeddings and lexical
+ * metadata are all current; only the embedding pipeline may write it. [FAILED] means the last
+ * indexing attempt failed.
+ */
 enum class IndexState {
   NOT_INDEXED,
   INDEXING,
+  CHUNKED,
   INDEXED,
   STALE,
   FAILED,

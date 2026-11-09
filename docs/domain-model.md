@@ -72,17 +72,22 @@ Rules:
 - Deleting a note removes its chunks and embeddings transactionally.
 
 ### Index State
-- `NOT_INDEXED`: no chunks or embeddings for the note.
-- `INDEXING`: chunks are written and embeddings are being computed.
-- `INDEXED`: chunks, embeddings, and lexical metadata are current.
-- `STALE`: the note changed after indexing.
-- `FAILED`: indexing failed; retry is available.
+- `NOT_INDEXED`: no current chunks for the note. A blank body, a new note, or an imported note starts here.
+- `STALE`: the note content changed after indexing; stored chunks may be old. The editor writes this on a non-blank save.
+- `INDEXING`: an indexing pass is in progress. The chunk stage writes it before chunking; the later embedding stage reuses it.
+- `CHUNKED`: chunks, character offsets, content hashes, and the chunking version are current. Embeddings and lexical metadata are **not** built, so the note is not ready for Ask AI.
+- `INDEXED`: chunks, embeddings, and lexical metadata are current. Only the embedding pipeline may write it.
+- `FAILED`: the last indexing attempt failed; retry is available later.
 
 Rules:
-- Creating or editing a note marks it `STALE` and queues indexing.
-- Reindexing a note replaces its chunks and embeddings atomically; it never mixes versions.
-- Importing notes marks them `NOT_INDEXED` and queues indexing.
-- Changing the embedding model or chunking version forces a full rebuild.
+- Creating or editing a note marks it `STALE` (or `NOT_INDEXED` when the body is blank) and schedules a reindex pass for that note.
+- The chunk stage moves `STALE -> INDEXING -> CHUNKED`, or clears chunks and ends at `NOT_INDEXED` for a blank body. It never writes `INDEXED`; that transition belongs to the later embedding stage.
+- Chunking is deterministic. Paragraphs end at a blank or whitespace-only line. Paragraphs over 250 words split after `.`/`!`/`?` followed by whitespace or at a line break; an oversized sentence splits at the word boundary before the 250-word cap. Chunks target 150-250 words, pack whole paragraph/sentence units, and overlap the previous chunk by about 15%. Chunk text is exactly `bodyMarkdown.substring(startOffset, endOffset)` (UTF-16 indices); `contentHash` is lowercase hex SHA-256 of the UTF-8 chunk text; ordinals start at 0; `indexVersion` and `chunkingVersion` are 1.
+- Reindexing a note replaces its chunks and embeddings atomically; it never mixes versions. The old set is deleted before the replacement is written in one transaction.
+- Index-state writes use a body-guarded compare-and-set. If the user saves a different body during a pass, the pass cannot mark the snapshot `CHUNKED`; the editor's `STALE` state wins and the editor-scheduled pass handles the new body.
+- A failed pass sets `FAILED` only while the body is still current. There is no automatic retry or startup sweep in this slice; the next edit schedules a new pass.
+- Importing notes marks them `NOT_INDEXED` and does not schedule indexing; they are processed on the next edit until an import/recovery sweep is added.
+- The Index Manifest records `chunkingVersion = 1` and `lastIndexedNoteAt` after a successful chunk write. Preserved `embeddingModelId = ""`, `lexicalScorerVersion = 0`, and `hnswIndexVersion = 0` explicitly mean embeddings and lexical metadata are pending. Changing the embedding model or chunking version forces a full rebuild.
 - The index is disposable: deleting it never deletes notes.
 
 ### Model Pack State
@@ -127,7 +132,7 @@ Rules:
 ## Important Scenarios
 
 ### Capture and Index
-The user creates a note. The app saves the note and its tags, marks the index `STALE`, and queues a background job. The job chunks the note, writes lexical metadata, computes embeddings, and marks the note `INDEXED`. The UI shows a subtle index state, not a blocking spinner.
+The user creates a note. The app saves the note and its tags, marks the index `STALE` (or `NOT_INDEXED` for a blank body), and schedules a reindex pass for that note. The chunk stage writes `INDEXING`, stores deterministic chunks with offsets and hashes, becomes `CHUNKED`, and records the chunking version. Embeddings and lexical metadata are added later by the embedding stage, which alone marks the note `INDEXED`. The UI shows a subtle index state, not a blocking spinner.
 
 ### Organize and Filter by Tags
 The user opens a saved note, types a tag name and submits it; the app resolves the name case-insensitively, reuses an existing tag if present, and attaches it to the note. Removing a tag detaches only that note; the tag row is kept. The Notes list shows tags on cards and offers the tags used by active notes as filters. Selecting several filters narrows the list to notes that have all of them (AND). Unused filters are cleared automatically, and the filter selection lives for the current app process only: activity recreation and in-app navigation keep it, a process restart starts unfiltered.
@@ -162,7 +167,7 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - A source note is deleted after a Generated Note is saved: the generated note remains; the source entry shows "source deleted".
 - Storage is nearly full during download or indexing: the app blocks the operation, explains the required space, and offers cleanup or retry.
 - The process is killed during download: the download resumes or restarts according to the downloader's capabilities.
-- The process is killed during indexing: the note stays `STALE` or `FAILED` and is retried on next launch.
+- The process is killed during indexing: the note stays `STALE`, `INDEXING`, or `FAILED` until the next edit schedules a pass. This slice has no startup recovery sweep.
 - The model pack is corrupt: it is marked `CORRUPT`, AI Readiness becomes `NOTES_ONLY` or `DEGRADED` depending on whether the other pack is usable, and the user is offered a re-download.
 - The embedding model changes: the entire index is rebuilt; notes remain available during the rebuild.
 - The user switches the UI language: note content is unchanged; new AI responses follow the new UI language.

@@ -21,7 +21,7 @@
 | Lexical retrieval | Kotlin BM25-lite scorer over ObjectBox data | ObjectBox has no FTS/BM25; tokenize and rank candidates in Kotlin. |
 | Home search | Pure Kotlin title/body lexical matching | Local, synchronous search over active notes; all query terms must match and title matches rank above body-only matches. This is separate from BM25-lite AI retrieval. |
 | Preferences | DataStore | Onboarding, AI setup, theme, language override. |
-| Background work | WorkManager | Incremental indexing, full reindex, model verification, retries. |
+| Background work | WorkManager for embedding/reindex; in-process chunk stage | The chunk stage is cheap, model-free text processing and runs on an application coroutine scope so save-to-chunk behavior is deterministic and testable. Embedding model load, constraints, retries, and cancellation use WorkManager in `embedding-pipeline`. |
 | LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load `gemma3-1b-it-int4.litertlm` from an absolute device path. CPU default; GPU optional with CPU fallback. |
 | Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.task` file. Use `TextFormatContext` for retrieval query/document formatting. |
 | Micro-framework | Kotlin coroutines + Flow | Streaming tokens, cancellation, structured concurrency. |
@@ -81,10 +81,26 @@ used for Ask AI retrieval.
 
 ### Chunking
 
-- Split notes on paragraph and sentence boundaries into chunks of roughly 150-250 words, with about 15% overlap.
-- Store character offsets and a content hash per chunk.
-- EmbeddingGemma 300M supports 512 tokens; split or truncate longer chunks before embedding.
-- Keep the chunking version in the Index Manifest. A version change forces a rebuild.
+- `NoteChunker` (`ai/indexing`) is pure Kotlin and deterministic, with `CHUNKER_VERSION = 1`. Tests
+  cover it without a model, database, or device.
+- Paragraph boundary: a blank or whitespace-only line. Paragraphs over 250 words split after
+  `.`/`!`/`?` followed by whitespace or at a line break. A single sentence over 250 words splits at
+  the word boundary before the cap; no-whitespace input stays one chunk.
+- Chunks pack whole paragraph/sentence units greedily up to 250 words, target 150-250, and the last
+  chunk may be shorter. Adjacent chunks overlap by about 15% of the previous chunk's words, starting
+  at a unit boundary near the tail when one fits and otherwise at a word boundary.
+- Work on the original `bodyMarkdown` without stripping Markdown or normalizing whitespace. Each
+  chunk stores exact UTF-16 `startOffset`/`endOffset` with
+  `bodyMarkdown.substring(startOffset, endOffset) == text`, a lowercase hex SHA-256
+  `contentHash` of the UTF-8 text, an ordinal from 0, and `indexVersion = 1`.
+- The same version is written to `IndexManifest.chunkingVersion`; `lastIndexedNoteAt` records the
+  last successful chunk write. Pending embedding/lexical markers stay `""`/`0`.
+- EmbeddingGemma 300M supports 512 tokens; `embedding-pipeline` enforces that limit, not the chunker.
+- Chunking runs in-process on an application coroutine scope because it is cheap, bounded, and
+  model-free. WorkManager is reserved for `embedding-pipeline`, where model loading, constraints,
+  retries, and cancellation justify it. `ReindexScheduler` is the seam between the two.
+- A version change forces a rebuild. Incremental reindexing replaces chunks and embeddings
+  atomically and never mixes versions.
 
 ### Hybrid Retrieval
 
@@ -203,7 +219,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 ## Testing and Verification
 
-- Unit tests: chunking, chunk offsets, content hashing, BM25-lite lexical scoring, hybrid score normalization, source mapping, prompt construction, state machines, export/import serialization.
+- Tests: `chunking` and chunk offsets/hashes are covered by JVM `NoteChunkerTest`; `IndexNoteUseCaseTest` covers the chunk-stage transitions, CAS supersession, failure and manifest markers on fakes; `InProcessReindexSchedulerTest` covers coalescing and serialization; `NoteRepositoryIndexStateTest` uses a real temporary ObjectBox store. BM25-lite lexical scoring, hybrid normalization, source mapping and prompt construction remain later coverage.
 - ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. HNSW query correctness is still deferred to `hnsw-semantic-retrieval`.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
@@ -251,7 +267,9 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - Context budget: 2,048 tokens with the 529 MB build versus a larger 4k variant.
 - Lexical scorer design and whether a SQLite FTS5 sidecar is needed later for retrieval quality.
 - HNSW parameters (`neighborsPerNode`, `indexingSearchCount`) and vector cache size.
-- Chunk size and overlap, tuned with the bilingual evaluation set.
+- Chunking parameters (150-250 words, about 15% overlap) are fixed at version 1 by
+  `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
+  `CHUNKER_VERSION` and rebuilding the index.
 - Prompt templates and output caps, tuned for Spanish and English.
 - Model hosting location and pinned manifest policy.
 - Modularization and DI framework version.
