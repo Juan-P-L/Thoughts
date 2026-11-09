@@ -183,7 +183,7 @@ When notes are created or edited, the visible search results update from reposit
 - `:app:connectedDebugAndroidTest`: 19 tests, 0 failures, 0 errors on the Gradle-detected API 37 AVD; includes the 3 `HomeSearchTest` scenarios, among them typing `stre` and completing the word without a no-results flash.
 - `:app:updateDebugScreenshotTestDefaultTestSuite` and `:app:testDebugScreenshotTestDefaultTestSuite`: successful; 19 reference previews present, including search results light/dark and the search empty state.
 - Pixel audit of the search references: 0 px of `#E6E0E9` and `#36343B`; `#EAEDFF` in the light search field (462,891 / 133,149 px) and `#1E293B` in the dark search field (462,718 px).
-- Final `feature_list.json` status `passing` and evidence; independent validation of the prefix contract will set acceptance later.
+- Final `feature_list.json` status `accepted`; the independent validator accepted the prefix contract on revalidation with 0 Critical/High/Medium findings.
 
 ## Validator Checklist
 

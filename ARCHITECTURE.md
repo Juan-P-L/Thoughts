@@ -100,8 +100,8 @@ directly.
   use tags. Selected chips use the emerald `primaryContainer` pair plus an explicit check icon;
   unselected chips use `surfaceContainerHigh`. `NoteCard` shows up to three display-only `TagLabel`
   chips plus `+N`; the full tag set is only in the editor. Empty-state precedence is loading, no
-  notes, filtered-empty with `Clear filters`, then the list. The filter row stays visible in the
-  filtered-empty state.
+  notes, filtered-empty with `Clear search` and/or `Clear filters`, then the list. The filter row
+  stays visible in the filtered-empty state.
 - `NoteEditorViewModel` autosaves after a 500 ms `AUTOSAVE_DEBOUNCE_MS` debounce. Saves are
   single-flight behind a `Mutex`; an edit that lands during a save stays `UNSAVED` and schedules
   another debounce. A save writes `updatedAt` and `IndexState.STALE` for non-blank bodies or

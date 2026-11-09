@@ -6,9 +6,8 @@
 - Standard startup path: `./init.sh` (run from Git Bash or WSL; `bash` is not on the default PowerShell PATH)
 - Standard verification path: `./init.sh` (non-blocking: `gradlew --version` + `assembleDebug`), plus `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with an emulator running
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
-- Current accepted features: `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current feature state: `home-search` is `passing` pending independent revalidation of the search-as-you-type prefix behavior; its earlier independent acceptance remains recorded in the Session 019 log and `docs/validations/home-search.md`.
-- Current implemented feature: `home-search` prefix-matching UX fix committed on branch `feature/home-search` (PR #10); pushed to update the PR.
+- Current accepted features: `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
+- Current implemented feature: none in progress; `home-search` is accepted after prefix revalidation and published on `feature/home-search` (PR #10, open, not merged).
 - Current next ready feature: `model-pack-download`, `note-chunking-and-index-state` and `transform-note-selection` (all dependency-ready per `feature_list.json`)
 - Current blocker: `none for the harness; model performance benchmark is required before AI feature validation`
 - Last verified at: `2026-11-09`
@@ -34,6 +33,17 @@
 - Files or artifacts updated: `app/src/main/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepository.kt`, `app/src/main/kotlin/com/thoughts/app/ui/settings/BackupSettingsRoute.kt`, `app/src/test/kotlin/com/thoughts/app/data/backup/ObjectBoxBackupRepositoryTest.kt`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `feature_list.json`, `PROGRESS.md`, `docs/validations/export-import-backup.md`.
 - Known risk or unresolved issue: the pre-existing tag-name collision behavior is unchanged (re-import fails when a tag with the same normalized name exists under a different ID); importing an archive whose highest ID is far above the current sequence briefly inserts and removes placeholder rows, now bounded by the 1,000,000 ID cap.
 - Next best step: review and merge PR #11; it was commented on issue #8 with the fix evidence.
+
+### Session 021
+
+- Date: `2026-11-09`
+- Goal: Independently revalidate the `home-search` prefix contract after the post-acceptance UX fix, then persist acceptance and update PR #10.
+- Completed: ran the independent `feature-validator` subagent against commit `953bf9f` (branch `feature/home-search`, rebased on `origin/main` `f9ef2ee`); it returned `accept` with 0 Critical/High/Medium findings. Persisted `accepted` in `feature_list.json`, added the revalidation record to `docs/validations/home-search.md` (and marked the original exact-token section as historical), and updated the current harness state and PR body.
+- Verification run: validator reran `./init.sh`, `bash scripts/gw.sh :app:testDebugUnitTest --rerun`, `bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite`, inspected the fresh connected XML from this commit, and ran `git diff --check`. The connected suite was not rerun because the emulator was stopped and the recorded XML is fresh from the same commit.
+- Evidence captured: baseline printed "Baseline verification passed." with `BUILD SUCCESSFUL`; unit 17 suites / 115 tests / 0 failures / 0 errors (`NoteSearchTest` 8, `NoteListBuilderTest` 14); screenshot 19/19 previews with `diffPercent 0.0` for the search previews; connected XML 19 tests / 0 failures / 0 errors (`HomeSearchTest` 3, including the partial-word scenario); `git diff --check` clean. Low non-blocking notes: empty-state wording omits `Clear search`; no direct body-token prefix assertion; "full-phrase" wording could be read as word-bounded.
+- Files or artifacts updated: `feature_list.json` (status `accepted` + independent revalidation evidence), `docs/validations/home-search.md` (revalidation section + historical note), `PROGRESS.md`.
+- Known risk or unresolved issue: per-keystroke rescoring remains synchronous on the main dispatcher with the documented index/cache mitigation; the three Low notes are documentation/test-precision follow-ups, not gates.
+- Next best step: keep PR #10 open for review/merge; no further validation is required for this contract.
 
 ### Session 020
 

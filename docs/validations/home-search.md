@@ -55,6 +55,9 @@ instead of re-running the shared device, and repeated the pixel audit.
 
 ## Spec conformance
 
+Historical record for the original exact-token contract; the match contract is superseded by the
+post-acceptance and revalidation sections below.
+
 The validator confirmed:
 
 - matching inspects only active note `title` and `bodyMarkdown`; tag text, deleted notes and AI/AI
@@ -125,3 +128,36 @@ post-rebase verification recorded in `PROGRESS.md` Session 020 is `./init.sh` gr
 Because this changes previously validated behavior, `feature_list.json` was reset from `accepted`
 to `passing`; independent revalidation of the prefix behavior is required before acceptance is
 restored. The PR stays open.
+
+## Revalidation (2026-11-09): prefix contract — **accept**
+
+An independent `feature-validator` subagent revalidated commit `953bf9f` against the updated spec
+and returned **accept**, with 0 Critical, High, or Medium findings.
+
+Checks actually run or inspected:
+
+| Check | Result |
+| --- | --- |
+| `./init.sh` | pass — `BUILD SUCCESSFUL`, `Baseline verification passed.` |
+| `:app:testDebugUnitTest --rerun` | pass — 17 suites / 115 tests / 0 failures / 0 errors; `NoteSearchTest` 8, `NoteListBuilderTest` 14 |
+| `:app:testDebugScreenshotTestDefaultTestSuite` | pass — 19/19 previews, 0 failed; search previews `diffPercent 0.0` |
+| Connected XML inspection | pass — 19 tests / 0 failures / 0 errors, `HomeSearchTest` 3 including `typingAPartialWordKeepsMatchingNotesInsteadOfShowingNoResults` |
+| `git diff --check` | clean |
+
+The connected suite was not rerun during revalidation because the emulator was stopped and the
+recorded XML is fresh from this commit's verification. The validator confirmed that prefix matching
+satisfies the search-as-you-type scenario, preserves AND terms, title/body scoring, phrase boosts,
+stable ties, punctuation-only `hasSearchTerms`, and clear/empty behavior, rejects inner fragments
+and over-long queries, and drops no note that matched under exact tokens. Scope, security, and
+documentation were clean.
+
+Non-blocking Low notes (not acceptance gates):
+
+1. `ARCHITECTURE.md`'s empty-state sentence mentions `Clear filters` but not the query-specific
+   `Clear search` action; the adjacent search bullet is accurate.
+2. No direct body-token prefix assertion exists (e.g. body `Progressive`, query `prog`); the same
+   helper is applied symmetrically to title and body tokens.
+3. "Full-phrase occurrence" could be read as word-bounded, while the bonus uses a contiguous
+   normalized substring that may occur inside a longer token.
+
+`feature_list.json` status is now `accepted`; PR #10 stays open and is not merged.
