@@ -11,14 +11,10 @@ The Mali-G76 MP4 may not expose the OpenCL path expected by the LiteRT-LM GPU ba
 ### Lexical Retrieval Quality Without BM25
 ObjectBox has no full-text search or BM25. The custom Kotlin lexical scorer must be good enough to support hybrid retrieval in Spanish and English. If it is not, the next step is a SQLite FTS5 sidecar, which adds a second database and synchronization complexity.
 
-### Model Hosting and Release Pins
-The engine and the compile-time pinned-manifest policy are implemented, but the project-controlled
-HTTPS URL, verified SHA-256, and exact size for Gemma 3 1B and EmbeddingGemma 300M do not exist yet.
-`PinnedModelPacks.PRODUCTION` therefore ships blank and the engine fails closed as `NotConfigured`.
-This is a release blocker for the user-facing download path, not a reason to invent values. The
-ObjectBox Beta License review also remains open. Developer sideloading is acceptable for the course
-demo only after the pin is completed locally (uncommitted) with the verified digest, or with an
-explicit `verifyInstalled` re-check; an unverified file must never be loaded.
+### ObjectBox Beta License Review
+ObjectBox's published terms are an ObjectBox Beta License, not Apache 2.0. The course prototype can
+use it, but public distribution or open-sourcing requires a license review of the exact version. This
+is independent of the model-hosting question, which is now resolved below.
 
 ## Implementation-Time Questions
 
@@ -89,13 +85,24 @@ explicit `verifyInstalled` re-check; an unverified file must never be loaded.
   `NoteRepository.setIndexStateIfBodyUnchanged`. The indexer never writes `NoteEntity` directly, and
   an editor save during a pass leaves the editor's `STALE` state intact. The chunk stage writes only
   `INDEXING`, `CHUNKED`, `NOT_INDEXED`, or `FAILED`; `INDEXED` remains owned by `embedding-pipeline`.
+- Model hosting, pinned release, and license notice: resolved by `model-pack-download` (extension).
+  The two packs are hosted in the project-controlled public GitHub Release `model-packs-v1` in
+  `Juan-P-L/Thoughts-model-packs`; `PinnedModelPacks.PRODUCTION` is fully pinned to the verified
+  hosted bytes (`gemma3-1b-it-int4.litertlm`, 584,417,280 bytes,
+  `1325ae36...bba98be`; `embeddinggemma-300M_seq512_mixed-precision.tflite`, 179,132,472 bytes,
+  `ad09e815...32e121a`) and the embedding pack uses `ModelPackFormat.TFLITE`. The owner accepted the
+  Gemma Terms of Use for this repository and release; `model-packs/NOTICE.txt` carries the required
+  notice verbatim plus source attribution and `model-packs/GEMMA_TERMS.md` the terms. No model file is
+  packaged in the APK. `ai-readiness-states` must still add the explicit license acceptance and
+  notice/link before the first download.
 - Model-pack download: resolved by `model-pack-download`. The engine downloads over HTTPS through
   an injectable port to an app-private `models/` directory, resumes from the `.part` file with HTTP
   Range, preflights storage with a 64 MiB margin, retries transient failures with backoff, verifies
-  exact size and streaming SHA-256, and installs atomically. The compile-time pin decision is
-  recorded; the release URL/digest/size values remain the blocker above. Corrupt transfers delete the
-  partial, cancelled transfers keep it, and notes are never touched. There is no background worker
-  and no UI trigger in this slice.
+  exact size and streaming SHA-256, and installs atomically. The pins are now verified against the
+  hosted release, so the download path is no longer blocked by blank manifest values. Corrupt
+  transfers delete the partial, cancelled transfers keep it, and notes are never touched. There is no
+  background worker and no UI trigger in this slice. The opt-in `RealModelPackDownloadTest` re-confirms
+  the hosted bytes before commit; the default suite never downloads.
 
 ## Later / Not MVP
 
@@ -184,6 +191,15 @@ OpenCL support and performance vary by OEM and driver. Mitigation: CPU default o
 
 ### Model License and Availability
 Model files or URLs can change, and licenses may restrict redistribution or commercial use. Mitigation: pin revisions, store the license in the manifest, keep the model out of the APK, and record attribution.
+
+### Third-Party Model Redistribution and License
+The public `model-packs-v1` release redistributes unmodified LiteRT Community Gemma 3 1B and
+EmbeddingGemma 300M artifacts. The owner accepted the Gemma Terms of Use for this project, and
+`model-packs/NOTICE.txt` (verbatim required notice plus source attribution) and
+`model-packs/GEMMA_TERMS.md` are shipped. Any change of repository visibility, distribution channel,
+or commercial use requires a fresh license review, including the Gemma Terms use restrictions.
+Mitigation: keep the notice sentence byte-exact, do not paraphrase the terms, never bundle the model
+files in the APK, and gate the first download behind the `ai-readiness-states` acceptance UI.
 
 ### ObjectBox License
 ObjectBox's published terms are an ObjectBox Beta License, not Apache 2.0. The course prototype can use it, but public distribution or open-sourcing requires a license review of the exact version.
@@ -278,11 +294,11 @@ The Stitch concepts suggest voice, images, sync, and editor AI actions that are 
 4. Prototype the Kotlin lexical scorer and measure its quality; decide whether a SQLite FTS5 sidecar is needed.
 5. Tune ObjectBox HNSW parameters and measure recall, latency, and memory.
 6. Verify MediaPipe Text Embedder query/document formatting and L2 normalization.
-7. Validate the model download engine on the reference device once verified release pins exist: resume, checksum, storage preflight, and app-kill recovery.
+7. Validate the model download engine on the reference device against the verified `model-packs-v1` pins: resume, checksum, storage preflight, app-kill recovery, and both production URLs. The opt-in `RealModelPackDownloadTest` already re-confirms the hosted sizes and SHA-256 on a workstation.
 8. Test incremental and full indexing under WorkManager constraints, including Doze and low battery.
 9. Measure ObjectBox database and HNSW index size for 2,000 notes and 10,000 chunks.
 10. Test CPU versus GPU inference and confirm the Mali-G76 OpenCL path or the CPU fallback.
 11. Run a thermal and battery test for repeated summaries and Ask AI sessions.
 12. Tune Spanish and English prompt templates for grounding, refusal, and output length.
 13. Validate export/import round-trip with tags, timestamps, and generated-note provenance.
-14. Review the ObjectBox Beta License, the Gemma license, and the EmbeddingGemma license for the intended use.
+14. Review the ObjectBox Beta License and re-review the accepted Gemma/EmbeddingGemma terms if repository visibility, distribution channel, or commercial use changes; the current notice and terms are shipped under `model-packs/`.

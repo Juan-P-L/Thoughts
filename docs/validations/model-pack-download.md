@@ -2,10 +2,53 @@
 
 - Feature id: `model-pack-download`
 - Worktree / branch: `model-pack-download` (`feature/model-pack-download`), uncommitted working tree
-- Base commit: `f27870d` (`main` tip at validation time)
+- Original base commit: `f27870d`; extension base: `b760908` (`chore: reopen model-pack-download for real-artifact extension`)
 - Spec: `docs/specs/model-pack-download.md`
-- Validated on: 2026-11-09 (independent feature-validator subagent)
-- Verdict: **accept**
+- Validated on: 2026-11-09 (original slice and extension, independent feature-validator subagent)
+- Verdict: **accept** (original slice and extension)
+
+## Extension Revalidation (2026-11-09)
+
+The independent validator accepted the extension on the existing worktree at `b760908` plus the
+extension changes. This section supersedes every blank-pin statement in the original-slice record
+below, which is kept as history.
+
+- Scope: `ModelPackFormat.TFLITE` added while `LITERTLM`/`TASK` still compile and `TASK` rows remain
+  readable; `PinnedModelPacks.PRODUCTION` fully pinned to the public `model-packs-v1` release in
+  `Juan-P-L/Thoughts-model-packs`; `model-packs/NOTICE.txt` + `model-packs/GEMMA_TERMS.md` shipped;
+  `PinnedModelPacksTest` rewritten for configured pins plus synthetic fail-closed cases;
+  `RealModelPackDownloadTest` added and gated on `THOUGHTS_MODEL_REAL_DOWNLOAD=1`.
+- Exact pins verified: LLM `gemma3-1b-it-int4.litertlm`, 584,417,280 bytes,
+  `1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be`; EMBEDDING
+  `embeddinggemma-300M_seq512_mixed-precision.tflite`, `TFLITE`, 179,132,472 bytes,
+  `ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a`; both HTTPS URLs under
+  `https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/` and license
+  `Gemma Terms of Use`. `NOTICE.txt` contains the required sentence verbatim.
+- Checks run: the validator read the full spec/diff, loaded `feature-validator`, `feature-spec`,
+  `testing-setup` and `android-permissions-security`, reran
+  `bash scripts/gw.sh :app:testDebugUnitTest --rerun` (29 suites / 199 tests / 0 failures / 0 errors /
+  1 skipped; the skip is `RealModelPackDownloadTest` with no download), reran
+  `:app:dependencyInsight --dependency transport-backend-cct --configuration debugRuntimeClasspath`
+  (no matching dependency), confirmed the scope path guard, `git diff --exit-code --
+  app/objectbox-models/default.json` (exit 0) and `git diff --check` (exit 0). It inspected the
+  env gate (first action, before temp/client/network), the exact size/SHA-256/`INSTALLED`/monotonic
+  progress assertions, and the lazy no-startup graph. It re-confirmed the live hosted assets with
+  HTTP `HEAD` (200, exact Content-Length) and re-hashed the cached copies to the pinned digests
+  without re-downloading 764 MB.
+- Freshness: source edits ended at 00:04:55; `./init.sh` ran at 00:05:40 (`Baseline verification
+  passed.`), the opt-in real test at 00:07:15 (`BUILD SUCCESSFUL in 47s`, 1 test / 0 failures, 34.1 s,
+  both roles `INSTALLED` with the pinned sizes/SHA-256), and the final default suite at 00:09:28.
+- Findings: no Critical, High, or blocking Medium findings. Non-blocking Low notes: the opt-in JUnit
+  XML was overwritten by the later default run (the executed-test log and independent HEAD/re-hash
+  confirmation remain), this record needed the extension acceptance appended, and HTTPS validation is
+  prefix-only (pre-existing; the production client fails closed on unparseable URLs).
+- Docs checked: `ARCHITECTURE.md`, `docs/domain-model.md`, `docs/technical-discovery.md` and
+  `docs/risks-and-open-questions.md` no longer claim hosting is undecided or that the embedding pack
+  is `.task`; they record the decided hosting, owner-accepted Gemma Terms, shipped notice/terms,
+  third-party redistribution risk, and release-tag immutability.
+
+The sections below document the original slice and are historical where they describe blank pins or a
+`.task` embedding artifact.
 
 ## Skills loaded
 

@@ -23,7 +23,7 @@
 | Preferences | DataStore | Onboarding, AI setup, theme, language override. |
 | Background work | WorkManager for embedding/reindex; in-process chunk stage | The chunk stage is cheap, model-free text processing and runs on an application coroutine scope so save-to-chunk behavior is deterministic and testable. Embedding model load, constraints, retries, and cancellation use WorkManager in `embedding-pipeline`. |
 | LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load `gemma3-1b-it-int4.litertlm` from an absolute device path. CPU default; GPU optional with CPU fallback. |
-| Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.task` file. Use `TextFormatContext` for retrieval query/document formatting. |
+| Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.tflite` file (`embeddinggemma-300M_seq512_mixed-precision.tflite`, 179,132,472 bytes). Use `TextFormatContext` for retrieval query/document formatting. |
 | Micro-framework | Kotlin coroutines + Flow | Streaming tokens, cancellation, structured concurrency. |
 | Serialization | Kotlinx Serialization | Model pack manifest and export/import metadata. |
 | Export/import | Storage Access Framework | User-chosen ZIP location; no storage permission required. |
@@ -51,7 +51,7 @@ The models are chosen by size, license, and Spanish/English quality on the refer
 
 | Candidate | Approx. size | Dimensions | Max tokens | Notes |
 | --- | --- | --- | --- | --- |
-| EmbeddingGemma 300M `.task` | 179 MB | 768 | 512 | Selected. Multilingual, supported by MediaPipe Text Embedder, good Spanish/English retrieval. |
+| EmbeddingGemma 300M `.tflite` | 179,132,472 bytes | 768 | 512 | Selected. Multilingual, supported by MediaPipe Text Embedder, good Spanish/English retrieval. The hosted `model-packs-v1` artifact is `embeddinggemma-300M_seq512_mixed-precision.tflite`. |
 | Universal Sentence Encoder | ~100 MB | 512 | 256 | English-centric; not suitable for the bilingual MVP. |
 
 ### Runtime Rules
@@ -165,9 +165,14 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   handled as `FAILED`. External app storage is preferred; `filesDir/models` is the fallback when it
   is unavailable.
 - Production pins are a single compile-time `PinnedModelPacks.PRODUCTION` constant with one entry
-  per role. `sourceUrl`, `sha256`, and `sizeBytes` are blank/zero until verified release values
-  exist; validation rejects partial pins, non-HTTPS URLs, non-lowercase-64-hex digests, non-positive
-  sizes, blank versions, and unsafe file names. There is no remote manifest fetch or update check.
+  per role, fully configured from the public `model-packs-v1` release: the LLM
+  `gemma3-1b-it-int4.litertlm` (`LITERTLM`, 584,417,280 bytes) and the embedding
+  `embeddinggemma-300M_seq512_mixed-precision.tflite` (`TFLITE`, 179,132,472 bytes), each with its
+  lowercase SHA-256. The artifacts are unmodified LiteRT Community Gemma builds; the notice and terms
+  live in `model-packs/`. The release assets are immutable for these pins; changing one needs a new
+  release tag plus re-verification. Validation still rejects partial pins, non-HTTPS URLs,
+  non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file names. There is no
+  remote manifest fetch or update check.
 - Retry policy: three attempts with 1 s initial backoff, 2x multiplier, 8 s cap. `408`, `429`, `5xx`,
   IO/timeouts, and clean truncated bodies are retryable and resume from the partial; other `4xx`
   responses are fatal. Checksum/size corruption deletes the partial and is not auto-retried. Tests
@@ -252,12 +257,14 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - No backend, no accounts, no sync, no analytics, and no cloud AI.
 - The only network operation is the one-time model pack download. The MVP installs one pinned model version and does not check for updates; model updates are a later feature. Downloads use HTTPS with pinned manifest URLs and SHA-256 verification.
-- Model hosting: a compile-time pinned manifest, one entry per role, with a project-controlled
-  HTTPS URL, exact size, SHA-256, runtime, format, version, and license. The single production
-  constant currently ships blank pins because the hosting location and verified digests are still a
-  release blocker; the engine fails closed until they are filled. There is no remote manifest fetch
-  and no model update check. Developer sideloading is acceptable for the course demo only together
-  with `verifyInstalled` and a verified digest.
+- Model hosting: settled as the public GitHub Release `model-packs-v1` in
+  `Juan-P-L/Thoughts-model-packs`, with a compile-time pinned manifest (one entry per role: HTTPS URL,
+  exact size, SHA-256, runtime, format, version, license). Both pins are verified against the hosted
+  bytes. Treat the tag as immutable: a changed artifact requires a new release tag and updated pins.
+  There is no remote manifest fetch and no model update check. Developer sideloading still requires
+  `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for this project;
+  `model-packs/NOTICE.txt` carries the required notice and `model-packs/GEMMA_TERMS.md` the terms.
+  Any visibility, distribution-channel, or commercial-use change needs a fresh license review.
 - No cleartext traffic. The `INTERNET` permission is used only for model downloads. The
   network-capable MediaPipe telemetry backend `transport-backend-cct` is excluded; only the
   non-uploading `transport-runtime` scheduling classes remain. Revalidate MediaPipe initialization
@@ -283,15 +290,23 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ## Testing and Verification
 
 - Tests: `chunking` and chunk offsets/hashes are covered by JVM `NoteChunkerTest`; `IndexNoteUseCaseTest` covers the chunk-stage transitions, CAS supersession, failure and manifest markers on fakes; `InProcessReindexSchedulerTest` covers coalescing and serialization; `NoteRepositoryIndexStateTest` uses a real temporary ObjectBox store. BM25-lite lexical scoring, hybrid normalization, source mapping and prompt construction remain later coverage.
-- Model-pack download tests are JVM-only and never open a socket or load a model:
+- Model-pack download tests: the default JVM suite never opens a socket or loads a model.
   `ModelPackDownloaderTest` covers progress ordering, Range resume, `200`-ignores-Range,
   checksum mismatch, overshoot and server-total disagreement, retry/backoff success and exhaustion,
-  truncated bodies, storage preflight, cancellation plus resume, unconfigured/invalid manifests,
-  already-installed/adoption, and `verifyInstalled`; `DownloadProtocolTest` covers header building,
-  `Content-Range` parsing, and status classification; `FileModelPackFileStoreTest` covers file
-  operations, SHA-256 vectors, atomic install, and traversal-unsafe names; `PinnedModelPacksTest`
-  covers the fail-closed manifest; `ModelPackDownloadPersistenceTest` uses a real temporary ObjectBox
-  store and proves the row reaches `INSTALLED`/`CORRUPT` without a schema change.
+  truncated bodies, storage preflight, cancellation plus resume, unconfigured/invalid synthetic
+  manifests, already-installed/adoption, and `verifyInstalled`; `DownloadProtocolTest` covers header
+  building, `Content-Range` parsing, and status classification; `FileModelPackFileStoreTest` covers
+  file operations, SHA-256 vectors, atomic install, and traversal-unsafe names; `PinnedModelPacksTest`
+  asserts the exact fully-configured `model-packs-v1` pins and the fail-closed synthetic cases;
+  `ModelPackDownloadPersistenceTest` uses a real temporary ObjectBox store and proves the row reaches
+  `INSTALLED`/`CORRUPT` without a schema change.
+- `RealModelPackDownloadTest` is the only socket test and is skipped unless
+  `THOUGHTS_MODEL_REAL_DOWNLOAD=1` (checked before any temp directory, client, or network work). With
+  the variable set it downloads both production packs into a temporary directory through the
+  production `HttpUrlConnectionModelPackHttpClient`, `FileModelPackFileStore`, and
+  `ModelPackDownloader`, asserts monotonic progress ending at the pinned size, exact byte size,
+  lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 764 MB, needs roughly
+  1 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
 - ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. HNSW query correctness is still deferred to `hnsw-semantic-retrieval`.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
@@ -346,8 +361,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
   `CHUNKER_VERSION` and rebuilding the index.
 - Prompt templates and output caps, tuned for Spanish and English.
-- Model hosting: the compile-time pin policy is decided (one blank-able constant, fail-closed); the
-  verified HTTPS URL, SHA-256, and size per role remain a release blocker. Do not invent them.
+- Model hosting: resolved as the public `model-packs-v1` release with fully verified pins (see
+  Integrations). Changing a pin is a release action: publish a new tag, re-download, and re-hash.
 - Modularization and DI framework version.
 - Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
   delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a

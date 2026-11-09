@@ -20,7 +20,7 @@ A contiguous fragment of a Note used for retrieval. Fields: `id`, `noteId`, `ord
 The vector representation of a Chunk for a specific embedding model. Fields: `chunkId`, `modelId`, `dimensions` (768 for EmbeddingGemma 300M in the MVP), `vector`, `createdAt`.
 
 ### Model Pack
-A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `runtime` (`LITERT_LM` or `MEDIAPIPE_TEXT`), `format` (`LITERTLM` or `TASK`), `version`, `fileName`, `sizeBytes`, `sha256`, `sourceUrl`, `license`, `installedAt`, `state`.
+A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `runtime` (`LITERT_LM` or `MEDIAPIPE_TEXT`), `format` (`LITERTLM`, `TFLITE`, or legacy `TASK`), `version`, `fileName`, `sizeBytes`, `sha256`, `sourceUrl`, `license`, `installedAt`, `state`. Production ships one `LITERTLM` LLM pack and one `TFLITE` embedding pack; `TASK` remains readable for historical rows and test fixtures.
 
 ### AI Readiness
 The product-level state derived from model packs and the index: `NOTES_ONLY`, `READY`, or `DEGRADED`.
@@ -103,7 +103,8 @@ Rules:
 - `NOTES_ONLY` applies when no usable pack is installed. `DEGRADED` applies when at least one pack is installed but AI cannot run, for example because the embedding pack is corrupt or the index failed.
 - Replacing the LLM pack does not require reindexing. Replacing the embedding pack does.
 - The app never loads a pack whose size or SHA-256 does not match the manifest.
-- The pinned manifest is compile-time; there is no remote manifest fetch, update check, or version negotiation. Each role's `sourceUrl`, `sha256`, and `sizeBytes` are either all blank or all verified release values. A blank or partially pinned entry fails closed as `NotConfigured`, sends no request, and writes no row.
+- Before the first download, the setup UI must show the Gemma notice (`model-packs/NOTICE.txt`) and terms (`model-packs/GEMMA_TERMS.md`) plus an explicit acceptance; `model-pack-download` ships the artifacts only, and `ai-readiness-states` owns the acceptance UI.
+- The pinned manifest is compile-time; there is no remote manifest fetch, update check, or version negotiation. Production pins are verified against the immutable `model-packs-v1` release: each role's `sourceUrl`, `sha256`, and `sizeBytes` are filled with the hosted release values. A synthetic blank or partially pinned entry fails closed as `NotConfigured`, sends no request, and writes no row; production being configured does not weaken that validation. Changing a pin is a release action that needs a new release tag and a fresh size/SHA-256 check.
 - Downloads land in app-private `models/<fileName>.part`; `models/<fileName>` is created only after the exact byte length and lowercase SHA-256 match. The partial length is the resume source of truth. Resume sends `Range: bytes=<n>-` and requires a `206` whose `Content-Range` start equals the partial length and whose total equals the pinned size. A server that ignores Range (`200`) truncates the partial and rewrites it from zero.
 - Storage preflight blocks before any network call when usable app-private space is below the remaining bytes plus a 64 MiB safety margin; a complete partial may verify with no extra space. A blocked preflight leaves the persisted row unchanged.
 - Size mismatch, byte overshoot, a server total different from the pinned size, and SHA-256 mismatch are `CORRUPT`; the partial is deleted so the next session restarts from zero. Exhausted transient retries (network errors, timeouts, `408`, `429`, `5xx`) or a fatal HTTP error are `FAILED` and keep the partial for a later resume. Transient failures are retried with backoff before failing.
@@ -181,7 +182,7 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - The process is killed during download: the partial file remains and the next download session resumes from its length with `Range`. Background progress while the app is gone is not part of this slice.
 - The process is killed during indexing: the note stays `STALE`, `INDEXING`, or `FAILED` until the next edit schedules a pass. This slice has no startup recovery sweep.
 - The server ignores `Range` or the hosted bytes change: a `200` response rewrites the partial from zero, and a changed server object is caught by the final SHA-256 and deleted as `CORRUPT` (no ETag/If-Range). This is safe but can force a full re-download.
-- A pinned manifest entry is blank or partially filled: `download` reports `NotConfigured`, sends no request, and never invents a URL or digest.
+- A synthetic pinned manifest entry is blank or partially filled: `download` reports `NotConfigured`, sends no request, and never invents a URL or digest. Production entries are fully pinned.
 - A final model file exists without a matching `INSTALLED` row: it is hashed and adopted on a match; a mismatch is deleted before a fresh download.
 - The model pack is corrupt: it is marked `CORRUPT`, AI Readiness becomes `NOTES_ONLY` or `DEGRADED` depending on whether the other pack is usable, and the user is offered a re-download.
 - The embedding model changes: the entire index is rebuilt; notes remain available during the rebuild.

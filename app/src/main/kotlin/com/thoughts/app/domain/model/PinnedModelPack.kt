@@ -3,9 +3,10 @@ package com.thoughts.app.domain.model
 /**
  * Compile-time download specification for one model role.
  *
- * A [PinnedModelPack] is never fetched remotely. `sourceUrl`, `sha256` and `sizeBytes` are either
- * blank/zero (release values not available yet) or all filled with verified release values. The
- * download engine fails closed on a missing or partially pinned entry.
+ * A [PinnedModelPack] is never fetched remotely. The production entries in `PinnedModelPacks`
+ * carry the verified release URL, lowercase SHA-256, and exact byte size of one immutable release.
+ * A blank/zero entry is only a synthetic test shape for the fail-closed path: the download engine
+ * rejects a missing, partial, or invalid pin instead of inventing values.
  */
 data class PinnedModelPack(
   val role: ModelPackRole,
@@ -37,7 +38,10 @@ fun PinnedModelPack.toModelPack(
   state = state,
 )
 
-/** True when the release pin fields are all absent, meaning this entry is intentionally blank. */
+/**
+ * True when the release pin fields are all absent. This is a synthetic test/validation shape; the
+ * production manifest is fully pinned.
+ */
 fun PinnedModelPack.hasBlankPin(): Boolean =
   sourceUrl.isBlank() && sha256.isBlank() && sizeBytes == 0L
 
@@ -48,9 +52,10 @@ fun PinnedModelPack.isConfigured(): Boolean =
 /**
  * Fail-closed manifest validation.
  *
- * Returns `null` when the entry is usable (either intentionally blank or fully configured) and a
- * human-readable reason otherwise. Stable fields (`version`, `fileName`) are always validated; the
- * three release pin fields must be either all blank or all filled and valid.
+ * Returns `null` when the entry is structurally usable and a human-readable reason otherwise.
+ * Stable fields (`version`, `fileName`) are always validated; the three release pin fields must be
+ * either all absent (synthetic/blank test shape) or all filled and valid. Production ships fully
+ * filled, so any partial or invented pin is rejected before a request is sent.
  */
 fun PinnedModelPack.validationError(): String? {
   if (version.isBlank()) return "version is blank"

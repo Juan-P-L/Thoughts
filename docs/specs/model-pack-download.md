@@ -5,15 +5,19 @@
 - `id`: `model-pack-download`
 - `area`: `ai-setup`
 - `depends_on`: `app-navigation-shell` (satisfied: `accepted`)
-- `status`: `not_started` at planning time
+- `status`: `in_progress` at extension planning time (feature was independently accepted on
+  2026-11-09; this extension replaces the blank release pins and adds an opt-in real-download test).
 - `source`: `feature_list.json`
+- Worktree revision: existing `feature/model-pack-download` worktree at `b760908`; do not create a
+  new feature, issue, branch, or PR.
 
 ## Relevant Skills
 
 - Planner loaded: `feature-spec`, `testing-setup`, `android-permissions-security`.
 - Implementer and validator must load: `feature-spec`, `testing-setup`, `android-permissions-security`.
 - No download/HTTP skill exists under `.agents/skills/`; do not load `litert-lm`, MediaPipe, or other AI
-  runtime skills because no model is loaded or run in this slice.
+  runtime skills because this extension still does not load or run a model. The opt-in test exercises
+  only the HTTP client, file store, and downloader.
 
 ## Intent
 
@@ -27,11 +31,18 @@ cancelled, blocked, or fails.
 This is the engine required by `ai-readiness-states`; it does not add the setup screen, the readiness
 state machine, model loading, or inference.
 
+The extension completes the previously accepted engine: the two production entries are filled with
+the real Gemma 3 1B IT INT4 QAT and EmbeddingGemma 300M packs hosted in the project-controlled public
+GitHub Release `model-packs-v1`; the embedding pack uses the real `.tflite` artifact and a new
+`ModelPackFormat.TFLITE`; the Gemma notice and terms are committed; and an environment-gated JVM test
+downloads and verifies both real artifacts end to end without changing the default test suite.
+
 ## Scope
 
 - A `PinnedModelPack` manifest entry per role (`LLM`, `EMBEDDING`) with URL, SHA-256, and size.
-- One documented production constant, `PinnedModelPacks.PRODUCTION`, which fails closed until its
-  URL/SHA-256/size values are replaced with verified release values.
+- One documented production constant, `PinnedModelPacks.PRODUCTION`, fully pinned to the verified
+  `model-packs-v1` release artifacts; validation stays fail-closed for synthetic partial entries.
+- `ModelPackFormat.TFLITE` for the embedding pack; keep `LITERTLM` and `TASK` compiling.
 - An injectable HTTP port, tested with deterministic fake HTTP clients on the JVM; no MockWebServer
   and no new dependency.
 - Resumable ranged download to `<external-app-files>/models/<fileName>` with a `<fileName>.part`
@@ -40,19 +51,31 @@ state machine, model loading, or inference.
 - Streaming SHA-256 verification and atomic verification-before-install.
 - Observable status/events: progress, resume, retry, verifying, installed, corrupt, failed,
   cancelled, blocked, not configured.
-- Reintroduce `android.permission.INTERNET` for the one-time download only.
-- Exclude the network-capable `transport-backend-cct` artifact from the MediaPipe telemetry chain.
+- Ship `model-packs/NOTICE.txt` with the required Gemma notice and `model-packs/GEMMA_TERMS.md`;
+  document that `ai-readiness-states` must show license acceptance plus a link/notice before the
+  first download. No UI in this slice.
+- An opt-in JVM test that uses the production HTTP client, file store, and downloader to download
+  both hosted packs, assert exact size/SHA-256/`INSTALLED`, and delete the files. It is skipped
+  unless `THOUGHTS_MODEL_REAL_DOWNLOAD=1`; the default unit suite must never download a model.
+- Reintroduce `android.permission.INTERNET` for the one-time download only (already done).
+- Exclude the network-capable `transport-backend-cct` artifact from the MediaPipe telemetry chain
+  (already done; unchanged by this extension).
 - No new UI, no EN/ES strings, no settings entry (owned by `ai-readiness-states`).
 
 ## Non-Goals
 
 - Loading LiteRT-LM or MediaPipe, model warm-up, inference, prompts, or transforms.
-- The AI Readiness state machine, setup UI, progress UI, retry button, or Settings "Models" entry.
+- The AI Readiness state machine, setup UI, progress UI, retry button, license-acceptance UI, or
+  Settings "Models" entry. The license gate is specified as a handoff for `ai-readiness-states`.
 - A remote manifest fetch, model update checks, version negotiation, or custom model import UI.
 - WorkManager, a foreground service, notifications, or background execution; the engine is a
   cancellable suspend API with resumable on-disk state. The caller owns the lifecycle.
-- Changing `ModelPack`, `ModelPackEntity`, `ModelPackRepository`, or `app/objectbox-models/default.json`.
-- Changing notes, indexing, retrieval, backups, navigation, or screenshots.
+- Changing `ModelPack` fields, `ModelPackEntity`, `ModelPackRepository`, or
+  `app/objectbox-models/default.json`. The new `TFLITE` enum name is persisted as a string; no
+  entity, column, or schema change is needed.
+- Changing notes, indexing, retrieval, backups, navigation, strings, screenshots, dependencies, or
+  `INTERNET`/`transport-backend-cct` handling. No runtime network call is added outside the existing
+  model download.
 - Proving that every MediaPipe/datatransport event is never emitted. This slice proves the only
   network-capable transport backend is absent from the runtime classpath and merged manifest.
 
@@ -65,7 +88,9 @@ waste the whole download, or affect my notes.
 ## Users And Permissions
 
 - The local device user: grants no runtime permission; `INTERNET` is an install-time normal
-  permission used only by the download engine.
+  permission used only by the download engine. Before the first download, the future setup UI must
+  show the Gemma license acceptance and a link/notice; the owner has accepted the Gemma Terms for
+  this project's redistribution.
 - No account, backend, analytics, or cloud AI is introduced.
 - Notes features remain available even when the engine is never called, blocked, cancelled, or fails.
 
@@ -74,7 +99,9 @@ waste the whole download, or affect my notes.
 | Term | Meaning |
 | --- | --- |
 | `PinnedModelPack` | Compile-time download spec for one role: runtime, format, version, fileName, size, SHA-256, HTTPS URL, license. Not fetched remotely. |
-| Production manifest | `PinnedModelPacks.PRODUCTION`, the single source of the release URLs/SHA-256/sizes. |
+| Production manifest | `PinnedModelPacks.PRODUCTION`, the single source of the verified `model-packs-v1` URLs, SHA-256 digests, and exact sizes. |
+| Release tag | `model-packs-v1` in `Juan-P-L/Thoughts-model-packs`; immutable asset set for the current pins. |
+| Notice | `model-packs/NOTICE.txt` plus `model-packs/GEMMA_TERMS.md`; the Gemma notice must appear verbatim before any download UI is accepted. |
 | Partial file | `models/<fileName>.part`; the resumable body. Never loaded as a model. |
 | Final file | `models/<fileName>`; only created after size and SHA-256 match. |
 | Installed | `ModelPackState.INSTALLED` with a final file and `installedAt` set. |
@@ -93,7 +120,7 @@ Mapping to the existing `ModelPackState` (no enum change):
 | Retries exhausted or fatal 4xx | `FAILED`, partial kept |
 | Cancelled | `ABSENT` (or keep `INSTALLED` if a valid installed file already exists) |
 | Preflight blocked | unchanged; no network, no partial write |
-| Manifest entry blank/invalid | unchanged; `NOT_CONFIGURED` status |
+| Synthetic manifest entry blank/invalid | unchanged; `NOT_CONFIGURED` status |
 
 ## Acceptance Scenarios
 
@@ -156,10 +183,10 @@ When the caller cancels the coroutine
 Then the engine emits `Cancelled(partialBytes)`, keeps the partial, persists `ABSENT` (unless a
 valid installed file already exists), rethrows `CancellationException`, and does not touch notes.
 
-### Scenario 9: Unconfigured manifest fails closed
+### Scenario 9: Synthetic unconfigured manifest fails closed
 
-Given a pinned entry with a blank URL, blank SHA-256, zero size, non-HTTPS URL, bad hash, or unsafe
-fileName
+Given a synthetic pinned entry with a blank URL, blank SHA-256, zero size, non-HTTPS URL, bad hash,
+or unsafe fileName (not a `PinnedModelPacks.PRODUCTION` entry, which is now fully pinned)
 When `download(role)` is requested
 Then the engine returns `NotConfigured` and sends zero HTTP requests. No invented URL is ever used.
 
@@ -178,6 +205,41 @@ When the merged manifest/permissions and dependency graph are inspected
 Then `android.permission.INTERNET` is present exactly once for the download, and
 `com.google.android.datatransport:transport-backend-cct` is absent.
 
+### Scenario 12: Production pins are the verified release artifacts
+
+Given the project-controlled public GitHub Release `model-packs-v1` in
+`Juan-P-L/Thoughts-model-packs`
+When `PinnedModelPacksTest` runs and `PinnedModelPacks.PRODUCTION` is inspected
+Then both entries are fully configured and exactly equal to:
+
+| Role | Format | File name | Size (bytes) | SHA-256 | URL |
+| --- | --- | --- | --- | --- | --- |
+| `LLM` | `LITERTLM` | `gemma3-1b-it-int4.litertlm` | `584417280` | `1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be` | `https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/gemma3-1b-it-int4.litertlm` |
+| `EMBEDDING` | `TFLITE` | `embeddinggemma-300M_seq512_mixed-precision.tflite` | `179132472` | `ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a` | `https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/embeddinggemma-300M_seq512_mixed-precision.tflite` |
+
+The LLM entry uses runtime `LITERT_LM` and version `gemma-3-1b-it-int4-qat`; the embedding entry
+uses runtime `MEDIAPIPE_TEXT` and version `embeddinggemma-300m`. Both URLs are HTTPS, both file names
+are safe single-segment names, roles are unique, and each `license` is `Gemma Terms of Use`.
+
+### Scenario 13: Opt-in real download verifies both hosted packs
+
+Given `THOUGHTS_MODEL_REAL_DOWNLOAD=1` and enough free disk space
+When `RealModelPackDownloadTest` runs with the production HTTP client, file store, and downloader
+Then it downloads both `PinnedModelPacks.PRODUCTION` artifacts into a temporary directory, observes
+monotonic `Downloading.bytesDownloaded` progress, asserts each final file has the exact pinned byte
+size and SHA-256, asserts the persisted state is `INSTALLED`, and deletes the downloaded files.
+Without that environment variable the test is skipped before any network or asset work, and the
+default `:app:testDebugUnitTest --rerun` run performs no model download.
+
+### Scenario 14: License notice is shipped before the download UI
+
+Given the repository is prepared for the user-facing model setup
+When the notice artifacts and the handoff are inspected
+Then `model-packs/NOTICE.txt` contains the exact sentence
+`Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms`,
+`model-packs/GEMMA_TERMS.md` is present, and the spec states that `ai-readiness-states` must show
+license acceptance plus a link/notice before the first download. No license UI is added here.
+
 ## Repository Research
 
 ### Files Inspected
@@ -190,14 +252,28 @@ Then `android.permission.INTERNET` is present exactly once for the download, and
   `data/objectbox/mapper/ModelPackMapper.kt` — the persisted pack model already has every field the
   download engine needs, keyed uniquely by role.
 - `data/di/DatabaseModule.kt`, `data/di/RepositoryModule.kt`, `ai/di/IndexingModule.kt`,
-  `feature/notes/NotesEntryPoint.kt`, `Navigation.kt` — lazy Hilt graph, qualifier, and application
-  scope patterns; no downloader or entry point exists.
-- `AndroidManifest.xml` — `INTERNET` is currently stripped with `tools:node="remove"`.
+  `ai/di/ModelDownloadModule.kt`, `feature/notes/NotesEntryPoint.kt`, `Navigation.kt` — lazy Hilt
+  graph, qualifier, and application-scope patterns; the download module exists and nothing injects
+  the downloader at startup.
+- `AndroidManifest.xml` — `android.permission.INTERNET` is declared once for the one-time download.
 - `app/build.gradle.kts`, `gradle/libs.versions.toml` — no HTTP client dependency; WorkManager,
-  serialization, and coroutines are present; MediaPipe 1.2.2 pulls datatransport transitively.
+  serialization, and coroutines are present; MediaPipe 1.2.2 pulls datatransport transitively and the
+  CCT backend is already excluded.
 - `app/src/test/kotlin/.../data/ObjectBoxTestBase.kt`, `ModelPackRepositoryTest.kt`,
   `feature/notes/MainDispatcherRule.kt`, `FakeReindexScheduler.kt` — temporary-store JVM tests,
-  deterministic fakes, and `runTest` conventions.
+  deterministic fakes, and `runTest` conventions. `ModelPackRepositoryTest` still uses
+  `ModelPackFormat.TASK` for an embedding fixture, so `TASK` must remain a valid enum value.
+- `app/src/test/kotlin/.../ai/download/PinnedModelPacksTest.kt`,
+  `ModelPackDownloaderTest.kt`, `FileModelPackFileStoreTest.kt`, `FakeModelPackRepository.kt` — the
+  existing fail-closed manifest assertions and the fake repository/harness the opt-in test can reuse.
+- `app/src/main/kotlin/.../domain/model/ModelPack.kt` — `ModelPackFormat` currently has `LITERTLM`
+  and `TASK`; adding `TFLITE` needs no mapper or schema change because `ModelPackEntity.format` is a
+  `String` and the mapper uses `valueOf`.
+- `app/src/main/kotlin/.../ai/download/PinnedModelPacks.kt` — both entries are blank/zero and the
+  KDoc still calls this a release blocker; the embedding entry uses `TASK` and `.task`.
+- `model-packs/NOTICE.txt`, `model-packs/GEMMA_TERMS.md` — orchestrator-provided untracked files at
+  planning time; `NOTICE.txt` already contains the required Gemma sentence verbatim plus source
+  attribution.
 - `app/objectbox-models/default.json` — the baseline that must not change.
 - Settings/UI sources — the Models section is a static placeholder; no UI is added here.
 
@@ -215,15 +291,19 @@ Then `android.permission.INTERNET` is present exactly once for the download, and
 
 ### Current Gaps
 
-- No HTTP client, download engine, file store, pinned manifest, status model, or download tests.
-- `INTERNET` is stripped; the datatransport CCT backend is still on the classpath and would be able
-  to upload once `INTERNET` returns.
-- The release URL/SHA-256/size values are not available. The engine must fail closed and must not
-  invent them.
-- No UI or background lifecycle starts a download; this is deliberate and handed to
+- The download engine, fake tests, permission, and CCT exclusion are already implemented and
+  independently accepted. The production constant is still blank, so the real download path returns
+  `NotConfigured`.
+- The embedding entry still uses `ModelPackFormat.TASK` and a `.task` file name, but the hosted
+  EmbeddingGemma artifact is `.tflite`; `ModelPackFormat` has no `TFLITE` value yet.
+- The notice and terms files exist in the worktree but are untracked and are not yet referenced by
+  the spec/durable docs. No license-acceptance UI exists or is in scope; that handoff is missing from
   `ai-readiness-states`.
-- The planner did not rerun Gradle; the baseline evidence is Session 025/024. The implementer must
-  rerun `./init.sh`.
+- Durable docs still describe the production pins as blank and the embedding file as `.task`.
+- The default unit suite still has no real-download coverage. The new opt-in test is the only
+  planned socket test and must stay out of the default run.
+- The planner did not rerun Gradle; baseline evidence is from Session 029. The implementer must
+  rerun `./init.sh` and the verification chain below.
 
 ## Design
 
@@ -325,33 +405,94 @@ Then `android.permission.INTERNET` is present exactly once for the download, and
 ### Manifest policy and release guard
 
 - `ai/download/PinnedModelPacks.kt` contains the single production constant
-  `PinnedModelPacks.PRODUCTION: List<PinnedModelPack>` with one entry per role. The stable fields
-  (`role`, `runtime`, `format`, `version`, `fileName`, `license`) may be filled; `sourceUrl`,
-  `sha256`, and `sizeBytes` are blank/zero until release.
-- Validation is fail-closed: `sourceUrl` must be a non-blank `https://` URL, `sha256` must be 64 hex
-  characters, `sizeBytes > 0`, `version` non-blank, and `fileName` safe. Entries must be either fully
-  configured or fully blank; a partially pinned entry is rejected.
-- A unit test asserts `PRODUCTION` contains no invented/partial pin. The release checklist is in
-  `Implementation Notes`; `docs/risks-and-open-questions.md` records the blank-releases blocker.
-- No remote manifest is fetched; this is a compile-time pin, so there are no update checks.
+  `PinnedModelPacks.PRODUCTION: List<PinnedModelPack>` with one entry per role. Both entries must be
+  fully configured with the exact values in Acceptance Scenario 12. Do not add a third entry or a
+  second source of truth.
+- The KDoc must say the pins are verified against the public `model-packs-v1` release in
+  `Juan-P-L/Thoughts-model-packs`, that the release assets are immutable for those pins, and that any
+  change must ship with a new release tag and a fresh size/SHA-256 re-verification. Remove all
+  "release blocker"/blank-pin wording from `PinnedModelPacks.kt` and `PinnedModelPack.kt`; blank pins
+  remain only a validation test shape.
+- Validation stays fail-closed for synthetic entries: `sourceUrl` must be a non-blank `https://` URL,
+  `sha256` must be a lowercase 64-hex digest, `sizeBytes > 0`, `version` non-blank, `fileName` safe,
+  and a partially pinned entry is rejected. Production being configured must not weaken these checks.
+- `PinnedModelPacksTest` must assert the exact production values, exact sizes, lowercase 64-hex
+  SHA-256 values, the exact full HTTPS URLs (and the shared
+  `https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/` prefix), safe
+  file names, unique roles, and that the embedding entry is `TFLITE` with the real `.tflite` name.
+  Replace the old `productionEntriesAreValidAndEitherBlankOrFullyConfigured` and
+  `productionShipsNoInventedOrPartialPin` assertions with fully-configured production assertions;
+  keep synthetic blank/partial/invalid-entry tests.
+- No remote manifest is fetched; this is a compile-time pin, so there are no update checks. Changing
+  a pin is a release action, not a runtime update.
+
+### Format and persistence
+
+- Add `TFLITE` to `domain/model/ModelPack.kt`'s `ModelPackFormat`. Keep `LITERTLM` and `TASK`
+  because persisted rows and test fixtures may still contain `"TASK"`; removing it would make the
+  mapper's `valueOf` fail on old rows.
+- `ModelPackEntity.format` stays a `String` defaulting to `LITERTLM`; `ModelPackMapper` uses
+  `valueOf`. No entity, column, index, query, or `app/objectbox-models/default.json` change is
+  expected. Search for exhaustive `when` expressions over `ModelPackFormat` and update them; if none
+  exist (the current sources have none), rely on compilation to prove it.
+- Switch only the embedding production pin to `ModelPackFormat.TFLITE` and
+  `embeddinggemma-300M_seq512_mixed-precision.tflite`. The LLM pin stays `LITERTLM` with
+  `gemma3-1b-it-int4.litertlm`.
+
+### License notice and acceptance handoff
+
+- Commit the orchestrator-provided `model-packs/NOTICE.txt` and `model-packs/GEMMA_TERMS.md`.
+  `NOTICE.txt` must contain the required sentence verbatim:
+  `Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms`.
+  The current file also carries source attribution; keep that attribution unless the orchestrator
+  explicitly asks for a one-line file, and never paraphrase the required sentence.
+- These files stay at the repository root; do not package models or notices in the APK and do not
+  add an `assets/` model. The owner has accepted the Gemma Terms for this repository and the public
+  release.
+- `ai-readiness-states` must show license acceptance and a link/notice before the first download.
+  This slice ships the artifacts and records the requirement only; no screen, string, ViewModel, or
+  Settings entry is added.
+
+### Opt-in real-download test
+
+- Add `app/src/test/kotlin/com/thoughts/app/ai/download/RealModelPackDownloadTest.kt`.
+- At the start (before creating any temp directory, file store, HTTP client, or network work), skip
+  unless `System.getenv("THOUGHTS_MODEL_REAL_DOWNLOAD") == "1"`. Use JUnit 4
+  `Assume.assumeTrue(...)` so the default run reports it as skipped, or an explicit early return
+  before any asset work. Do not weaken this gate.
+- Build a temporary directory with `Files.createTempDirectory(...)`; construct
+  `HttpUrlConnectionModelPackHttpClient`, `FileModelPackFileStore(tempDir)`,
+  `FakeModelPackRepository`, a fixed clock, and `ModelPackDownloader(PinnedModelPacks.PRODUCTION,
+  httpClient, fileStore, repository, clock, RetryPolicy())`.
+- Subscribe to `downloader.events` before starting (launch the collector undispatched or with an
+  unconfined test dispatcher so no early event is lost), then download `LLM` and `EMBEDDING`
+  sequentially. For each role assert:
+  `Installed` is returned; `pack.state == INSTALLED`; the final file exists under the temp directory
+  with exactly the pinned `sizeBytes`; streaming SHA-256 equals the pinned lowercase digest (reuse
+  `fileStore.sha256OfFinal` or `MessageDigest`); and the `Downloading.bytesDownloaded` sequence is
+  non-decreasing and ends at `sizeBytes`. A retry is acceptable in principle but should be reported;
+  progress must not go backwards.
+- Use a real-time coroutine scope (`runBlocking`) or an explicitly extended `runTest` timeout; the
+  full download is roughly 764 MB across both files. The shell command has a 1800 s timeout.
+- Delete both final files and the temp directory in a `finally` block even when an assertion fails.
+  The test must leave no model file in the repo or app storage.
+- This test is the only JVM test allowed to open a socket. `PinnedModelPacksTest` and the other
+  download tests remain deterministic and offline.
 
 ### Permissions and datatransport decision
 
-- `app/src/main/AndroidManifest.xml`: replace
-  `<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />` with
-  `<uses-permission android:name="android.permission.INTERNET" />`; update the comment to say it is
-  used only by the one-time model download. Remove the now-unused `xmlns:tools` namespace if no other
-  `tools:` attribute remains. No runtime permission, no cleartext config, no broad storage permission.
-- `app/build.gradle.kts`: add
-  `configurations.configureEach { exclude(group = "com.google.android.datatransport", module = "transport-backend-cct") }`.
-  This is the narrowest verifiable option: it removes the only network-capable telemetry backend
-  while keeping `transport-runtime` (and its infrequent, non-uploading scheduling classes) available
-  so MediaPipe can still link when `embedding-pipeline` arrives. Do not exclude the whole group unless
-  a build/link failure forces it, and record that deviation.
-- Verification: `:app:dependencyInsight --dependency transport-backend-cct` must report no match;
-  the resolved runtime classpath must contain no `transport-backend-cct`; the merged manifest must
-  contain no CCT backend component; `aapt2 dump permissions` must show `INTERNET`. This slice does
-  not claim to prove zero MediaPipe events; it proves no upload backend exists.
+Already implemented by the original slice; this extension must not change it.
+
+- `app/src/main/AndroidManifest.xml` declares `android.permission.INTERNET` once for the one-time
+  download; there is no runtime permission, cleartext config, or broad storage permission.
+- `app/build.gradle.kts` excludes the narrow
+  `com.google.android.datatransport:transport-backend-cct` module while keeping `transport-runtime`
+  available so MediaPipe can link. Do not exclude the whole group and do not re-add the CCT backend.
+- Verification is a regression check: `:app:dependencyInsight --dependency transport-backend-cct`
+  must report no match; the resolved runtime classpath must contain no `transport-backend-cct`; the
+  merged manifest must contain no CCT backend component; `aapt2 dump permissions` must show
+  `INTERNET`. This slice does not claim to prove zero MediaPipe events; it proves no upload backend
+  exists. Any change to this area is out of scope.
 
 ### No UI
 
@@ -359,10 +500,29 @@ Then `android.permission.INTERNET` is present exactly once for the download, and
   state is added. The Settings "Models" section stays a placeholder.
 - The engine is not injected at startup; nothing calls it until `ai-readiness-states` adds a caller.
   Notes therefore have no new startup path, network path, or failure path.
-- `ai-readiness-states` will own the setup UI, progress presentation, retry action, and readiness
-  state machine, and must consume this engine's `status`/`events` and `ModelPackRepository` rows.
-  The later model loader must trust an `INSTALLED` row written by this engine or call
-  `verifyInstalled(role)` before loading; it must never load a mismatched file.
+- `ai-readiness-states` will own the setup UI, progress presentation, retry action, license
+  acceptance, and readiness state machine, and must consume this engine's `status`/`events` and
+  `ModelPackRepository` rows. The later model loader must trust an `INSTALLED` row written by this
+  engine or call `verifyInstalled(role)` before loading; it must never load a mismatched file.
+
+### Durable doc corrections (exact targets)
+
+- `ARCHITECTURE.md` "Model Pack Download": replace the blank/zero production-manifest wording with the
+  configured `model-packs-v1` pins, the `TFLITE` embedding format, and the notice/license handoff.
+  "Verification Surfaces": change "No test opens a socket..." to state the default suite opens no
+  socket and the opt-in `RealModelPackDownloadTest` is the sole exception.
+- `docs/technical-discovery.md`: change the embedding runtime row and candidate table from `.task` to
+  `.tflite` (exact `179132472` bytes); update "Model Pack Download" pins to configured; update
+  "Integrations" hosting to the decided public release/tag; update "Testing and Verification" for the
+  opt-in test; remove the hosting blocker from "Open Technical Decisions".
+- `docs/domain-model.md`: add `TFLITE` to the `format` list; change the pinned-manifest rule to
+  "production pins are verified/configured" while synthetic blank/partial entries still fail closed;
+  update the edge-case wording that says a production entry is blank.
+- `docs/risks-and-open-questions.md`: remove the model-hosting/blank-pin blocker from "Blocking Next
+  Phase" (keep the separate ObjectBox Beta License review as its own item); add a resolved
+  hosting/Gemma-terms/NOTICE entry and update the existing "Model-pack download" Resolved bullet;
+  add the third-party redistribution/license risk; update Research Tasks 7 and 14 to reflect the
+  hosted pins and accepted terms.
 
 ## Data And Models
 
@@ -370,16 +530,18 @@ Then `android.permission.INTERNET` is present exactly once for the download, and
   `toModelPack(state, installedAt): ModelPack`.
 - Add `domain/model/ModelPackDownloadStatus.kt` (status + failure sealed types) with no Android
   imports.
-- Reuse `ModelPack`, `ModelPackRole`, `ModelPackRuntime`, `ModelPackFormat`, and `ModelPackState`
-  unchanged. Only `ModelPack` rows are written, through the existing `ModelPackRepository.upsert`.
+- Add `ModelPackFormat.TFLITE`; keep `LITERTLM` and `TASK`. Reuse `ModelPack`, `ModelPackRole`,
+  `ModelPackRuntime`, and `ModelPackState` unchanged. Only `ModelPack` rows are written, through the
+  existing `ModelPackRepository.upsert`.
 - `ModelPackRepository` and `ModelPackRepositoryImpl` are unchanged. No new entity, column, index,
-  query, or Flow is required. `app/objectbox-models/default.json` must remain byte-identical.
+  query, or Flow is required. The enum is stored by name in the existing string column, so
+  `app/objectbox-models/default.json` must remain byte-identical.
 - The `.part` and final files are outside the database; the filesystem is the resume source of truth,
   so no progress column is added.
 
 ## Files
 
-Create:
+Create (original slice; most already exist):
 
 - `app/src/main/kotlin/com/thoughts/app/domain/model/PinnedModelPack.kt`
 - `app/src/main/kotlin/com/thoughts/app/domain/model/ModelPackDownloadStatus.kt`
@@ -397,44 +559,66 @@ Create:
 - `app/src/test/kotlin/com/thoughts/app/ai/download/DownloadProtocolTest.kt`
 - `app/src/test/kotlin/com/thoughts/app/ai/download/FileModelPackFileStoreTest.kt`
 - `app/src/test/kotlin/com/thoughts/app/ai/download/PinnedModelPacksTest.kt`
+- `app/src/test/kotlin/com/thoughts/app/ai/download/RealModelPackDownloadTest.kt` (extension)
 - `app/src/test/kotlin/com/thoughts/app/data/ModelPackDownloadPersistenceTest.kt`
 
-Modify:
+Modify (extension):
 
-- `app/src/main/AndroidManifest.xml` — reintroduce `INTERNET`; update the comment; remove unused
-  `tools` namespace if applicable.
-- `app/build.gradle.kts` — exclude `com.google.android.datatransport:transport-backend-cct`.
-- `ARCHITECTURE.md` — download package/ports, file layout, state mapping, manifest policy,
-  permission/datatransport rule, lazy startup.
-- `docs/domain-model.md` — Model Pack download/resume/corrupt/cancel rules and edge cases.
-- `docs/technical-discovery.md` — `HttpURLConnection`, Range/partial resume, streaming SHA-256,
-  app-private models path, no remote manifest, testing seam, permission.
-- `docs/risks-and-open-questions.md` — resolve the hosting-policy and datatransport decisions;
-  update Download Abandonment/Storage Pressure; add the blank-production-manifest release blocker
-  and the no-background-execution handoff.
-- `feature_list.json`, `PROGRESS.md` — implementation evidence and status `passing` (implementer),
-  never `accepted` (orchestrator only).
+- `app/src/main/kotlin/com/thoughts/app/domain/model/ModelPack.kt` — add `ModelPackFormat.TFLITE`;
+  keep `LITERTLM` and `TASK`.
+- `app/src/main/kotlin/com/thoughts/app/domain/model/PinnedModelPack.kt` — refresh the KDoc so blank
+  pins are described as a synthetic/fail-closed shape, not the release state.
+- `app/src/main/kotlin/com/thoughts/app/ai/download/PinnedModelPacks.kt` — fill both entries with the
+  exact `model-packs-v1` pins; switch the embedding entry to `TFLITE`/`.tflite`; replace the
+  release-blocker KDoc with the verified-release/immutable-tag wording.
+- `app/src/test/kotlin/com/thoughts/app/ai/download/PinnedModelPacksTest.kt` — replace the
+  blank-production assertions with exact fully-configured assertions; keep synthetic fail-closed
+  cases.
+- `ARCHITECTURE.md` — configured production manifest and release tag, `TFLITE`, notice/license
+  handoff, default-vs-opt-in test boundary.
+- `docs/domain-model.md` — `TFLITE` in the format list, configured production pins, license
+  acceptance handoff, updated blank-pin edge case.
+- `docs/technical-discovery.md` — real embedding `.tflite` artifact/size, configured pins, hosting
+  decision, opt-in real test, default-suite no-network rule.
+- `docs/risks-and-open-questions.md` — hosting decided, Gemma Terms accepted, NOTICE/terms shipped,
+  third-party redistribution/license note, updated download research tasks.
+- `docs/specs/model-pack-download.md` — this extension.
+- `feature_list.json`, `PROGRESS.md`, `docs/validations/model-pack-download.md` — implementation
+  evidence now; validator acceptance later (`feature_list.json` status `passing` by the implementer,
+  `accepted` only by the orchestrator/validator after an `accept`).
 
-Do not modify `app/objectbox-models/default.json`, note sources, screens, navigation, strings, or
-`gradle/libs.versions.toml`.
+Add (orchestrator-provided files):
+
+- `model-packs/NOTICE.txt` — required Gemma notice verbatim plus attribution.
+- `model-packs/GEMMA_TERMS.md` — copy of the Gemma Terms of Use.
+
+Do not modify `app/objectbox-models/default.json`, note sources, screens, navigation, strings,
+`gradle/libs.versions.toml`, dependencies, `AndroidManifest.xml`, `app/build.gradle.kts`, permissions,
+or datatransport exclusions.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — new `domain/download` port and `ai/download` engine, file layout,
-  state mapping, manifest constant, INTERNET/datatransport rule, lazy/no-startup behavior.
-- `docs/domain-model.md`: update — download engine semantics for Model Pack State, resume, corrupt,
-  cancel, preflight, and sideload verification.
-- `docs/technical-discovery.md`: update — concrete client, Range semantics, digest streaming, storage
-  path, testing, and permission.
-- `docs/risks-and-open-questions.md`: update — hosting policy decided (compile-time pin; URL/SHA still
-  a release blocker), datatransport backend excluded, residual risks.
+- `ARCHITECTURE.md`: update — configured `PinnedModelPacks.PRODUCTION` and `model-packs-v1` release
+  tag, `TFLITE`, notice/license handoff, and the default-suite-no-network vs opt-in-real-test
+  boundary. Keep the existing download engine, file layout, state mapping, permission/datatransport,
+  and lazy-startup documentation.
+- `docs/domain-model.md`: update — add `TFLITE`, state that production pins are verified/configured,
+  keep synthetic fail-closed validation, and record the license-acceptance handoff.
+- `docs/technical-discovery.md`: update — real `.tflite` embedding artifact and exact sizes, hosting
+  decision and release tag, configured pins, opt-in real-download test, and the default-suite
+  no-network rule.
+- `docs/risks-and-open-questions.md`: update — hosting is decided and resolved; Gemma Terms accepted
+  by the owner; NOTICE/terms shipped; add third-party model redistribution/license risk and update
+  the download research tasks. Remove the blank-pin release blocker.
 - `CONTEXT.md`: not needed — `Model Pack` and `Model Pack State` already define the vocabulary.
 - `AGENTS.md`: not needed — workflow, startup path, and verification commands do not change.
-- `CONSTRAINTS.md`: not needed — the file does not exist; the durable rule is recorded in
+- `CONSTRAINTS.md`: not needed — the file does not exist; durable rules are recorded in
   `ARCHITECTURE.md`.
-- `DESIGN.md`: not needed — no UI in this slice; the Model Setup components are for
+- `DESIGN.md`: not needed — no UI in this slice; the Model Setup/license components belong to
   `ai-readiness-states`.
 - `docs/build-brief.md`: not needed — product behavior is already documented.
+- `docs/validations/model-pack-download.md`: update after revalidation — add this extension's
+  acceptance record; do not rewrite the original validation history.
 
 ## Implementation Plan
 
@@ -447,6 +631,18 @@ Do not modify `app/objectbox-models/default.json`, note sources, screens, naviga
 5. Wire Hilt lazily; add the real-ObjectBox persistence test; do not add an entry point or UI.
 6. Reintroduce `INTERNET`, exclude the CCT backend, and capture dependency/manifest evidence.
 7. Run the verification chain, update durable docs, and record evidence.
+8. Add `ModelPackFormat.TFLITE`, keep `LITERTLM`/`TASK`, and prove the mapper/schema path compiles
+   without a `default.json` change.
+9. Fill `PinnedModelPacks.PRODUCTION` with the exact `model-packs-v1` values and switch the embedding
+   entry to `TFLITE`/`.tflite`; replace the release-blocker KDoc.
+10. Rewrite `PinnedModelPacksTest` for fully configured exact production pins while keeping synthetic
+    fail-closed validation tests.
+11. Ship `model-packs/NOTICE.txt` and `model-packs/GEMMA_TERMS.md`; document the license-acceptance
+    handoff for `ai-readiness-states`.
+12. Add the env-gated `RealModelPackDownloadTest`; prove the default unit suite still performs no
+    download and run the opt-in test with a 1800 s shell timeout.
+13. Re-verify the hosted files, update the durable docs/validation record, and leave evidence for the
+    validator.
 
 ## Implementation Tasks
 
@@ -463,9 +659,27 @@ Do not modify `app/objectbox-models/default.json`, note sources, screens, naviga
 - [x] Run the verification chain and capture evidence; confirm `default.json` is unchanged.
 - [x] Update the five durable docs and set the feature to `passing` (not `accepted`).
 
+Extension tasks (this session; keep the checked history above):
+
+- [x] Add `ModelPackFormat.TFLITE`; keep `LITERTLM` and `TASK`; update any exhaustive `when`.
+- [x] Fill both `PinnedModelPacks.PRODUCTION` entries with the exact sizes, lowercase SHA-256 values,
+      and `model-packs-v1` HTTPS URLs; switch embedding to `TFLITE`/`.tflite`; replace the
+      release-blocker KDoc.
+- [x] Rewrite `PinnedModelPacksTest`: exact production pins, URL prefix, safe names, unique roles,
+      embedding `TFLITE`, and retained synthetic fail-closed cases.
+- [x] Ship `model-packs/NOTICE.txt` and `model-packs/GEMMA_TERMS.md`; verify the required notice
+      sentence verbatim.
+- [x] Add `RealModelPackDownloadTest` with the `THOUGHTS_MODEL_REAL_DOWNLOAD=1` gate and cleanup.
+- [x] Re-download/re-hash the hosted files (or run the opt-in test) before committing.
+- [x] Update `ARCHITECTURE.md`, `docs/domain-model.md`, `docs/technical-discovery.md`, and
+      `docs/risks-and-open-questions.md`.
+- [x] Run the verification chain, capture evidence, and set `feature_list.json` to `passing`; leave
+      `accepted` to the validator/orchestrator.
+
 ## Test Plan
 
-JVM unit tests, no emulator, no real network, no model file:
+Default JVM suite: no emulator, no real network, no model file. The only exception is the
+environment-gated real-download test, which is skipped by default.
 
 - `ModelPackDownloaderTest`
   - progress: multiple increasing `Downloading` events, then `Verifying`, `Installed`; file bytes
@@ -488,52 +702,94 @@ JVM unit tests, no emulator, no real network, no model file:
   retryable/fatal status classification.
 - `FileModelPackFileStoreTest`: temp-directory append/truncate/size, streaming SHA-256 known vector,
   atomic install replaces the old final only after success, traversal-unsafe names rejected.
-- `PinnedModelPacksTest`: every entry is fully configured or fully blank; configured entries are
-  HTTPS, 64-hex SHA-256, positive size, safe fileName, unique roles; no invented placeholder hosts.
+- `PinnedModelPacksTest`: both production entries are fully configured (not blank/partial), with the
+  exact sizes, lowercase 64-hex SHA-256 values, and HTTPS URLs under
+  `https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/`; safe file
+  names, unique roles, LLM `LITERTLM`/`.litertlm`, embedding `TFLITE`/`.tflite`, license
+  `Gemma Terms of Use`. Keep synthetic tests that prove blank/partial/non-HTTPS/bad-hash/zero-size/
+  unsafe-name/blank-version entries still fail closed. Do not assert that production is blank.
+- `RealModelPackDownloadTest` (opt-in, `THOUGHTS_MODEL_REAL_DOWNLOAD=1` only): production HTTP
+  client, file store, fake repository, and downloader; sequential LLM + embedding downloads into a
+  temp directory; monotonic progress, exact byte size, exact SHA-256, `INSTALLED`, cleanup. Without
+  the env var it is skipped before any network/asset work.
 - `ModelPackDownloadPersistenceTest` (extends `ObjectBoxTestBase`): a real `ModelPackRepositoryImpl`
   row goes `DOWNLOADING -> VERIFYING -> INSTALLED`, `installedAt` is set, and a corrupt run writes
-  `CORRUPT`; the schema/model file is untouched.
-- Existing `ModelPackRepositoryTest` and all other suites remain green.
+  `CORRUPT`; the schema/model file is untouched. No production-format migration is claimed.
+- Existing `ModelPackRepositoryTest` and all other suites remain green; `TASK` fixtures may remain.
 
 ## Verification
 
-Run from the repo root with Git Bash, redirect Gradle output to a log, and use a 600 s timeout:
+Run from the repo root with Git Bash, redirect Gradle output to a log, and use a 600 s timeout except
+for the opt-in real-download run:
 
 - `./init.sh` — startup gate; expect `Baseline verification passed.` and `BUILD SUCCESSFUL`.
-- `bash scripts/gw.sh :app:testDebugUnitTest --rerun` — all suites, including the new download suites;
-  no device.
+- `bash scripts/gw.sh :app:testDebugUnitTest --rerun` in a shell without
+  `THOUGHTS_MODEL_REAL_DOWNLOAD` — default suite; must be green, must include the updated
+  `PinnedModelPacksTest`, and must report `RealModelPackDownloadTest` skipped/ignored with no model
+  download. This is the required default proof.
+- Opt-in real test, 1800 s timeout and its own log:
+  `THOUGHTS_MODEL_REAL_DOWNLOAD=1 bash scripts/gw.sh :app:testDebugUnitTest --rerun --tests com.thoughts.app.ai.download.RealModelPackDownloadTest`
+  — expect both packs downloaded, exact sizes/SHA-256, `INSTALLED`, cleanup, and no leftover model
+  file. This command also re-confirms the hosted bytes before the commit.
 - `bash scripts/gw.sh :app:dependencyInsight --dependency transport-backend-cct --configuration debugRuntimeClasspath`
-  — expect no matching dependency.
+  — expect `No dependencies matching given input were found`.
 - `bash scripts/gw.sh :app:dependencies --configuration debugRuntimeClasspath > build/deps.txt` then
   `rg "transport-backend-cct|datatransport" build/deps.txt` — `transport-runtime` may remain;
   `transport-backend-cct` must not.
-- `bash scripts/gw.sh :app:assembleDebug`, then inspect the merged manifest and APK permissions
-  (`find app/build/intermediates -path '*manifest*' -name AndroidManifest.xml` and/or
-  `"$ANDROID_HOME"/build-tools/<version>/aapt2 dump permissions app/build/outputs/apk/debug/app-debug.apk`);
+- `bash scripts/gw.sh :app:assembleDebug` when packaging evidence is needed, then inspect the merged
+  manifest and APK permissions (`find app/build/intermediates -path '*manifest*' -name AndroidManifest.xml`
+  and/or `"$ANDROID_HOME"/build-tools/<version>/aapt2 dump permissions app/build/outputs/apk/debug/app-debug.apk`);
   expect exactly one `android.permission.INTERNET`, no broad storage permission, and no CCT backend
-  component.
-- `git diff --exit-code -- app/objectbox-models/default.json` — schema baseline unchanged.
+  component. The extension changes no manifest/build file, so this is a regression check, not a new
+  permission surface.
+- `git diff --exit-code -- app/objectbox-models/default.json` — schema baseline unchanged despite the
+  new enum value.
 - `git diff --check` — whitespace clean.
 - No `:app:connectedDebugAndroidTest` or screenshot suite is required because this slice adds no UI,
   navigation, or screenshot reference. If the implementer adds any UI (out of scope), the connected
   and screenshot suites become mandatory.
+- Do not push and do not create a new branch/PR. One local Conventional Commit for the extension.
 
 ## Evidence To Capture
 
-- Baseline output/exit code and unit suite totals with the new suite names.
-- The progress sequence, `Range` header, 206/200/416 behavior, retry attempt count, preflight block,
-  checksum-mismatch deletion/`CORRUPT`, cancellation partial preservation, and `NotConfigured` guard.
+- Baseline output/exit code and unit suite totals with the updated and new suite names.
+- `PinnedModelPacksTest` output proving both production entries are fully configured with the exact
+  sizes, lowercase SHA-256 values, release URL prefix, safe names, unique roles, and embedding
+  `TFLITE`.
+- Default `:app:testDebugUnitTest --rerun` output proving `RealModelPackDownloadTest` is skipped and
+  no model download occurred.
+- Opt-in test log proving both hosted artifacts downloaded, monotonic progress, exact size, exact
+  SHA-256, `INSTALLED`, and cleanup. Include the command, env var, timeout, and final test count.
+- The previously captured engine evidence remains valid because this extension does not change the
+  engine behavior: progress, `Range`, 206/200/416, retry, preflight, corrupt, cancellation, and
+  `NotConfigured` synthetic guards.
 - Dependency-insight/dependency-tree output proving `transport-backend-cct` absence.
-- Merged-manifest/APK permission output showing `INTERNET` and no new dangerous permission.
-- `default.json` diff exit 0; no note/UI/navigation/screenshot changes; no new dependency.
-- Durable docs updated and the production-manifest release blocker recorded.
+- Merged-manifest/APK permission output showing `INTERNET` once and no new dangerous permission.
+- `git diff --exit-code -- app/objectbox-models/default.json` exit 0 and `git diff --check` clean; no
+  note/UI/navigation/screenshot/dependency/permission changes.
+- The exact notice sentence and both `model-packs/` files are present; durable docs no longer call
+  the production pins blank or the embedding artifact `.task`.
 
 ## Risks And Open Questions
 
-- Production URL/SHA-256/size are unavailable. This is an explicit release blocker, not a reason to
-  invent values. The engine fails closed and the course demo uses developer sideloading.
-- Developer sideloading still needs a verified SHA-256 to use `verifyInstalled`; the release constants
-  must be filled locally (uncommitted) or the file can be adopted only after the pin is completed.
+- The pins are only as trustworthy as the hosted release. If an asset is re-uploaded under the same
+  `model-packs-v1` tag, every future download fails as `CORRUPT` after a full transfer. Mitigation:
+  treat the release tag as immutable; a changed artifact requires a new tag plus updated pins and
+  re-verification. The opt-in test is the re-confirmation check before commit.
+- The public release redistributes unmodified Gemma 3 1B and EmbeddingGemma artifacts. The owner has
+  accepted the Gemma Terms for this project, and `NOTICE.txt`/`GEMMA_TERMS.md` are shipped, but any
+  change of repository visibility, distribution channel, or commercial use requires a fresh license
+  review. The model files are not bundled in the APK.
+- `NOTICE.txt` currently carries the required notice plus source attribution. If the orchestrator
+  requires a one-line file, the required sentence must remain byte-exact; do not paraphrase it.
+- The license-acceptance screen/link is not implemented here. `ai-readiness-states` must gate the
+  first download behind an explicit acceptance and a link/notice, or the user-facing flow is
+  incomplete from a compliance standpoint.
+- The opt-in test downloads about 764 MB and needs roughly 1 GB free (the engine adds a 64 MiB
+  preflight margin per remaining file). It is unsuitable for CI and must never run in the default
+  suite; a developer without bandwidth/disk must leave it skipped.
+- The real test uses `runBlocking` or an extended real-time `runTest`; virtual-time test helpers and
+  short default timeouts must not be used, or the download will be cut off.
 - No WorkManager/foreground service: a caller must keep the coroutine alive. Process death is handled
   by the `.part` file and Range resume on the next call, but background progress while the app is
   gone is a later slice.
@@ -546,31 +802,51 @@ Run from the repo root with Git Bash, redirect Gradle output to a log, and use a
   which may have less free space.
 - Checksum mismatch does not auto-retry; a user-triggered retry starts from zero because the bad
   partial is deleted.
+- A developer-sideloaded `embeddinggemma-300m.task` is not migrated or deleted by this extension.
+  The new pin downloads the `.tflite` file separately; the old file is orphaned until manually
+  removed. Do not treat an old `.task` row/file as the current embedding pack.
 - No UI means the user cannot start the download in this slice; `ai-readiness-states` owns the
-  trigger, progress presentation, retry, and readiness state machine.
+  trigger, progress presentation, retry, license acceptance, and readiness state machine.
+- Open question: should `TASK` remain in `ModelPackFormat` indefinitely for old persisted rows? This
+  spec keeps it to avoid `valueOf` failures on historical rows and because a test fixture still uses
+  it; removing it would need a migration or tolerant mapper and is out of scope.
 
 ## Validator Checklist
 
-- [ ] The complete engine exists: HTTPS request, progress, Range resume, partial file, retry/backoff,
-      storage preflight, streaming SHA-256, atomic verify-before-install, and cancellation.
-- [ ] Progress, resume, checksum mismatch, retry, preflight, unconfigured-manifest, and cancellation
-      are covered by deterministic JVM tests with a fake HTTP client; no real network/model is used.
-- [ ] The pinned manifest is injectable; `PinnedModelPacks.PRODUCTION` is the single documented
-      constant, is blank/fail-closed, and no invented URL or SHA-256 is shipped.
-- [ ] `ModelPackRepository`/entity are unchanged; only `upsert` is used; `default.json` is unchanged.
-- [ ] `android.permission.INTERNET` is reintroduced exactly once and only for the download;
+- [ ] The complete engine still exists and its behavior is unchanged: HTTPS request, progress, Range
+      resume, partial file, retry/backoff, storage preflight, streaming SHA-256, atomic
+      verify-before-install, and cancellation.
+- [ ] Deterministic fake-HTTP tests cover progress, resume, checksum mismatch, retry, preflight,
+      synthetic unconfigured entries, and cancellation; the default run performs no real download.
+- [ ] `PinnedModelPacks.PRODUCTION` is the single documented constant, both entries are fully
+      configured with the exact `model-packs-v1` sizes/SHA-256/URLs, the embedding entry is `TFLITE`
+      with the real `.tflite` name, and the KDoc records the immutable-release/tag rule.
+- [ ] `PinnedModelPacksTest` has no blank-production assertion and keeps synthetic fail-closed
+      validation coverage.
+- [ ] `model-packs/NOTICE.txt` contains the required Gemma sentence verbatim, `GEMMA_TERMS.md` is
+      present, and the license-acceptance handoff for `ai-readiness-states` is documented.
+- [ ] `RealModelPackDownloadTest` is skipped unless `THOUGHTS_MODEL_REAL_DOWNLOAD=1`; the opt-in run
+      proves exact size/SHA-256/`INSTALLED` for both hosted packs and cleans up.
+- [ ] `ModelPackRepository`/entity are unchanged; only `upsert` is used; `default.json` is unchanged
+      and `TASK` remains readable.
+- [ ] `android.permission.INTERNET` is present exactly once and only for the download;
       `transport-backend-cct` is absent with command evidence; no broad storage permission is added.
 - [ ] No UI, readiness state, Settings entry, strings, navigation, LLM/MediaPipe load, inference,
-      prompt, transform, or model update check was added.
+      prompt, transform, dependency, or model update check was added; no new runtime network path
+      exists outside the download.
 - [ ] Notes remain unaffected: no startup injection, no background worker, and failures confined to
       the download status/ModelPack row.
 - [ ] Durable docs and `feature_list.json`/`PROGRESS.md` evidence are updated; status is `passing`,
-      not `accepted`.
+      not `accepted`; one local Conventional Commit, no push/branch/PR.
 
 ## Implementation Notes
 
+### Historical implementation (original slice, 2026-11-09)
+
 Implemented on branch `feature/model-pack-download` from base `f27870d` with an uncommitted working
-tree (implementer session; no commit, no push, no acceptance).
+tree (implementer session; no commit, no push, no acceptance). This section is the original accepted
+slice; where it says the production pins are blank or the embedding file is `.task`, the extension
+below supersedes it.
 
 - Deliverables: `domain/download/ModelPackHttpClient`, `domain/model/PinnedModelPack` +
   `ModelPackDownloadStatus`/`ModelPackDownloadFailure`, `ai/download/{PinnedModelPacks,ContentRange,
@@ -601,14 +877,77 @@ tree (implementer session; no commit, no push, no acceptance).
   resolves it through `forContext(context)`), which gives the JVM tests a temp-directory seam without
   Robolectric. Tests use a small delegating `SpaceLimitedFileStore` inside the test file to force the
   preflight path. No OkHttp/Ktor/MockWebServer or other dependency was added.
-- The production manifest intentionally remains blank: both `PinnedModelPacks.PRODUCTION` entries
-  have `sourceUrl = ""`, `sha256 = ""`, `sizeBytes = 0` and therefore validate as blank (not
-  configured). `PinnedModelPacksTest` asserts the constant is never partial, and `download` returns
-  `NotConfigured` with zero requests. No URL or digest was invented.
+- The original production manifest was intentionally blank: both `PinnedModelPacks.PRODUCTION`
+  entries had `sourceUrl = ""`, `sha256 = ""`, `sizeBytes = 0`, and `download` returned
+  `NotConfigured` with zero requests. This is superseded by the extension: the current constant must
+  be fully pinned and the old blank-production assertions must be removed.
 - The CCT exclusion is the narrow `transport-backend-cct` module exclusion; the whole group was not
   excluded and `transport-runtime` remains available.
 
-Release checklist for the single constant: fill `sourceUrl` with the verified project-controlled
-HTTPS URL, `sha256` with the lowercase 64-hex digest of the exact hosted bytes, and `sizeBytes` with
-the exact byte length for each role; re-download once and re-hash to confirm; never commit an
-unverified or placeholder URL.
+### Extension implementation notes (implementer, working tree at `b760908` + uncommitted changes)
+
+No branch, issue, PR, commit, or push was created. Scope stayed inside the extension: engine,
+repository, entity, UI, navigation, strings, dependencies, `INTERNET`, and the datatransport
+exclusion are unchanged.
+
+- Format/manifest change: `ModelPackFormat` is now `LITERTLM`, `TFLITE`, `TASK`. `TASK` stays for
+  historical rows (`ModelPackMapper.valueOf`) and test fixtures. `ModelPackEntity.format` remains a
+  `String` defaulting to `LITERTLM`, so `app/objectbox-models/default.json` is byte-identical. Both
+  `PinnedModelPacks.PRODUCTION` entries are fully pinned exactly as in Acceptance Scenario 12; the
+  embedding entry uses `TFLITE` and `embeddinggemma-300M_seq512_mixed-precision.tflite`. The
+  release-blocker KDoc was replaced with the immutable `model-packs-v1`/new-tag rule; the
+  `PinnedModelPack`/`hasBlankPin`/`validationError` KDoc now describes blank pins as a synthetic
+  fail-closed shape. No exhaustive `when` over `ModelPackFormat` exists; compilation proves it.
+- `PinnedModelPacksTest` result: 8 tests pass. `productionHasExactlyOneEntryPerRole`,
+  `productionEntriesAreFullyConfigured` (not blank, `isConfigured`, HTTPS prefix, safe names,
+  lowercase 64-hex digest, positive size, `Gemma Terms of Use`),
+  `productionMatchesTheVerifiedModelPacksV1Release` (exact runtime/format/version/fileName/size/SHA-256/URL
+  for both roles), and `productionEmbeddingUsesTheRealTfliteArtifactAndLlmKeepsLitertlm` replace the
+  old blank-production assertions. Synthetic coverage remains: blank valid-but-not-configured,
+  fully configured synthetic valid, six partial combinations rejected, and invalid HTTP/file URL,
+  uppercase/short/long SHA-256, zero/negative size, blank version, and traversal/unsafe names
+  rejected. No test asserts that production is blank.
+- Notice artifacts: `model-packs/NOTICE.txt` (627 bytes) contains verbatim
+  `Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms`
+  plus source attribution and the trademark line; `model-packs/GEMMA_TERMS.md` is present (10,373
+  bytes). Both are repository-root files only; nothing is packaged in the APK. `ai-readiness-states`
+  must still show acceptance plus the notice/link before the first download.
+- Hosted-file re-confirmation: the cached copies
+  (`C:\Users\JP\AppData\Local\Temp\opencode\thoughts-models\`) re-hashed to
+  `1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be` (584,417,280 bytes) and
+  `ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a` (179,132,472 bytes), matching
+  the pins. The opt-in run below re-downloaded both hosted URLs and matched again.
+- Default suite: `./init.sh` -> `BUILD SUCCESSFUL in 39s`, `Baseline verification passed.`.
+  `bash scripts/gw.sh :app:testDebugUnitTest --rerun` -> `BUILD SUCCESSFUL in 27s`; 29 suites / 199
+  tests / 0 failures / 0 errors / 1 skipped. The single skip is   `RealModelPackDownloadTest` with
+  `AssumptionViolatedException: Set THOUGHTS_MODEL_REAL_DOWNLOAD=1 ...`; no temp directory or model
+  download was created (0.004 s). A final rerun after the documentation edits was also green
+  (`BUILD SUCCESSFUL in 14s`) with the same 29 suites / 199 tests / 0 failures / 0 errors / 1 skipped,
+  `PinnedModelPacksTest` 8 tests, and the opt-in test skipped in 0.003 s.
+- Opt-in suite: `THOUGHTS_MODEL_REAL_DOWNLOAD=1 bash scripts/gw.sh :app:testDebugUnitTest --rerun
+  --tests com.thoughts.app.ai.download.RealModelPackDownloadTest` (1800 s shell timeout, log
+  `build/real-download.log`) -> `BUILD SUCCESSFUL in 47s`, 1 test / 0 skipped / 0 failures (test time
+  34.1 s). Emitted evidence:
+  `REAL_DOWNLOAD role=LLM bytes=584417280 sha256=1325ae36...bba98be progressEvents=36125 first=0
+  last=584417280 attempts=[1] state=INSTALLED` and
+  `REAL_DOWNLOAD role=EMBEDDING bytes=179132472 sha256=ad09e815...32e121a progressEvents=11080
+  first=0 last=179132472 attempts=[1] state=INSTALLED`. Progress was non-decreasing for both roles,
+  reached the pinned size, and each final SHA-256 matched the pin. The test deletes both files and
+  the temp directory in `finally`; no `thoughts-real-model-download*` directory remains. One real
+  attempt per file; no transient retry was needed. (Progress events exceed size/64 KiB because
+  `InputStream.read` may return less than the 64 KiB buffer per chunk; progress is emitted per read.)
+- Regression evidence: `:app:dependencyInsight --dependency transport-backend-cct --configuration
+  debugRuntimeClasspath` -> `No dependencies matching given input were found`; `git diff --exit-code
+  -- app/objectbox-models/default.json` -> exit 0; `git diff --check` -> exit 0 (only Git's
+  LF-to-CRLF notices). No manifest, build, permission, dependency, note, UI, navigation, string, or
+  screenshot source changed.
+- Durable docs updated: `ARCHITECTURE.md` (configured pins, `TFLITE`, notice handoff, default-suite
+  no-socket vs opt-in socket test), `docs/domain-model.md` (`TFLITE`, configured production pins,
+  synthetic fail-closed rule, acceptance handoff), `docs/technical-discovery.md` (real `.tflite`
+  artifact/size, configured pins, hosting decision, opt-in test, default-suite no-network rule) and
+  `docs/risks-and-open-questions.md` (hosting/terms/NOTICE resolved, blank-pin blocker removed,
+  ObjectBox license kept as its own blocker, third-party redistribution risk, research tasks 7/14).
+  `feature_list.json` is `passing` with the evidence above; `accepted` is left to the
+  validator/orchestrator.
+- Deviations: none in behavior. The only notable observation is the read-size progress granularity
+  above; the engine, API, and persisted schema are untouched.

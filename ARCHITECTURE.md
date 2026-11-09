@@ -252,18 +252,27 @@ directly.
   housekeeping can still delete stale local files (an oversized partial or an unverified leftover
   final), and the models directory is created lazily. The persisted `ModelPack` row keeps the pinned
   metadata and state only.
-- `PinnedModelPacks.PRODUCTION` is the single production manifest constant, one entry per role.
-  `sourceUrl`, `sha256`, and `sizeBytes` are blank/zero until verified release values exist;
-  validation is fail-closed and rejects partial pins, non-HTTPS URLs, non-lowercase-64-hex digests,
-  non-positive sizes, blank versions, and unsafe file names. No remote manifest fetch, update check,
-  or version negotiation exists.
+- `PinnedModelPacks.PRODUCTION` is the single production manifest constant, one entry per role. Both
+  entries are fully pinned to the public GitHub Release `model-packs-v1` in
+  `Juan-P-L/Thoughts-model-packs`: the LLM pack is `gemma3-1b-it-int4.litertlm` (`LITERTLM`,
+  584,417,280 bytes) and the embedding pack is `embeddinggemma-300M_seq512_mixed-precision.tflite`
+  (`TFLITE`, 179,132,472 bytes), each with its lowercase SHA-256. The release assets are immutable for
+  these pins; changing a pin requires a new release tag plus a fresh size/SHA-256 verification. Blank
+  pins remain only a synthetic test shape. Validation is fail-closed and rejects partial pins,
+  non-HTTPS URLs, non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file
+  names. No remote manifest fetch, update check, or version negotiation exists.
+- `ModelPackFormat` keeps `LITERTLM` and `TASK` and adds `TFLITE`. Enums are persisted by name in a
+  string column, so `TASK` rows stay readable and no schema change is needed.
+- `model-packs/NOTICE.txt` ships the verbatim Gemma notice and `model-packs/GEMMA_TERMS.md` the terms;
+  models and notices are not packaged in the APK. `ai-readiness-states` must show license acceptance
+  plus a notice/link before the first download; this slice adds no license UI.
 - The engine is not injected at startup and no UI calls it. `ai-readiness-states` owns the setup UI,
-  progress presentation, retry action, and readiness state machine. The later model loader must trust
-  an `INSTALLED` row written by this engine or call `verifyInstalled(role)`; it must never load a
-  mismatched file.
-- `HttpURLConnectionModelPackHttpClient` is intentionally not exercised with a real socket in unit
-  tests; `FakeModelPackHttpClient` is the deterministic seam for progress, resume, retry, and
-  corruption cases.
+  progress presentation, retry action, license acceptance, and readiness state machine. The later
+  model loader must trust an `INSTALLED` row written by this engine or call `verifyInstalled(role)`;
+  it must never load a mismatched file.
+- `HttpURLConnectionModelPackHttpClient` is not exercised by the default unit suite;
+  `FakeModelPackHttpClient` is the deterministic seam for progress, resume, retry, and corruption
+  cases. The opt-in `RealModelPackDownloadTest` is the only test that opens a socket.
 
 ## Persistence Layer
 
@@ -383,7 +392,11 @@ directly.
   unconfigured manifest, already-installed/adoption, `verifyInstalled`), `DownloadProtocolTest`
   (Range/Content-Range/status classification), `FileModelPackFileStoreTest` (append/truncate,
   SHA-256 vectors, atomic install, safe names), `PinnedModelPacksTest`, and the real-ObjectBox
-  `ModelPackDownloadPersistenceTest`. No test opens a socket, loads a model, or needs a device.
+  `ModelPackDownloadPersistenceTest`. The default suite opens no socket, loads no model, and needs no
+  device. The environment-gated `RealModelPackDownloadTest` (`THOUGHTS_MODEL_REAL_DOWNLOAD=1`) is the
+  sole exception: it downloads the two hosted `model-packs-v1` artifacts to a temporary directory,
+  asserts exact size/SHA-256/`INSTALLED` with monotonic progress, deletes the files, and is skipped
+  (never downloading) without the variable.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
   `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry;
   `TagManagementTest` covers UI tag add/remove, case-insensitive resolution, one/two-tag AND
