@@ -17,6 +17,11 @@
     <string name="notes_no_matches_title">No notes match these tags</string>
     <string name="notes_no_matches_body">Try another combination or clear the filters.</string>
     <string name="notes_clear_filters">Clear filters</string>
+    <string name="notes_search_hint">Search notes</string>
+    <string name="notes_search_clear">Clear search</string>
+    <string name="notes_search_no_matches_title">No notes found</string>
+    <string name="notes_search_no_matches_body">No notes match “%1$s”. Try another search.</string>
+    <string name="notes_search_no_matches_filtered_body">No notes match “%1$s”. Try another search or clear the filters.</string>
     <string name="notes_more_tags">+%1$d</string>
     <string name="notes_loading">Loading notes</string>
     <string name="note_untitled">Untitled</string>

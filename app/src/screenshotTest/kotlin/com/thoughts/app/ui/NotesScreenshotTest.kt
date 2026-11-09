@@ -145,6 +145,43 @@ fun NotesFilteredEmptyPreview() {
   )
 }
 
+@PreviewTest
+@Preview(
+  name = "notes-search-results",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun NotesSearchResultsPreview() {
+  NotesPreview(darkTheme = false, state = notesState(query = "coast"))
+}
+
+@PreviewTest
+@Preview(
+  name = "notes-search-results-dark",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+  uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun NotesSearchResultsDarkPreview() {
+  NotesPreview(darkTheme = true, state = notesState(query = "coast"))
+}
+
+@PreviewTest
+@Preview(
+  name = "notes-search-empty",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun NotesSearchEmptyPreview() {
+  NotesPreview(darkTheme = false, state = notesState(query = "unfindable"))
+}
+
 @Composable
 private fun NotesPreview(darkTheme: Boolean, state: NotesUiState) {
   ThoughtsTheme(darkTheme = darkTheme) {
@@ -163,19 +200,25 @@ private fun NotesPreview(darkTheme: Boolean, state: NotesUiState) {
   }
 }
 
-private fun notesState(selectedTagIds: Set<Long> = emptySet()): NotesUiState {
+private fun notesState(
+  selectedTagIds: Set<Long> = emptySet(),
+  query: String = "",
+): NotesUiState {
   val content: NoteListContent =
     buildNoteList(
       notes = fixtureNotes,
       tags = fixtureTags,
       links = fixtureLinks,
       selectedTagIds = selectedTagIds,
+      query = query,
     )
   return NotesUiState(
     notes = content.items,
     visibleNotes = content.visibleItems,
     filterTags = content.filterTags,
     selectedTagIds = content.effectiveSelectedTagIds,
+    searchQuery = content.searchQuery,
+    hasSearchTerms = content.hasSearchTerms,
     isLoading = false,
   )
 }

@@ -6,6 +6,7 @@ import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.domain.model.NoteTag
 import com.thoughts.app.domain.model.Tag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,6 +122,65 @@ class NoteListBuilderTest {
 
     assertTrue(content.items.single().tags.isEmpty())
     assertTrue(content.filterTags.isEmpty())
+  }
+
+  @Test
+  fun queryMatchesTitleAndBodyRanksTitleAheadAndCombinesWithTagSelection() {
+    val content =
+      buildNoteList(
+        notes =
+          listOf(
+            note(id = 10, title = "Coast trip", updatedAt = 1_000),
+            note(id = 11, title = "Weekend", updatedAt = 3_000).copy(bodyMarkdown = "Trip to the coast"),
+            note(id = 12, title = "Groceries", updatedAt = 2_000),
+          ),
+        tags = tags,
+        links = listOf(NoteTag(noteId = 11, tagId = work.id, createdAt = 1_000)),
+        selectedTagIds = emptySet(),
+        query = "coast trip",
+      )
+
+    assertEquals(listOf(10L, 11L), content.visibleItems.map { it.note.id })
+    assertEquals(
+      listOf(11L),
+      buildNoteList(
+        notes = content.items.map { it.note },
+        tags = tags,
+        links = listOf(NoteTag(noteId = 11, tagId = work.id, createdAt = 1_000)),
+        selectedTagIds = setOf(work.id),
+        query = "coast trip",
+      ).visibleItems.map { it.note.id },
+    )
+  }
+
+  @Test
+  fun partialTermMatchesAreExcludedAndTagTextIsNotSearchable() {
+    val partial = note(id = 10, title = "Coast", updatedAt = 3_000)
+    val splitAcrossFields =
+      note(id = 11, title = "Coast", updatedAt = 2_000).copy(bodyMarkdown = "Book the trip")
+    val tagOnly = note(id = 12, title = "Weekend", updatedAt = 1_000)
+    val tripTag = tag(id = 20, name = "Coast trip")
+
+    val content =
+      buildNoteList(
+        notes = listOf(partial, splitAcrossFields, tagOnly),
+        tags = tags + tripTag,
+        links = listOf(NoteTag(noteId = tagOnly.id, tagId = tripTag.id, createdAt = 1_000)),
+        selectedTagIds = emptySet(),
+        query = "coast trip",
+      )
+
+    assertEquals(listOf(splitAcrossFields.id), content.visibleItems.map { it.note.id })
+    assertTrue(content.hasSearchTerms)
+  }
+
+  @Test
+  fun punctuationOnlyQueryKeepsRepositoryOrderAndReportsNoSearchTerms() {
+    val content =
+      buildNoteList(notes, tags, links, selectedTagIds = emptySet(), query = "?!")
+
+    assertFalse(content.hasSearchTerms)
+    assertEquals(listOf(noteA.id, noteB.id, noteC.id), content.visibleItems.map { it.note.id })
   }
 
   @Test

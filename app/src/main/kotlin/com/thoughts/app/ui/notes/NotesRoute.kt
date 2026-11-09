@@ -24,6 +24,7 @@ fun NotesRoute(
     onDeleteNote = viewModel::deleteNote,
     onToggleTagFilter = viewModel::toggleTagFilter,
     onClearTagFilters = viewModel::clearTagFilters,
+    onSearchQueryChange = viewModel::setSearchQuery,
     onUndoDelete = viewModel::undoDelete,
     onPendingDeleteDismissed = viewModel::commitPendingDelete,
     modifier = modifier,

@@ -15,6 +15,11 @@
     <string name="notes_no_matches_title">Ninguna nota coincide con estas etiquetas</string>
     <string name="notes_no_matches_body">Prueba otra combinación o borra los filtros.</string>
     <string name="notes_clear_filters">Borrar filtros</string>
+    <string name="notes_search_hint">Buscar notas</string>
+    <string name="notes_search_clear">Borrar búsqueda</string>
+    <string name="notes_search_no_matches_title">No se encontraron notas</string>
+    <string name="notes_search_no_matches_body">Ninguna nota coincide con «%1$s». Prueba otra búsqueda.</string>
+    <string name="notes_search_no_matches_filtered_body">Ninguna nota coincide con «%1$s». Prueba otra búsqueda o borra los filtros.</string>
     <string name="notes_more_tags">+%1$d</string>
     <string name="notes_loading">Cargando notas</string>
     <string name="note_untitled">Sin título</string>

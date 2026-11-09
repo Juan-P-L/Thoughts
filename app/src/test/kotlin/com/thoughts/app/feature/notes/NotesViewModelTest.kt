@@ -312,6 +312,62 @@ class NotesViewModelTest {
     assertEquals(2, viewModel.uiState.value.visibleNotes.size)
   }
 
+  @Test
+  fun searchFiltersLiveNotesAndClearingQueryPreservesTagFilters() = runTest {
+    val title = repository.create(note(title = "Coast trip", updatedAt = 3_000))
+    val body = repository.create(note(title = "Weekend", updatedAt = 2_000).copy(bodyMarkdown = "Trip to the coast"))
+    val groceries = repository.create(note(title = "Groceries", updatedAt = 1_000))
+    val work = tagRepository.create(tag("Work"))
+    noteTagRepository.add(body.id, work.id, 1_000)
+
+    val viewModel = newViewModel()
+    advanceUntilIdle()
+    viewModel.setSearchQuery("coast trip")
+    advanceUntilIdle()
+    assertEquals(listOf(title.id, body.id), viewModel.uiState.value.visibleNotes.map { it.note.id })
+
+    viewModel.toggleTagFilter(work.id)
+    advanceUntilIdle()
+    assertEquals(listOf(body.id), viewModel.uiState.value.visibleNotes.map { it.note.id })
+
+    viewModel.setSearchQuery("")
+    advanceUntilIdle()
+    assertEquals(setOf(work.id), viewModel.uiState.value.selectedTagIds)
+    assertEquals(listOf(body.id), viewModel.uiState.value.visibleNotes.map { it.note.id })
+    assertTrue(groceries.id !in viewModel.uiState.value.visibleNotes.map { it.note.id })
+  }
+
+  @Test
+  fun searchResultsUpdateLiveWhenANoteIsCreatedWhileQueryAndTagSelectionStaySelected() = runTest {
+    val existing = repository.create(note(title = "Coast trip", updatedAt = 2_000))
+    val work = tagRepository.create(tag("Work"))
+    noteTagRepository.add(existing.id, work.id, 1_000)
+
+    val viewModel = newViewModel()
+    advanceUntilIdle()
+    viewModel.setSearchQuery("coast trip")
+    viewModel.toggleTagFilter(work.id)
+    advanceUntilIdle()
+    assertEquals(listOf(existing.id), viewModel.uiState.value.visibleNotes.map { it.note.id })
+
+    // A repository observation adds a matching note, but the tag filter still hides it.
+    val created = repository.create(note(title = "Coast trip plans", updatedAt = 3_000))
+    advanceUntilIdle()
+    assertEquals(listOf(existing.id), viewModel.uiState.value.visibleNotes.map { it.note.id })
+    assertEquals("coast trip", viewModel.uiState.value.searchQuery)
+    assertEquals(setOf(work.id), viewModel.uiState.value.selectedTagIds)
+
+    noteTagRepository.add(created.id, work.id, 1_000)
+    advanceUntilIdle()
+
+    assertEquals(
+      listOf(created.id, existing.id),
+      viewModel.uiState.value.visibleNotes.map { it.note.id },
+    )
+    assertEquals("coast trip", viewModel.uiState.value.searchQuery)
+    assertEquals(setOf(work.id), viewModel.uiState.value.selectedTagIds)
+  }
+
   private fun note(title: String, updatedAt: Long = 1_000): Note =
     Note(
       title = title,
