@@ -1,6 +1,7 @@
 package com.thoughts.app.ui.settings
 
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ fun BackupSettingsRoute(onBack: () -> Unit) {
         } catch (error: BackupFormatException) {
           operationStatus = BackupOperationStatus.Invalid
         } catch (error: Exception) {
+          Log.w("Backup", "Backup operation failed", error)
           operationStatus = BackupOperationStatus.Error
         } finally {
           busy = false

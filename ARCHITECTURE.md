@@ -122,6 +122,10 @@ directly.
   stale chunks/embeddings for restored notes, clears the disposable index manifest, and marks
   restored notes `NOT_INDEXED`. The next index feature can pick them up; no index worker exists yet.
   AI source title snapshots and excerpts are retained while chunk IDs are cleared.
+- A fresh store starts its ObjectBox ID sequence at 1, so import reserves the sequence with
+  disposable rows before writing archived IDs; same-device upserts keep their IDs and the
+  placeholders are removed in the same transaction. Archived IDs are capped at 1,000,000 to bound
+  that reservation work on untrusted input.
 - Settings launches SAF `CreateDocument` / `OpenDocument` contracts and passes the granted URI's
   stream to the repository. No broad storage permission is used. Note, tag and note-tag observers are
   explicitly invalidated after the import transaction commits.

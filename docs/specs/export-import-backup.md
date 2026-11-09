@@ -5,7 +5,7 @@
 - `id`: `export-import-backup`
 - `area`: `data`
 - `depends_on`: `note-editor-crud`, `tag-management-and-filtering`
-- `status`: `not_started`
+- `status`: `accepted`
 - `source`: `feature_list.json`
 
 ## Relevant Skills

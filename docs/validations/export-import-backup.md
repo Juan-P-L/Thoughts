@@ -6,6 +6,7 @@
 - Spec: `docs/specs/export-import-backup.md`
 - Validated on: 2026-11-09 (independent feature-validator subagent, two passes)
 - Verdict: **accept** (second pass; first pass returned `revise`)
+- Post-acceptance fix: 2026-11-09 import-on-fresh-install defect; independent revalidation returned `accept`
 
 ## Pass history
 
@@ -103,7 +104,8 @@ No blocking security findings.
   64 MiB decompressed bound, strict JSON with unknown keys rejected, schema-version check,
   unique positive IDs, enum checks, and relationship validation before any write.
 - Import runs in one `callInTx`; invalid input and uniqueness conflicts roll back.
-- Errors are generic and localized; note content and internal details are not logged.
+- Errors are generic and localized; unexpected exceptions are logged locally with `Log.w("Backup", ...)`
+  for diagnosis and are not expected to contain note content, excerpts, or archive payloads.
 - The archive is intentionally a plaintext user-managed ZIP; encryption and sync are explicit
   non-goals documented in `docs/risks-and-open-questions.md`. No secrets, credentials, telemetry,
   network calls, or new dependencies were added.
@@ -116,3 +118,62 @@ shipped archive contract, SAF boundary, observer invalidation, `NOT_INDEXED` beh
 cleanup and residual risks consistently with the code. `AGENTS.md` and `CONSTRAINTS.md` correctly
 needed no change. No `init.sh` change was needed; the repository remains restartable from
 `./init.sh`.
+
+## Post-acceptance fix: import on a fresh install (2026-11-09)
+
+After PR #9 merged into `main`, the user reported that importing a backup did not work. The
+orchestrator reproduced it on `emulator-5554` with a cleared app install and a valid 347-byte
+archive (two notes, one tag, one link) opened through the SAF picker: the UI showed the generic
+failure message, and logcat showed:
+
+```
+E/BackupRepro: java.lang.IllegalArgumentException: ID is higher or equal to internal ID sequence: 1 (vs. 1). Use ID 0 (zero) to insert new objects.
+  at io.objectbox.Cursor.collect313311(Native Method)
+  at com.thoughts.app.data.objectbox.entity.TagEntityCursor.put(TagEntityCursor.java:52)
+  at io.objectbox.Box.put(Box.java:373)
+  at com.thoughts.app.data.backup.ObjectBoxBackupRepository.restore(ObjectBoxBackupRepository.kt:176)
+```
+
+Concretely: `ObjectBoxBackupRepository.restore` upserts rows with their archived IDs. ObjectBox
+only accepts an explicit ID below the store's current maximum; a fresh install starts with an
+empty store, so the first archived ID is rejected before any record is written. The existing tests
+always seeded data first, so they never exercised a fresh-install restore.
+
+Fix: before the upsert, seed disposable rows until ObjectBox's internal sequence has passed every
+incoming ID, then delete them. Explicit-ID writes then succeed while preserving same-device ID
+semantics. The generic Settings error path now logs the unexpected exception with
+`Log.w("Backup", ...)` for diagnosability. New regression tests
+`importIntoEmptyStoreRestoresNotesTagsAndLinks` and
+`importIntoEmptyStoreRestoresAiProvenanceWithOriginalIds` fail with `IllegalArgumentException`
+without the fix and pass with it.
+
+Recorded evidence for the fix (independent revalidation returned `accept`):
+
+- `bash scripts/gw.sh :app:testDebugUnitTest --rerun` — 16 suites / 100 tests / 0 failures /
+  0 errors / 0 skipped.
+- `bash scripts/gw.sh :app:connectedDebugAndroidTest` — 16 tests / 0 failures / 0 errors on
+  `Thoughts_Test(AVD) - 17`.
+- `:app:assembleDebug` BUILD SUCCESSFUL; fresh-install device import via the SAF picker showed
+  `Restored 2 notes and 1 tag.` and both notes plus the `Work` tag in the Notes list.
+- `app/objectbox-models/default.json` content is unchanged; no permission, dependency,
+  archive-format or backup-policy change.
+
+### Independent revalidation of the fix
+
+The independent feature-validator returned **accept** for the defect fix. It loaded the spec,
+harness, validation references and the diff; reran `./scripts/gw.sh :app:testDebugUnitTest` in the
+worktree (focused backup suite 13/13, full suite 100 tests / 0 failures), reproduced the original
+failure without the fix with the exact `IllegalArgumentException` on `restore`, and inspected the
+fresh connected XML (16 tests / 0 failures / 0 errors) and the recorded SAF smoke evidence. It found
+no Critical or High issues and one non-blocking Medium hardening item: the reservation loop was
+unbounded by archived IDs.
+
+Applied after acceptance: archived IDs are capped at `1_000_000` in `validate()`, so a tampered
+archive fails before any mutation instead of reserving an extreme sequence; a regression test
+(`outOfRangeArchivedIdIsRejectedWithoutChangingTheLibrary`) covers it and `ARCHITECTURE.md` and
+`docs/risks-and-open-questions.md` document the cap. The two Low documentation items (stale
+"internal details are not logged" sentence and the uncommitted handoff state) were also resolved.
+Post-hardening re-run in the same worktree: focused backup suite 14 tests / 0 failures,
+`:app:testDebugUnitTest --rerun` 16 suites / 101 tests / 0 failures / 0 errors,
+`:app:connectedDebugAndroidTest` 16 tests / 0 failures / 0 errors, and `./init.sh` printed
+`Baseline verification passed.`
