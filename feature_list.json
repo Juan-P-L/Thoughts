@@ -205,7 +205,7 @@
     "depends_on": [
       "app-navigation-shell"
     ],
-    "status": "accepted",
+    "status": "in_progress",
     "verification": [
       "Mock HTTP tests cover progress, resume, checksum mismatch, and retry.",
       "Storage preflight blocks an unsafe download.",
