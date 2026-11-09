@@ -29,7 +29,7 @@ import com.thoughts.app.feature.notes.NotesViewModel
 import com.thoughts.app.ui.askai.AskAiScreen
 import com.thoughts.app.ui.notes.NoteEditorRoute
 import com.thoughts.app.ui.notes.NotesRoute
-import com.thoughts.app.ui.settings.SettingsScreen
+import com.thoughts.app.ui.settings.BackupSettingsRoute
 import com.thoughts.app.ui.shell.AppBottomBar
 import com.thoughts.app.ui.shell.TopLevelRoutes
 import com.thoughts.app.ui.transform.TransformPromptPlaceholderScreen
@@ -97,7 +97,7 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
               TransformScreen(onContinue = { navigator.push(TransformPrompt) })
             }
             entry<AskAi> { AskAiScreen() }
-            entry<Settings> { SettingsScreen(onBack = navigator::goBack) }
+            entry<Settings> { BackupSettingsRoute(onBack = navigator::goBack) }
             entry<NoteEditor> { key ->
               val viewModel: NoteEditorViewModel =
                 viewModel(

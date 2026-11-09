@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
  * window, and [purge] removes the row plus the index data that belongs to it.
  */
 interface NoteRepository {
+  /** Notifies active-note observers after a transactional write performed by a sibling repository. */
+  fun notifyExternalWrite() {}
+
   suspend fun create(note: Note): Note
 
   suspend fun update(note: Note): Note

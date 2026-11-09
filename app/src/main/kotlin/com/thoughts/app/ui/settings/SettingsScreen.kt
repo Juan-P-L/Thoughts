@@ -2,6 +2,8 @@ package com.thoughts.app.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,6 +17,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -45,7 +48,14 @@ private val SettingsSections =
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+  onExportBackup: () -> Unit = {},
+  onImportBackup: () -> Unit = {},
+  backupBusy: Boolean = false,
+  backupMessage: String? = null,
+) {
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("settings_screen"),
     topBar = {
@@ -79,16 +89,47 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         )
       }
       items(SettingsSections) { section ->
-        ListItem(
-          headlineContent = { Text(text = stringResource(section.titleRes)) },
-          supportingContent = {
-            Text(
-              text = stringResource(section.descriptionRes),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (section.titleRes == R.string.settings_section_data) {
+          Column {
+            ListItem(
+              headlineContent = { Text(text = stringResource(section.titleRes)) },
+              supportingContent = {
+                Text(
+                  text = stringResource(section.descriptionRes),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              },
             )
-          },
-        )
+            Row(modifier = Modifier.padding(horizontal = 16.dp)) {
+              TextButton(onClick = onExportBackup, enabled = !backupBusy) {
+                Text(stringResource(R.string.backup_export))
+              }
+              TextButton(onClick = onImportBackup, enabled = !backupBusy) {
+                Text(stringResource(R.string.backup_import))
+              }
+            }
+            if (backupBusy || backupMessage != null) {
+              Text(
+                text = backupMessage.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("backup_status_message"),
+              )
+            }
+          }
+        } else {
+          ListItem(
+            headlineContent = { Text(text = stringResource(section.titleRes)) },
+            supportingContent = {
+              Text(
+                text = stringResource(section.descriptionRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            },
+          )
+        }
         HorizontalDivider()
       }
     }

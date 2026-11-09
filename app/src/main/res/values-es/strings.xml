@@ -62,6 +62,24 @@
     <string name="settings_section_index_body">Reindexa tus notas y revisa el estado de la indexación.</string>
     <string name="settings_section_data">Datos</string>
     <string name="settings_section_data_body">Exporta o importa una copia de seguridad y revisa el uso de almacenamiento.</string>
+    <string name="backup_export">Exportar copia</string>
+    <string name="backup_import">Importar copia</string>
+    <string name="backup_exporting">Creando copia…</string>
+    <string name="backup_importing">Restaurando copia…</string>
+    <string name="backup_export_success">Copia guardada.</string>
+    <string name="backup_import_success">Se restauraron %1$s y %2$s.</string>
+    <string name="backup_invalid">La copia no es válida o usa un formato no compatible. Elige un ZIP de copia de Thoughts válido.</string>
+    <string name="backup_operation_error">No se pudo completar la operación. Comprueba el archivo o la ubicación e inténtalo de nuevo.</string>
+    <plurals name="backup_import_notes">
+        <item quantity="one">%d nota</item>
+        <item quantity="many">%d notas</item>
+        <item quantity="other">%d notas</item>
+    </plurals>
+    <plurals name="backup_import_tags">
+        <item quantity="one">%d etiqueta</item>
+        <item quantity="many">%d etiquetas</item>
+        <item quantity="other">%d etiquetas</item>
+    </plurals>
     <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_section_appearance_body">El tema sigue al sistema. El color dinámico permanece desactivado en el MVP.</string>
     <string name="settings_section_about">Acerca de y licencias</string>
