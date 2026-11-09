@@ -45,9 +45,23 @@
 
     <!-- Transform -->
     <string name="transform_title">Transform</string>
-    <string name="transform_headline">Turn notes into something new</string>
-    <string name="transform_body">Choose notes and a preset to summarize, pull out key insights, or draft a new note. Everything is processed on this device.</string>
-    <string name="transform_continue">Continue</string>
+    <string name="transform_presets_label">Preset</string>
+    <string name="transform_preset_summarize">Summarize</string>
+    <string name="transform_preset_key_insights">Key insights</string>
+    <string name="transform_preset_action_items">Action items</string>
+    <string name="transform_preset_timeline">Timeline</string>
+    <string name="transform_preset_generate_note">Generate note</string>
+    <string name="transform_select_all">Select all</string>
+    <string name="transform_deselect_all">Deselect all</string>
+    <string name="transform_action">Transform (%1$d)</string>
+    <string name="transform_on_device">On-device</string>
+    <string name="transform_empty_title">No notes to transform</string>
+    <string name="transform_empty_body">Create a note first, then come back to choose it.</string>
+    <string name="transform_loading">Loading notes</string>
+    <plurals name="transform_selected_count">
+        <item quantity="one">%d note selected</item>
+        <item quantity="other">%d notes selected</item>
+    </plurals>
 
     <!-- Ask AI -->
     <string name="ask_ai_title">Ask AI</string>
@@ -116,7 +130,8 @@
 
     <!-- Nested placeholders -->
     <string name="transform_prompt_title">Transform prompt</string>
-    <string name="transform_prompt_body">Presets, prompts, and the generated preview arrive in a later feature.</string>
+    <string name="transform_prompt_preset">Preset: %1$s</string>
+    <string name="transform_prompt_body">The prompt and generated preview arrive in later AI features.</string>
 
     <!-- Shared actions -->
     <string name="action_back">Back</string>
