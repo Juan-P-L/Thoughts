@@ -1,0 +1,34 @@
+package com.thoughts.app.feature.ai
+
+import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.repository.IndexManifestRepository
+import com.thoughts.app.domain.repository.ModelPackRepository
+import com.thoughts.app.domain.setup.AiEngineWarmup
+import com.thoughts.app.domain.setup.LicenseAcceptanceStore
+import com.thoughts.app.domain.setup.ModelSetup
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+/**
+ * Exposes the AI setup ports to the Navigation 3 shell without adding `hilt-navigation-compose`.
+ *
+ * Every member is a domain type or the compiled `PinnedModelPack` list, so the `feature` package
+ * never reaches into `ai` or `data`. The shell resolves this entry point once and passes the values
+ * into each entry's `AiSetupViewModel.Factory`.
+ */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface AiEntryPoint {
+  fun modelPackRepository(): ModelPackRepository
+
+  fun indexManifestRepository(): IndexManifestRepository
+
+  fun licenseAcceptanceStore(): LicenseAcceptanceStore
+
+  fun modelSetup(): ModelSetup
+
+  fun aiEngineWarmup(): AiEngineWarmup
+
+  fun pinnedModelPacks(): List<PinnedModelPack>
+}

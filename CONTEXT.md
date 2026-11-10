@@ -63,7 +63,7 @@ A versioned, downloadable bundle containing one on-device model file plus metada
 The lifecycle state of a model pack: absent, downloading, verifying, installed, corrupt, or failed.
 
 ### AI Readiness
-The app state that describes whether AI actions can run: notes-only, ready, or degraded. AI actions are disabled unless both model packs are installed and the index is usable.
+The capability-aware application state derived from the model-pack rows and the index. Product-level states are notes-only, degraded, and ready. Readiness is per capability: `Transform` needs the installed language pack only; `Ask AI` needs the installed language pack and embedding pack plus a usable index (a non-blank embedding model id and a positive HNSW version). The product state is `Ready` only when every capability is ready, so it is unreachable in production until `embedding-pipeline` seeds the index markers. AI controls are disabled with a setup call to action while their capability is not ready.
 
 ### Index
 The local search structures derived from notes: chunks, embeddings, lexical metadata, and the HNSW vector index. The index is disposable and can be rebuilt from notes.
@@ -73,6 +73,12 @@ The per-note or global state of the search index: not indexed, stale, indexing, 
 
 ### Reference Device
 The physical device used for performance and acceptance validation: Xiaomi Redmi Note 8 Pro with 6 GB RAM. Development and automated tests run on the emulator.
+
+### Engine Warm-Up
+The transient, process-scoped state of the on-device engine handshake before the first AI action: `Cold`, `Warming`, `Warm`, or `Failed` (`NotInstalled` or `StalePack`). It is not persisted and disappears on process restart. The handshake validates that each required installed pack row matches its compiled pin; it does not load model bytes in the current slice, but the same visible contract is kept for the future loader.
+
+### License Acceptance
+The local record that the user accepted the Gemma Terms of Use before the first model download. It is stored in a DataStore preference, required by both the setup UI and the setup ViewModel, and cleared only by uninstall or clearing app data.
 
 ### Notes-Only Mode
 The app state in which note capture, editing, tags, search, export, and import work fully, but AI actions are unavailable because a model pack is missing or invalid.

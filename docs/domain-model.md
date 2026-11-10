@@ -23,7 +23,7 @@ The vector representation of a Chunk for a specific embedding model. Fields: `ch
 A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `runtime` (`LITERT_LM` or `MEDIAPIPE_TEXT`), `format` (`LITERTLM`, `TFLITE`, or legacy `TASK`), `version`, `fileName`, `sizeBytes`, `sha256`, `sourceUrl`, `license`, `installedAt`, `state`. Production ships one `LITERTLM` LLM pack and one `TFLITE` embedding pack; `TASK` remains readable for historical rows and test fixtures.
 
 ### AI Readiness
-The product-level state derived from model packs and the index: `NOTES_ONLY`, `READY`, or `DEGRADED`.
+The capability-aware state derived from the model-pack rows and the index. Product-level states are `NOTES_ONLY`, `DEGRADED`, and `READY`; each capability (`TRANSFORM`, `ASK`) has its own `isReady` flag and ordered blockers (`LANGUAGE_PACK`, `EMBEDDING_PACK`, `INDEX`).
 
 ### AI Job
 One user-triggered AI operation. Fields: `id`, `action` (`SUMMARIZE`, `PRESET`, `GENERATE`, `ASK`), `scope` (`SELECTION` or `LIBRARY`), `sourceNoteIds`, `presetId`, `userPrompt`, `llmModelVersion`, `embeddingModelVersion`, `promptTemplateVersion`, `createdAt`, `state`, `error`. The Transform picker does not create a job; it hands the ephemeral selected ids and preset id to the later AI feature, which snapshots them into this model.
@@ -99,11 +99,12 @@ Rules:
 - `FAILED`: download or install failed; retry is available.
 
 Rules:
-- AI Readiness is `READY` only when both the LLM and embedding packs are `INSTALLED` and the index is usable.
-- `NOTES_ONLY` applies when no usable pack is installed. `DEGRADED` applies when at least one pack is installed but AI cannot run, for example because the embedding pack is corrupt or the index failed.
+- Only an `INSTALLED` pack row is usable. `ABSENT`, `CORRUPT`, and `FAILED` rows are not. The first row per role wins; a missing row and an unknown role are tolerated.
+- Transform readiness is exactly the language pack being usable. It never depends on the embedding pack or the index. Ask readiness requires both packs to be usable and a usable index: the manifest exists with a non-blank `embeddingModelId` and `hnswIndexVersion > 0`.
+- `NOTES_ONLY` applies when no usable pack is installed. `DEGRADED` applies when at least one pack is installed but not every capability is ready. `READY` applies only when both capabilities are ready.
 - Replacing the LLM pack does not require reindexing. Replacing the embedding pack does.
-- The app never loads a pack whose size or SHA-256 does not match the manifest.
-- Before the first download, the setup UI must show the Gemma notice (`model-packs/NOTICE.txt`) and terms (`model-packs/GEMMA_TERMS.md`) plus an explicit acceptance; `model-pack-download` ships the artifacts only, and `ai-readiness-states` owns the acceptance UI.
+- The app never loads a pack whose size or SHA-256 does not match the manifest. The engine warm-up handshake compares every installed row field against the compiled pin before the future loader may use it.
+- Before the first download, the setup screen shows the verbatim Gemma notice sentence, a link to the Gemma Terms of Use, and an explicit acceptance checkbox. Acceptance is persisted locally before the session starts; checking the box alone persists nothing. The notice and terms files also live in `model-packs/`.
 - The pinned manifest is compile-time; there is no remote manifest fetch, update check, or version negotiation. Production pins are verified against the immutable `model-packs-v1` release: each role's `sourceUrl`, `sha256`, and `sizeBytes` are filled with the hosted release values. A synthetic blank or partially pinned entry fails closed as `NotConfigured`, sends no request, and writes no row; production being configured does not weaken that validation. Changing a pin is a release action that needs a new release tag and a fresh size/SHA-256 check.
 - Downloads land in app-private `models/<fileName>.part`; `models/<fileName>` is created only after the exact byte length and lowercase SHA-256 match. The partial length is the resume source of truth. Resume sends `Range: bytes=<n>-` and requires a `206` whose `Content-Range` start equals the partial length and whose total equals the pinned size. A server that ignores Range (`200`) truncates the partial and rewrites it from zero.
 - Storage preflight blocks before any network call when usable app-private space is below the remaining bytes plus a 64 MiB safety margin; a complete partial may verify with no extra space. A blocked preflight leaves the persisted row unchanged.
@@ -134,8 +135,31 @@ Rules:
 
 ### AI Readiness
 - `NOTES_ONLY`: no usable model pack. Notes features work; AI entry points are disabled with a setup call to action.
-- `READY`: both packs installed and the index is usable. All AI actions are enabled.
-- `DEGRADED`: one pack is missing/corrupt or the index is stale/failed. AI actions are disabled or show a repair action; notes remain usable.
+- `READY`: both capabilities are ready. All AI actions are enabled. This is unreachable in production until `embedding-pipeline` writes the index markers.
+- `DEGRADED`: at least one pack is usable but some capability is blocked. Transform can be ready while Ask is blocked, or both can be blocked; notes remain usable and the blocked surface explains what is missing.
+
+Capability matrix:
+
+| Condition | Product | Transform | Ask |
+| --- | --- | --- | --- |
+| No usable pack | `NOTES_ONLY` | blocked by `LANGUAGE_PACK` | blocked by `LANGUAGE_PACK`, `EMBEDDING_PACK`, `INDEX` |
+| Language pack only | `DEGRADED` | ready | blocked by `EMBEDDING_PACK`, `INDEX` |
+| Both packs, index not usable | `DEGRADED` | ready | blocked by `INDEX` |
+| Both packs, index usable | `READY` | ready | ready |
+
+### Engine Warm-Up
+- `COLD`: no handshake has run in this process.
+- `WARMING`: the process-wide handshake is validating the required installed pack rows.
+- `WARM`: every required row is `INSTALLED` and matches its compiled pin.
+- `FAILED(NOT_INSTALLED)`: a required row is missing or not installed.
+- `FAILED(STALE_PACK)`: an installed row does not match the compiled pin (role, runtime, format, version, file name, size, SHA-256, source URL, or license).
+- The phase is transient and process-scoped. Transform prepares with the language pack; Ask prepares with both packs. `prepare()` is idempotent and single-flight; a second visit does not rerun the handshake, and a failed handshake can be retried after the pack is repaired. The AI action stays disabled until `WARM`, so the warming state is visible before the first action.
+- This slice performs no model load. The future loader replaces the implementation behind the same port and keeps the same visible phases.
+
+### License Acceptance
+- A local DataStore preference records the acceptance timestamp in `ai_setup.preferences_pb` under `gemma_terms_accepted_at`.
+- Acceptance is required before the first download by both the button state and the ViewModel command. It survives navigation and process restart; it is cleared only by uninstall or clearing app data.
+- The notice sentence is non-translatable and byte-exact; the link opens the platform browser. A device with no browser handler must not crash the screen.
 
 ## Important Scenarios
 
@@ -160,8 +184,8 @@ The user selects notes, writes an optional instruction, and generates. The resul
 ### Ask AI Across the Library
 The user asks a question. The app retrieves chunks with hybrid search, builds a context block with note titles and IDs, and streams a grounded answer. Sources are hidden by default and expandable. If no chunk passes the relevance threshold, the app returns a fixed "insufficient information" answer without calling the model. The user may save the answer as a note.
 
-### Model Setup
-The user opens AI setup, sees the total size and license, starts the download, and can leave the screen while it runs. The download engine preflights app-private storage, writes a resumable partial file, reports progress and retries, verifies the exact size and SHA-256, and installs the verified file atomically. If the download fails or is cancelled, the user can retry or continue in Notes-Only Mode; notes are never blocked by model setup.
+### Set Up AI Models
+The user reaches AI setup from Settings or from the Transform/Ask AI gate, sees the readiness state and both capability rows, the total remaining size, the storage hint, both pack versions, and the Gemma notice/link. The user accepts the terms and starts one session. The session downloads the language pack first, then the embedding pack only if the language pack installed, and the application-scoped coordinator lets the user leave the screen while it runs. The engine preflights app-private storage, writes a resumable partial file, reports progress and retries, verifies the exact size and SHA-256, and installs the verified file atomically. Each ready capability then runs a one-time engine handshake; Transform's action stays disabled until it reaches `Warm`. If the download fails or is cancelled, the user can retry or continue in Notes-Only Mode; notes are never blocked by model setup.
 
 ### Import
 The user imports a versioned ZIP bundle through the Storage Access Framework. The app validates the archive and all required relationships before a single database transaction, then upserts records by their same-device IDs while preserving unrelated local records. Notes, tags, note-tag links, timestamps, AI jobs/results and AI source snapshots are restored. Chunks and embeddings are disposable and omitted; imported notes are marked `NOT_INDEXED` for the indexer to process, the old index manifest is cleared, and source chunk IDs are cleared while source excerpts/title snapshots remain readable if a source note is unavailable. Invalid archives make no database changes. The archive is a user-managed plain ZIP; encryption and cross-device ID reconciliation are not part of this feature.
@@ -184,7 +208,12 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - The server ignores `Range` or the hosted bytes change: a `200` response rewrites the partial from zero, and a changed server object is caught by the final SHA-256 and deleted as `CORRUPT` (no ETag/If-Range). This is safe but can force a full re-download.
 - A synthetic pinned manifest entry is blank or partially filled: `download` reports `NotConfigured`, sends no request, and never invents a URL or digest. Production entries are fully pinned.
 - A final model file exists without a matching `INSTALLED` row: it is hashed and adopted on a match; a mismatch is deleted before a fresh download.
-- The model pack is corrupt: it is marked `CORRUPT`, AI Readiness becomes `NOTES_ONLY` or `DEGRADED` depending on whether the other pack is usable, and the user is offered a re-download.
+- The model pack is corrupt: it is marked `CORRUPT`, AI Readiness becomes `NOTES_ONLY` or `DEGRADED` depending on whether the other pack is usable, and the user is offered a re-download. The capability row says "needs a re-download" rather than only naming the missing pack.
+- An installed row does not match the compiled pin: the engine handshake fails `STALE_PACK`, the AI action stays disabled, and the gate offers both a retry and the setup route the user can use to re-download.
+- A download is cancelled: the session stops, the partial file is kept, the row returns to not downloaded, and `Try again` resumes from the partial.
+- The process is killed during a setup session: background progress stops, the partial survives, and the next session resumes with `Range`; acceptance survives.
+- The setup screen is left while downloading: the application-scoped session keeps running and its progress is visible when the screen is reopened; only a process kill cancels it.
+- The device has no browser handler for the Gemma terms link: the link action fails silently and the notice sentence still contains the URL; the screen does not crash.
 - The embedding model changes: the entire index is rebuilt; notes remain available during the rebuild.
 - The user switches the UI language: note content is unchanged; new AI responses follow the new UI language.
 - The device has no network on first launch: Notes-Only Mode works; model setup explains that a one-time connection is required.

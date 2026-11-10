@@ -13,14 +13,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thoughts.app.R
 import com.thoughts.app.domain.backup.BackupFormatException
+import com.thoughts.app.feature.ai.AiSetupViewModel
 import com.thoughts.app.feature.notes.NotesEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
 
 @Composable
-fun BackupSettingsRoute(onBack: () -> Unit) {
+fun BackupSettingsRoute(
+  onBack: () -> Unit,
+  aiSetupViewModel: AiSetupViewModel,
+  onOpenAiSetup: () -> Unit,
+) {
+  val aiState by aiSetupViewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val repository = remember(context) {
     EntryPointAccessors.fromApplication(context.applicationContext, NotesEntryPoint::class.java)
@@ -81,7 +88,9 @@ fun BackupSettingsRoute(onBack: () -> Unit) {
   }
 
   SettingsScreen(
+    aiReadiness = aiState.readiness,
     onBack = onBack,
+    onOpenAiSetup = onOpenAiSetup,
     onExportBackup = { exportLauncher.launch("thoughts-backup.zip") },
     onImportBackup = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
     backupBusy = busy,

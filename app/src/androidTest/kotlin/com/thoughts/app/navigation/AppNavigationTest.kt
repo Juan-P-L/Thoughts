@@ -1,10 +1,12 @@
 package com.thoughts.app.navigation
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,10 +14,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.thoughts.app.MainActivity
 import com.thoughts.app.R
+import com.thoughts.app.ai.clearAiSetup
+import com.thoughts.app.ai.seedInstalledLlmPack
 import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.model.NoteOrigin
@@ -36,11 +41,13 @@ class AppNavigationTest {
   @Before
   fun cleanBefore() {
     clearLibrary()
+    clearAiSetup()
   }
 
   @After
   fun cleanAfter() {
     clearLibrary()
+    clearAiSetup()
   }
 
   private val notesScreen = "notes_screen"
@@ -109,6 +116,22 @@ class AppNavigationTest {
   }
 
   @Test
+  fun settingsAiSetupPushesAndBackReturnsToSettings() {
+    waitForNotesLoaded()
+    composeTestRule.onNodeWithContentDescription(string(R.string.notes_open_settings)).performClick()
+    composeTestRule.onNodeWithTag(settingsScreen).assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("settings_ai_setup").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("ai_setup_screen").assertIsDisplayed()
+
+    composeTestRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+    composeTestRule.onNodeWithTag(settingsScreen).assertIsDisplayed()
+
+    composeTestRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+    composeTestRule.onNodeWithTag(notesScreen).assertIsDisplayed()
+  }
+
+  @Test
   fun newNotePushesEditorAndBackReturns() {
     waitForNotesLoaded()
     composeTestRule.onNodeWithTag("notes_new_note").performClick()
@@ -126,6 +149,7 @@ class AppNavigationTest {
   @Test
   fun transformSelectionPushesPromptAndBackReturns() {
     seedNote("Nav note")
+    seedInstalledLlmPack()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     waitForTransformRows(1)
     composeTestRule
@@ -160,6 +184,7 @@ class AppNavigationTest {
   @Test
   fun navigationStateSurvivesActivityRecreation() {
     seedNote("Nav note")
+    seedInstalledLlmPack()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     waitForTransformRows(1)
     composeTestRule
@@ -207,13 +232,15 @@ class AppNavigationTest {
   }
 
   private fun waitForTransformAction(selected: Int) {
+    // The action stays disabled and shows the warming label until the handshake reaches Warm.
     val label = string(R.string.transform_action, selected)
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-        .onAllNodes(hasTestTag("transform_action") and hasText(label))
+        .onAllNodes(hasTestTag("transform_action") and hasText(label) and isEnabled())
         .fetchSemanticsNodes()
         .isNotEmpty()
     }
+    composeTestRule.onNodeWithTag("transform_action").assertIsEnabled()
   }
 
   private fun seedNote(title: String) {

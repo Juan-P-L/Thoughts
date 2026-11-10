@@ -177,13 +177,44 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   IO/timeouts, and clean truncated bodies are retryable and resume from the partial; other `4xx`
   responses are fatal. Checksum/size corruption deletes the partial and is not auto-retried. Tests
   inject zero delays.
-- The engine is a cancellable suspend API, not WorkManager/foreground work. It is never injected at
-  app startup; `ai-readiness-states` owns the caller, progress UI, retry action, and readiness state.
+- The engine is a cancellable suspend API, not WorkManager/foreground work. The application-scoped
+  `ModelSetupCoordinator` owns the caller, progress UI, retry action, and session lifetime. The shell
+  resolves `AiEntryPoint` at startup, so the downloader graph is constructed and
+  `FileModelPackFileStore.forContext` may create the app-private `models/` directory; no request is
+  sent and no runtime is loaded until the user starts a download after accepting the terms.
 - Permission/dependency decision: `android.permission.INTERNET` is declared once for this download.
   `app/build.gradle.kts` excludes `com.google.android.datatransport:transport-backend-cct`, the only
   network-capable upload backend in the MediaPipe telemetry chain, while `transport-runtime` stays
   on the runtime classpath for MediaPipe linking. `dependencyInsight` reports no CCT backend and the
   merged manifest contains only `transport-runtime` scheduling components.
+
+### AI Readiness and Setup
+
+- `deriveAiReadiness` is pure and takes only `List<ModelPack>` plus the single `IndexManifest`. It
+  treats `INSTALLED` as the only usable pack state, keeps the first row per role, and derives the
+  ordered blockers. Transform needs the language pack; Ask needs both packs and a usable index
+  (`embeddingModelId` non-blank, `hnswIndexVersion > 0`). Product `READY` requires both capabilities,
+  so it stays unreachable until `embedding-pipeline` writes the markers; seeded test data covers it.
+- Observation is revision-counter based, not an ObjectBox reactive query:
+  `ModelPackRepository.observeAll()` and `IndexManifestRepository.observe()` emit immediately and
+  re-query after successful writes. No entity, column, index, or schema change is involved.
+- `ModelSetupCoordinator` runs on the existing `@ApplicationScope` (`SupervisorJob +
+  Dispatchers.Default`) and is a `@Singleton`. One session at a time, LLM then EMBEDDING, and it
+  survives leaving the setup screen; a process kill cancels it and the `.part` resume remains the
+  recovery path. License acceptance is enforced in `AiSetupViewModel.downloadAll()` and in the button
+  state; the coordinator assumes an already-gated caller.
+- `InstalledPackEngineWarmup` is the production warm-up seam. It reads no model bytes and loads no
+  runtime; it checks that every required row is installed and matches `PinnedModelPack.matchesInstalled`
+  across all pin fields. The later LiteRT-LM/MediaPipe loader must replace this binding behind the
+  same `AiEngineWarmup` port and keep the visible `Cold -> Warming -> Warm | Failed` contract.
+- License acceptance is stored in `ai_setup.preferences_pb` under `gemma_terms_accepted_at` (epoch
+  milliseconds) through a `PreferenceDataStore`. The in-app UI shows the verbatim non-translatable
+  notice and opens `https://gemma.ai/resources/terms` with `LocalUriHandler` inside `runCatching`; no
+  WebView is added and no network call is made by this feature.
+- The `AiSetup` route is a nested Navigation 3 destination on the current top-level back stack; the
+  shared gate card appears with a reason and setup call to action on Transform and Ask AI. Transform's
+  action is enabled only when selection is non-empty and the handshake is `Warm`; its label shows the
+  warming copy until then.
 
 ### Prompting
 
@@ -244,7 +275,9 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   the chip list updates only after success. Back and `ON_STOP` flush wait for this mutex, so an
   in-flight tag write is not cancelled. Tag writes never touch the note row, `updatedAt` or
   `indexState`.
-- DataStore for simple app preferences that do not belong to the domain model.
+- DataStore for simple app preferences that do not belong to the domain model. The `ai_setup`
+  preference file now stores only the Gemma Terms acceptance timestamp; it has no schema or backup
+  participation beyond the app's existing disabled-backup policy.
 - Model files: app-private storage under `models/` (`getExternalFilesDir("models")` with an internal
   `filesDir/models` fallback). The partial is `models/<fileName>.part`; the final is
   `models/<fileName>` and exists only after verification. The filesystem is the resume source of
@@ -300,6 +333,13 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   asserts the exact fully-configured `model-packs-v1` pins and the fail-closed synthetic cases;
   `ModelPackDownloadPersistenceTest` uses a real temporary ObjectBox store and proves the row reaches
   `INSTALLED`/`CORRUPT` without a schema change.
+- AI readiness tests: `AiReadinessTest` covers the matrix, blocker order, index markers, duplicate and
+  missing rows, and `matchesInstalled`; `AiSetupViewModelTest` covers the combined state, license
+  gating, single session, progress/error mapping, cancellation, and per-capability preparation;
+  `ModelSetupCoordinatorTest` covers LLM -> EMBEDDING order, skip-on-failure, single-flight, and
+  cancellation with the real engine and fakes; `InstalledPackEngineWarmupTest` covers
+  Warm/NOT_INSTALLED/STALE_PACK/idempotence; `DataStoreLicenseAcceptanceStoreTest` covers default,
+  accept, reopening the file, and clear. The default unit suite stays offline and loads no model.
 - `RealModelPackDownloadTest` is the only socket test and is skipped unless
   `THOUGHTS_MODEL_REAL_DOWNLOAD=1` (checked before any temp directory, client, or network work). With
   the variable set it downloads both production packs into a temporary directory through the
@@ -317,11 +357,15 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   deletion pruning) and updates `AppNavigationTest` to seed a note before the handoff cases.
   JVM coverage includes `NoteRepositoryObservationTest`, `NotesViewModelTest`, `NoteEditorViewModelTest`,
   `TransformSelectionViewModelTest`, `TransformPresetTest` and the Markdown parser/editing suites.
+  `ai-readiness-states` adds `AiSetupTest` (notes-only setup and gates, license-before-download,
+  remembered acceptance, degraded/ready with seeded pins and index markers, Settings/Transform
+  push-back) and updates `AppNavigationTest`/`TransformSelectionTest` to seed an installed language
+  pack before the Transform handoff and to wait for the warm action.
 - Markdown rendering: a small in-house block/inline parser and Compose renderer (`MarkdownParser`,
   `MarkdownPreview`, `MarkdownEditing`) covers headings, bold, italic, lists, read-only checklists,
   links as styled text, inline code and fenced code. The preview is read-only; the toolbar inserts
   Markdown into the body. No Markdown library was added.
-- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase; `transform-note-selection` adds Transform selection light/dark, selected with Key insights, empty, 320 dp/1.3x and the prompt summary.
+- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase; `transform-note-selection` adds Transform selection light/dark, selected with Key insights, empty, 320 dp/1.3x and the prompt summary; `ai-readiness-states` adds AI setup notes-only, downloading, failed, degraded, ready and 320 dp/1.3x previews plus a warming Transform gate, and updates the Ask AI and Settings references.
 - Instrumented tests on emulator; a small acceptance suite on the reference device.
 - Network assertion: an OkHttp interceptor or a strict no-network test confirms that AI actions make no requests.
 - Retrieval evaluation: 20-30 bilingual questions with expected source notes; measure recall@k, source precision, and groundedness. Compare lexical-only, semantic-only, and hybrid.

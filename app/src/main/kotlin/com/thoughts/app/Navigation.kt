@@ -6,13 +6,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -23,10 +26,20 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.repository.IndexManifestRepository
+import com.thoughts.app.domain.repository.ModelPackRepository
+import com.thoughts.app.domain.setup.AiCapability
+import com.thoughts.app.domain.setup.AiEngineWarmup
+import com.thoughts.app.domain.setup.LicenseAcceptanceStore
+import com.thoughts.app.domain.setup.ModelSetup
+import com.thoughts.app.feature.ai.AiEntryPoint
+import com.thoughts.app.feature.ai.AiSetupViewModel
 import com.thoughts.app.feature.notes.NoteEditorViewModel
 import com.thoughts.app.feature.notes.NotesEntryPoint
 import com.thoughts.app.feature.notes.NotesViewModel
 import com.thoughts.app.feature.transform.TransformSelectionViewModel
+import com.thoughts.app.ui.ai.AiSetupRoute
 import com.thoughts.app.ui.askai.AskAiScreen
 import com.thoughts.app.ui.notes.NoteEditorRoute
 import com.thoughts.app.ui.notes.NotesRoute
@@ -63,6 +76,23 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
         tags = entryPoint.tagRepository(),
         noteTags = entryPoint.noteTagRepository(),
         reindexScheduler = entryPoint.reindexScheduler(),
+      )
+    }
+
+  val aiRepositories =
+    remember(context) {
+      val entryPoint =
+        EntryPointAccessors.fromApplication(
+          context.applicationContext,
+          AiEntryPoint::class.java,
+        )
+      AiRepositories(
+        modelPacks = entryPoint.modelPackRepository(),
+        indexManifest = entryPoint.indexManifestRepository(),
+        licenseAcceptance = entryPoint.licenseAcceptanceStore(),
+        modelSetup = entryPoint.modelSetup(),
+        warmup = entryPoint.aiEngineWarmup(),
+        pinnedPacks = entryPoint.pinnedModelPacks(),
       )
     }
 
@@ -105,8 +135,10 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
                       noteTagRepository = repositories.noteTags,
                     ),
                 )
+              val aiViewModel: AiSetupViewModel = viewModel(factory = aiRepositories.factory())
               TransformRoute(
                 viewModel = viewModel,
+                aiSetupViewModel = aiViewModel,
                 onOpenPrompt = { handoff ->
                   navigator.push(
                     TransformPrompt(
@@ -115,10 +147,34 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
                     ),
                   )
                 },
+                onOpenAiSetup = { navigator.push(AiSetup) },
               )
             }
-            entry<AskAi> { AskAiScreen() }
-            entry<Settings> { BackupSettingsRoute(onBack = navigator::goBack) }
+            entry<AskAi> {
+              val aiViewModel: AiSetupViewModel = viewModel(factory = aiRepositories.factory())
+              val aiState by aiViewModel.uiState.collectAsStateWithLifecycle()
+              // Idempotent: recomposition and revisits do not rerun the handshake.
+              LaunchedEffect(aiState.readiness.ask.isReady) {
+                if (aiState.readiness.ask.isReady) aiViewModel.prepare(AiCapability.ASK)
+              }
+              AskAiScreen(
+                state = aiState,
+                onOpenSetup = { navigator.push(AiSetup) },
+                onRetryEngine = { aiViewModel.prepare(AiCapability.ASK) },
+              )
+            }
+            entry<Settings> {
+              val aiViewModel: AiSetupViewModel = viewModel(factory = aiRepositories.factory())
+              BackupSettingsRoute(
+                onBack = navigator::goBack,
+                aiSetupViewModel = aiViewModel,
+                onOpenAiSetup = { navigator.push(AiSetup) },
+              )
+            }
+            entry<AiSetup> {
+              val aiViewModel: AiSetupViewModel = viewModel(factory = aiRepositories.factory())
+              AiSetupRoute(viewModel = aiViewModel, onBack = navigator::goBack)
+            }
             entry<NoteEditor> { key ->
               val viewModel: NoteEditorViewModel =
                 viewModel(
@@ -146,6 +202,26 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
       modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
     )
   }
+}
+
+/** The AI setup ports, resolved once per application and shared by the entry ViewModel factories. */
+private data class AiRepositories(
+  val modelPacks: ModelPackRepository,
+  val indexManifest: IndexManifestRepository,
+  val licenseAcceptance: LicenseAcceptanceStore,
+  val modelSetup: ModelSetup,
+  val warmup: AiEngineWarmup,
+  val pinnedPacks: List<PinnedModelPack>,
+) {
+  fun factory(): AiSetupViewModel.Factory =
+    AiSetupViewModel.Factory(
+      modelPackRepository = modelPacks,
+      indexManifestRepository = indexManifest,
+      licenseStore = licenseAcceptance,
+      modelSetup = modelSetup,
+      warmup = warmup,
+      pinnedPacks = pinnedPacks,
+    )
 }
 
 /** The three singleton repositories the Notes feature needs, resolved once per application. */

@@ -16,9 +16,12 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 /**
- * Lazy Hilt graph for the download engine. Nothing injects `ModelPackDownloader` at startup, so no
- * directory is created, no client is used, and no network call happens until `ai-readiness-states`
- * adds a caller.
+ * Hilt graph for the download engine.
+ *
+ * The shell resolves `AiEntryPoint` at startup, which constructs `ModelSetupCoordinator` and this
+ * graph. `FileModelPackFileStore.forContext` may therefore create the app-private `models/` directory
+ * through `getExternalFilesDir`; nothing else happens: no client request, download, or model load
+ * starts until `ModelSetupCoordinator.downloadAll()` is called after license acceptance.
  */
 @Module
 @InstallIn(SingletonComponent::class)

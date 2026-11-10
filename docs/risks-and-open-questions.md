@@ -93,16 +93,18 @@ is independent of the model-hosting question, which is now resolved below.
   `ad09e815...32e121a`) and the embedding pack uses `ModelPackFormat.TFLITE`. The owner accepted the
   Gemma Terms of Use for this repository and release; `model-packs/NOTICE.txt` carries the required
   notice verbatim plus source attribution and `model-packs/GEMMA_TERMS.md` the terms. No model file is
-  packaged in the APK. `ai-readiness-states` must still add the explicit license acceptance and
-  notice/link before the first download.
+  packaged in the APK. `ai-readiness-states` now ships the same notice sentence as a non-translatable
+  string, a browser link to the terms, and the explicit acceptance required before the first download.
 - Model-pack download: resolved by `model-pack-download`. The engine downloads over HTTPS through
   an injectable port to an app-private `models/` directory, resumes from the `.part` file with HTTP
   Range, preflights storage with a 64 MiB margin, retries transient failures with backoff, verifies
   exact size and streaming SHA-256, and installs atomically. The pins are now verified against the
   hosted release, so the download path is no longer blocked by blank manifest values. Corrupt
-  transfers delete the partial, cancelled transfers keep it, and notes are never touched. There is no
-  background worker and no UI trigger in this slice. The opt-in `RealModelPackDownloadTest` re-confirms
-  the hosted bytes before commit; the default suite never downloads.
+  transfers delete the partial, cancelled transfers keep it, and notes are never touched.
+  `ai-readiness-states` owns the trigger, progress, retry, cancel, license acceptance, and
+  application-scoped session; there is still no background worker. The opt-in
+  `RealModelPackDownloadTest` re-confirms the hosted bytes before commit; the default suite never
+  downloads.
 
 ## Later / Not MVP
 
@@ -149,11 +151,41 @@ verifies size and SHA-256, and retries transient failures with backoff. The call
 coroutine; progress while the app is gone is a later slice.
 
 ### Model Download Has No Background Lifecycle
-There is no WorkManager, foreground service, or notification. A download only progresses while the
-caller keeps the coroutine alive. A killed process is recovered on the next call because the `.part`
-file and Range resume are on disk, but the user gets no background progress or completion signal.
-`ai-readiness-states` must own the trigger and lifecycle, and `index-rebuild-and-resilience` or a
-later slice must decide whether to add background execution.
+There is no WorkManager, foreground service, or notification. The `ai-readiness-states`
+`ModelSetupCoordinator` now owns the trigger and session lifetime on the application scope, so a
+download survives leaving the setup screen but not process death. A killed process is recovered on
+the next setup visit because the `.part` file and Range resume are on disk, but the user gets no
+background progress or completion signal. `index-rebuild-and-resilience` or a later slice must decide
+whether to add background execution.
+
+### Engine Warm-Up Is a Handshake Only
+The production warm-up validates the installed row against the compiled pin and reaches `Warm`
+without reading model bytes, because no model engine exists in this slice. It does not prove load
+latency or memory behavior. The first inference feature must replace the binding behind
+`AiEngineWarmup`, keep the visible `Cold -> Warming -> Warm | Failed` contract, and benchmark the real
+load on the reference device; until then the warming window is usually sub-frame and is covered by
+state, ViewModel, and screenshot tests rather than a multi-second observation.
+
+### Product READY Needs the Embedding Pipeline
+No writer currently seeds `embeddingModelId` or `hnswIndexVersion`, so both packs can be installed
+while the product state remains `DEGRADED` and Ask stays blocked by the index. This is the accepted
+capability-aware reading; `embedding-pipeline` must write those markers. The copy says "partly ready"
+and must not present this as an error. Instrumented and screenshot coverage seeds the markers to prove
+the `READY` state is reachable.
+
+### Metered Networks and License Acceptance
+The setup UI recommends keeping 1.5 GB free and implies a one-time download but cannot detect Wi-Fi
+or a metered connection; no `ACCESS_NETWORK_STATE` permission is added and the engine enforces no
+network constraint. License acceptance is local and irreversible in-app; it is cleared only by
+uninstall or clearing app data, and a future terms revision would need a versioned acceptance key.
+The terms link opens the platform browser, so a device with no handler silently does nothing (the URL
+stays in the notice text).
+
+### Tests Must Never Start a Real Download
+Instrumented setup tests assert the enabled/disabled download button state but never tap the enabled
+action, and `clearAiSetup()` resets packs, acceptance, and the index manifest in `@Before`/`@After`.
+Any future test that needs session progress must inject a fake `ModelSetup`; the default unit suite and
+the device suite must stay offline.
 
 ### Storage Pressure
 Model packs plus ObjectBox data plus exports can exhaust storage on a 6 GB device. Mitigation: the

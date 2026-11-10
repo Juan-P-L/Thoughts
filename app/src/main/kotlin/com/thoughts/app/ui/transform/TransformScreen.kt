@@ -39,8 +39,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
+import com.thoughts.app.feature.ai.AiGateState
 import com.thoughts.app.feature.transform.TransformPreset
 import com.thoughts.app.feature.transform.TransformSelectionUiState
+import com.thoughts.app.ui.ai.AiSetupGate
 
 /**
  * Stateless Transform note picker.
@@ -49,24 +51,29 @@ import com.thoughts.app.feature.transform.TransformSelectionUiState
  * ownership of the navigation-bar inset; the sticky action bar therefore sits above the shell bottom
  * bar without a second bottom inset. A fixed header keeps the preset chooser and select-all actions
  * visible while the note list scrolls. Empty-state precedence is loading, no active notes, then the
- * list.
+ * list. The AI gate sits between the top app bar and the preset header and disappears only at `Warm`.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TransformScreen(
   state: TransformSelectionUiState,
+  gate: AiGateState,
   onToggleNote: (Long) -> Unit,
   onSelectAll: () -> Unit,
   onDeselectAll: () -> Unit,
   onSelectPreset: (TransformPreset) -> Unit,
   onTransform: () -> Unit,
+  onOpenAiSetup: () -> Unit,
+  onRetryEngine: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("transform_screen"),
     contentWindowInsets = WindowInsets(0.dp),
     topBar = { TopAppBar(title = { Text(text = stringResource(R.string.transform_title)) }) },
-    bottomBar = { TransformActionBar(state = state, onTransform = onTransform) },
+    bottomBar = {
+      TransformActionBar(state = state, gate = gate, onTransform = onTransform)
+    },
   ) { innerPadding ->
     // Apply the Scaffold insets once and consume them, so the LazyColumn only needs horizontal and
     // bottom content padding and the top app bar inset is not applied twice.
@@ -74,6 +81,12 @@ fun TransformScreen(
       modifier =
         Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
     ) {
+      AiSetupGate(
+        gate = gate,
+        onOpenSetup = onOpenAiSetup,
+        onRetryEngine = onRetryEngine,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+      )
       TransformHeader(
         state = state,
         onSelectAll = onSelectAll,
@@ -191,6 +204,7 @@ private fun TransformHeader(
 @Composable
 private fun TransformActionBar(
   state: TransformSelectionUiState,
+  gate: AiGateState,
   onTransform: () -> Unit,
 ) {
   Surface(color = MaterialTheme.colorScheme.surface) {
@@ -211,7 +225,7 @@ private fun TransformActionBar(
       )
       Button(
         onClick = onTransform,
-        enabled = state.canTransform,
+        enabled = state.canTransform && gate.actionEnabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("transform_action"),
         shape = CircleShape,
         colors =
@@ -229,7 +243,12 @@ private fun TransformActionBar(
         )
         Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
         Text(
-          text = stringResource(R.string.transform_action, state.selectedCount),
+          text =
+            if (gate.isWarming) {
+              stringResource(R.string.ai_setup_state_warming)
+            } else {
+              stringResource(R.string.transform_action, state.selectedCount)
+            },
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
