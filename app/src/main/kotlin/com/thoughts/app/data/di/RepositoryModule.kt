@@ -4,12 +4,14 @@ import com.thoughts.app.data.backup.ObjectBoxBackupRepository
 import com.thoughts.app.data.repository.AiRepositoryImpl
 import com.thoughts.app.data.repository.ChunkRepositoryImpl
 import com.thoughts.app.data.repository.EmbeddingRepositoryImpl
+import com.thoughts.app.data.repository.GeneratedNoteRepositoryImpl
 import com.thoughts.app.data.repository.IndexManifestRepositoryImpl
 import com.thoughts.app.data.repository.ModelPackRepositoryImpl
 import com.thoughts.app.data.repository.NoteRepositoryImpl
 import com.thoughts.app.data.repository.NoteTagRepositoryImpl
 import com.thoughts.app.data.repository.TagRepositoryImpl
 import com.thoughts.app.domain.repository.AiRepository
+import com.thoughts.app.domain.ai.GeneratedNoteRepository
 import com.thoughts.app.domain.backup.BackupRepository
 import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.EmbeddingRepository
@@ -54,6 +56,12 @@ abstract class RepositoryModule {
   @Binds
   @Singleton
   abstract fun bindAiRepository(impl: AiRepositoryImpl): AiRepository
+
+  @Binds
+  @Singleton
+  abstract fun bindGeneratedNoteRepository(
+    impl: GeneratedNoteRepositoryImpl,
+  ): GeneratedNoteRepository
 
   @Binds
   @Singleton

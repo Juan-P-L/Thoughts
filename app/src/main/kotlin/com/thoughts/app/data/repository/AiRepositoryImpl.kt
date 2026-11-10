@@ -10,6 +10,7 @@ import com.thoughts.app.data.objectbox.entity.AiSourceEntity_
 import com.thoughts.app.data.objectbox.mapper.toDomain
 import com.thoughts.app.data.objectbox.mapper.toEntity
 import com.thoughts.app.domain.model.AiJob
+import com.thoughts.app.domain.model.AiJobState
 import com.thoughts.app.domain.model.AiResult
 import com.thoughts.app.domain.model.AiSource
 import com.thoughts.app.domain.repository.AiRepository
@@ -73,4 +74,24 @@ class AiRepositoryImpl @Inject constructor(
       .build()
       .use { query -> query.find().map(AiSourceEntity::toDomain) }
   }
+
+  override suspend fun failIncompleteJobs(atMillis: Long, error: String): Int = transaction {
+    val incomplete = AiJobState.values().filterNot { it.isTerminal }
+    val rows =
+      jobs.query(AiJobEntity_.state.oneOf(incomplete.map { it.name }.toTypedArray()))
+        .build()
+        .use { query -> query.find() }
+    var changed = 0
+    for (row in rows) {
+      if (row.createdAt > atMillis) continue
+      row.state = AiJobState.FAILED.name
+      row.error = error
+      jobs.put(row)
+      changed++
+    }
+    changed
+  }
 }
+
+private val AiJobState.isTerminal: Boolean
+  get() = this == AiJobState.COMPLETED || this == AiJobState.CANCELLED || this == AiJobState.FAILED

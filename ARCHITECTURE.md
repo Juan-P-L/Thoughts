@@ -18,9 +18,9 @@ Source root: `app/src/main/kotlin/com/thoughts/app/`.
 | --- | --- |
 | `ui/` | Compose screens, theme, and stateless UI building blocks. |
 | `data/` | ObjectBox entities (`data/objectbox/entity`), mappers (`data/objectbox/mapper`), repository implementations (`data/repository`), backup archive adapter (`data/backup`), Hilt modules (`data/di`), and DataStore preferences. |
-| `domain/` | Pure Kotlin models, enums, use cases, repository interfaces, and ports, including the stream-based backup boundary (`domain/backup`), the reindex port (`domain/index`), the model-pack HTTP port (`domain/download`), and the AI setup/readiness ports (`domain/setup`: readiness derivation, engine warm-up, download session, license acceptance). No ObjectBox, Android, Hilt, or AI runtime types. |
-| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, retrieval, the model-pack download engine (`ai/download`), and the setup implementations (`ai/setup`). The chunk-stage indexer lives in `ai/indexing`; `ai/di/IndexingModule` owns the application scope, `ai/di/ModelDownloadModule` the lazy download graph, and `ai/di/AiSetupModule` binds the setup ports. |
-| `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `ai`, `settings`). |
+| `domain/` | Pure Kotlin models, enums, use cases, repository interfaces, and ports, including the stream-based backup boundary (`domain/backup`), the reindex port (`domain/index`), the model-pack HTTP port (`domain/download`), the AI setup/readiness ports (`domain/setup`: readiness derivation, engine warm-up, download session, license acceptance), the LLM engine port (`domain/inference`), and the summarize/generated-note ports (`domain/ai`). No ObjectBox, Android, Hilt, or AI runtime types. |
+| `ai/` | LiteRT-LM engine (`ai/inference`), MediaPipe embedder, prompting (`ai/prompting`), summarization (`ai/summarization`), chunking, indexing, retrieval, the model-pack download engine (`ai/download`), and the setup implementations (`ai/setup`). The chunk-stage indexer lives in `ai/indexing`; `ai/di/InferenceModule` binds the engine and generator, `ai/di/IndexingModule` owns the application scope, `ai/di/ModelDownloadModule` the lazy download graph, and `ai/di/AiSetupModule` binds the setup ports. |
+| `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `transform`, `ai`, `settings`). |
 
 Dependency direction: `ui` -> `feature` -> `domain` <- `data` / `ai`. `domain` must not depend on
 `data`, `ai`, or the Android framework. `ui` never talks to ObjectBox, LiteRT-LM, or MediaPipe
@@ -149,9 +149,9 @@ directly.
   preserving the selection and preset; activity recreation restores the typed route arguments.
   Process death recreates the ViewModel with no selection, the same session-scoped limit as the
   Notes filters.
-- The prompt route is a summary only: it shows the plural selected count and localized preset label
-  and never loads notes, constructs a prompt, starts a model job, streams or saves. No AI, model,
-  network or persistence code is involved in this slice.
+- The prompt screen and the summarize session behind it are documented in
+  [Summarize Feature](#summarize-feature); this selection slice still owns only the picker and the
+  typed handoff.
 - UI tokens: preset chips and the sticky `Transform (n)` action use the AI `tertiary`/`onTertiary`
   pair; unselected chips and the disabled action use `surfaceContainerHigh`; selected rows add a
   `primary` border plus a display-only checkbox. A row is one merged `Role.Checkbox` target with at
@@ -161,7 +161,51 @@ directly.
 - `app/src/androidTest/.../transform/TransformSelectionTest` seeds the real repositories and covers
   select/deselect/select-all, presets, handoff plus back, the empty state, independence from the
   Notes filters and cross-writer deletion pruning. JVM `TransformSelectionViewModelTest` and
-  `TransformPresetTest` cover observation, pruning, preset identity and handoff order.
+  `TransformPresetTest` cover observation, preset identity and handoff order.
+
+## Summarize Feature
+
+- `domain/inference/LanguageModelEngine.kt` is the engine seam: `LanguageModelRequest` plus
+  `LlmEngine.generate(request): Flow<String>`. `domain/ai/SelectionSummary.kt` holds
+  `SummaryRequest`/`SummaryEvent` (`Stage`, `Delta`, `Completed`, `Failed`), `SummaryPhase`,
+  `SummaryFailure`, the `SelectionSummaryGenerator` port, and
+  `SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v1"`. Neither file imports Android or an AI runtime.
+- `ai/inference/LiteRtLmEngine` is the only LiteRT-LM import. One application-scoped single-thread
+  executor owns the lazily initialized CPU `Engine` and every `Conversation`. A load requires an
+  `INSTALLED` LLM row that matches `PinnedModelPack.matchesInstalled`, the absolute file from
+  `ModelPackFileStore.finalPath`, a matching file size, and `Engine.initialize()` returning; a failed
+  initialization is never closed. Each generation creates a fresh conversation
+  (`SamplerConfig(topK = 10, topP = 0.95, temperature = 0.2)`) and closes it once in `NonCancellable`
+  cleanup after `cancelProcess()`. Only `model_load_ms` and the model version are logged.
+- `ai/prompting/SummaryPrompt` owns the versioned templates and the conservative character-based
+  budget: 2,048 context, 512 output reserve, 200 prompt reserve, 1,100 map input and 160 map output
+  tokens, with whole-note packing and paragraph/sentence segmentation for one oversized note.
+  `ai/summarization/LlmSummaryGenerator` streams a single pass when it fits, otherwise maps note
+  groups (and optionally up to three reduce levels) non-streamed and streams only the final
+  synthesis. A map failure aborts the job; metrics (`first_token_ms`, `elapsed_ms`, `source_count`,
+  `map_steps`) are logged without note text.
+- `feature/transform/TransformPromptViewModel` owns one prompt session. It resolves the preset
+  (`SUMMARIZE` only; unknown ids fall back, other presets show `UNSUPPORTED_PRESET`), loads and
+  filters active non-blank sources (`EMPTY_SOURCES` otherwise), fails leftover incomplete AI jobs,
+  creates one `SUMMARIZE`/`SELECTION` job (`promptTemplateVersion = "summary-v1"`), and maps stream
+  events to `PREPARING`/`SUMMARIZING_PART`/`WRITING_FINAL`/`COMPLETED`/`CANCELLED`/`FAILED`. Deltas
+  are buffered and flushed about every 50 ms; completion replaces the buffer with the final Markdown.
+  Stop/back/`onCleared` cancel the collection and mark the job `CANCELLED`; nothing is persisted.
+- `ui/transform/TransformPromptScreen` is stateless and `ui/TransformPromptRoute` collects once and
+  handles back. The screen uses `contentWindowInsets = WindowInsets(0.dp)`, keeps the shell as the
+  only navigation-bar inset owner, and renders the context card, stage status, labelled editable-only-
+  after-completion preview, and one dock per phase. Stable test tags and polite live regions avoid
+  per-token announcements.
+- `domain/ai/GeneratedNoteRepository.kt` and `data/repository/GeneratedNoteRepositoryImpl` own the
+  accepted save. One ObjectBox transaction creates the AI Result, rank-ordered AI Sources
+  (`chunkId = null`, title snapshot, 200-character whitespace-collapsed excerpt), and an active
+  `origin = AI` Note with `aiResultId` and `indexState = STALE`, then links the result's
+  `savedNoteId`; after commit it notifies the note revision flow and schedules indexing.
+  `AiRepository.failIncompleteJobs(atMillis, error)` fails only non-terminal jobs created at or
+  before `atMillis`.
+- `Navigation.kt` builds the prompt factory from the route, the localized plural title, the
+  observable Compose locale (`LocalConfiguration`), the pinned LLM version, and `AiEntryPoint`
+  ports. `feature`/`ui` never import `ai` or `data`; the LLM version comes from the compiled pins.
 
 ## Backup Feature
 
@@ -409,7 +453,9 @@ directly.
 
 - ObjectBox is the single local database. DataStore holds small preferences only.
 - LiteRT-LM and MediaPipe Text Embedder are separate native stacks. Each is hidden behind an
-  interface in `ai/` so it can be faked in tests and initialized off the main thread.
+  interface in `ai/` so it can be faked in tests and initialized off the main thread. The LLM is
+  reached only through `domain/inference/LlmEngine`; `ai/inference/LiteRtLmEngine` is the single
+  LiteRT-LM adapter and owns the engine executor and conversation lifecycle.
 - Model files live outside the APK, under app-specific external storage. They are never bundled in
   `assets/` and never added to the APK.
 - No backend, no accounts, no sync, and no cloud AI. The only network operation is the one-time
@@ -432,7 +478,9 @@ directly.
 ## Build Configuration
 
 - AGP `9.5.1`, Gradle `9.9.0`, Kotlin `2.3.20` through AGP's built-in Kotlin integration.
-- `minSdk 29`, `compileSdk`/`targetSdk 37`, Java toolchain 17.
+- `minSdk 29`, `compileSdk`/`targetSdk 37`, Java toolchain 21. LiteRT-LM `0.19.1` ships Java 21
+  bytecode, so `compileOptions` and `kotlin { jvmToolchain(21) }` must stay on 21 for compilation and
+  ObjectBox kapt stub generation.
 - Versions are pinned in `gradle/libs.versions.toml`. Do not hardcode versions in module scripts.
 - UI: Compose BOM `2026.09.00`, Material 3, Navigation 3 (`androidx.navigation3`).
 - DI: Hilt `2.60.1` through KSP (`2.3.13`).
@@ -466,11 +514,26 @@ directly.
   single-flight, and cancellation with the real downloader and fakes; `InstalledPackEngineWarmupTest`
   proves Warm/NOT_INSTALLED/STALE_PACK/idempotence; `DataStoreLicenseAcceptanceStoreTest` proves the
   default, accept, reopen, and clear mappings. None opens a socket or loads a model.
+- Summarize suite: `SummaryPromptTest` (8) covers the budget boundaries, whole-note and segmented
+  packing, prompt shapes and language; `LlmSummaryGeneratorTest` (6) covers single-pass streaming,
+  completed metrics, map/reduce order, failure and cancellation with a fake engine;
+  `TransformPromptViewModelTest` (13) covers streaming preview/coalescing, stop clearing the partial
+  and marking `CANCELLED`, edited save, discard, missing/blank sources, unsupported presets and
+  interrupted-job cleanup; `GeneratedNotePersistenceTest` (2, real ObjectBox) proves the transactional
+  AI Result/source/note write, rank order and title snapshots; `AiRepositoryInterruptedJobsTest` proves
+  only non-terminal jobs become `FAILED`. None loads a real model.
+- The opt-in `RealSummaryDeviceTest` is the only test that may load the real LLM. It assume-skips
+  before touching the engine unless `thoughtsRealModel=1` and the pinned file exists, seeds two short
+  notes and the exact pinned row, then asserts a non-blank Markdown result and logs
+  `first_token_ms`, `elapsed_ms`, `source_count` and the model version without note text.
 - AI setup instrumented suite: `AiSetupTest` covers notes-only setup and gates, the license-before-
   download button state, remembered acceptance, degraded/ready with seeded pins and index markers,
   and Settings/Transform setup push/back. It never taps the enabled download action. `AppNavigationTest`
   seeds an installed language pack before the Transform handoff and covers the Settings -> setup ->
-  back case; `TransformSelectionTest` seeds the same pack before its prompt handoff.
+  back case; `TransformSelectionTest` seeds the same pack before its prompt handoff. The navigation
+  and selection suites choose a non-Summarize preset (`Key insights`) before opening the prompt, so
+  device tests never start inference; `RealSummaryDeviceTest` is the only opt-in real-model test and
+  assume-skips without its argument and file.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
   `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry;
   `TagManagementTest` covers UI tag add/remove, case-insensitive resolution, one/two-tag AND
@@ -482,7 +545,9 @@ directly.
   under `app/src/screenshotTestDefaultDebug/reference/`, and
   `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against them. The AI setup slice adds
   notes-only, downloading, failed, degraded, ready, 320 dp/1.3x setup previews and a warming
-  Transform gate, and updates the Ask AI and Settings references. The suite uses Compose
+  Transform gate, and updates the Ask AI and Settings references. The summarize slice replaces the
+  old prompt-summary reference with streaming, completed, saved, engine-error, unsupported-preset,
+  dark and 320 dp/1.3x summary previews (7 references). The suite uses Compose
   Preview Screenshot Testing through the AGP `screenshotTest` test suite, debug variant only, with
   engine `0.0.1-alpha17`. Release unit tests are enabled in `app/build.gradle.kts` because Compose
   Preview registers a release preview task and AGP 9 disables release unit tests by default; AGP 9

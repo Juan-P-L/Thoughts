@@ -17,6 +17,12 @@ interface ModelPackFileStore {
   /** Current length of the final file, or `null` when it does not exist. */
   fun finalSize(fileName: String): Long?
 
+  /**
+   * Absolute path of the final (installed) file. The file is not created or validated here; a
+   * loader must check existence and size before handing the path to a runtime.
+   */
+  fun finalPath(fileName: String): String
+
   /** Appends [bytes] to the partial file, creating it when needed. */
   fun append(fileName: String, bytes: ByteArray)
 

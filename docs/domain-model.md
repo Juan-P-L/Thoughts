@@ -26,13 +26,13 @@ A versioned bundle for one model role: `LLM` or `EMBEDDING`. Fields: `role`, `ru
 The capability-aware state derived from the model-pack rows and the index. Product-level states are `NOTES_ONLY`, `DEGRADED`, and `READY`; each capability (`TRANSFORM`, `ASK`) has its own `isReady` flag and ordered blockers (`LANGUAGE_PACK`, `EMBEDDING_PACK`, `INDEX`).
 
 ### AI Job
-One user-triggered AI operation. Fields: `id`, `action` (`SUMMARIZE`, `PRESET`, `GENERATE`, `ASK`), `scope` (`SELECTION` or `LIBRARY`), `sourceNoteIds`, `presetId`, `userPrompt`, `llmModelVersion`, `embeddingModelVersion`, `promptTemplateVersion`, `createdAt`, `state`, `error`. The Transform picker does not create a job; it hands the ephemeral selected ids and preset id to the later AI feature, which snapshots them into this model.
+One user-triggered AI operation. Fields: `id`, `action` (`SUMMARIZE`, `PRESET`, `GENERATE`, `ASK`), `scope` (`SELECTION` or `LIBRARY`), `sourceNoteIds`, `presetId`, `userPrompt`, `llmModelVersion`, `embeddingModelVersion`, `promptTemplateVersion`, `createdAt`, `state`, `error`. The Transform picker hands the ephemeral selected ids and preset id to the prompt session, which snapshots them into a `SUMMARIZE`/`SELECTION` job (`presetId = "summarize"`, `promptTemplateVersion = "summary-v1"`) only after resolving active, non-blank source notes. Other presets create no job in this slice.
 
 ### AI Result
-The output of an AI Job. Fields: `id`, `jobId`, `contentMarkdown`, `createdAt`, `savedNoteId`, `completedAt`. An AI Result is not a Note until the user saves it.
+The output of an AI Job. Fields: `id`, `jobId`, `contentMarkdown`, `createdAt`, `savedNoteId`, `completedAt`. An AI Result is not a Note until the user saves it. Streaming and edits stay in memory: the AI Result row is created only when the user saves the accepted Markdown.
 
 ### AI Source
-A reference from an AI Result to the Note and optional Chunk that supported it. Fields: `resultId`, `noteId`, `chunkId`, `rank`, `excerpt`, `noteTitleSnapshot`.
+A reference from an AI Result to the Note and optional Chunk that supported it. Fields: `resultId`, `noteId`, `chunkId`, `rank`, `excerpt`, `noteTitleSnapshot`. Summarize writes one source per retained note in selection order with `chunkId = null`, the note title snapshot, and a 200-character whitespace-collapsed excerpt of the note body used for the prompt.
 
 ### Generated Note
 A Note with `origin = AI`, created from an accepted AI Result. Its provenance is stored as AI Sources so it remains traceable even if a source note is later deleted.
@@ -125,8 +125,9 @@ Rules:
 Rules:
 - Only one AI Job runs at a time on the device.
 - A job reads a snapshot of its source notes at start. Later edits do not change the running job.
-- Cancelling stops generation and discards the partial AI Result.
-- If the app is killed, the job is marked `FAILED` on next launch; no AI Result is saved.
+- Cancelling stops generation and discards the partial AI Result. A stopped/back/cleared summarize session marks its job `CANCELLED` and writes no result.
+- If the app is killed, the job is marked `FAILED` on next launch; no AI Result is saved. The summarize prompt applies this cleanup with `failIncompleteJobs(now, "interrupted")` before creating its new job; only `QUEUED`/`RETRIEVING`/`GENERATING`/`STREAMING` rows are affected, and no interrupted result is resumed.
+- A summarize job becomes `STREAMING` on the first delta, `COMPLETED` when the full Markdown arrives, and `FAILED` for engine or generation failures. The visible preview stays in memory until save.
 
 ### Ask Session State
 - `IDLE` -> `RETRIEVING` -> `GENERATING` -> `ANSWERED`, with `CANCELLED` and `FAILED` as terminal states.
@@ -173,7 +174,7 @@ The user opens a saved note, types a tag name and submits it; the app resolves t
 The user opens Transform and sees every active note, independent of the Notes tab's search and tag filters. Tapping a row or its checkbox toggles that note; Select all and Deselect all act on the rendered list, and a note soft-deleted or purged by any writer disappears from the list and the selection. The user chooses exactly one preset (Summarize by default). The selected count and the `Transform (n)` action reflect the selection, and the action is disabled at zero. The selection and preset are ephemeral ViewModel state: they survive tab switches, the prompt push/pop and activity recreation, but a process restart starts empty. The prompt handoff carries only `sourceNoteIds` in rendered order and `presetId`; no AI Job, prompt template or result exists until a later feature creates one.
 
 ### Summarize a Selection
-The user selects one or more notes and chooses Summarize. The app reads a snapshot, builds a grounded prompt, streams the result into a preview, and shows Save as Note / Discard. Saving creates a Generated Note with provenance. Discarding leaves the Library unchanged.
+The user selects one or more notes and chooses Summarize. The prompt route keeps the typed ids/preset; the session loads each id, keeps only active notes with non-blank bodies (otherwise it shows a missing/no-content state and starts no job), fails any leftover incomplete AI job, and creates a `SUMMARIZE`/`SELECTION` job. It builds a grounded prompt in the UI language, streams through LiteRT-LM into an in-memory editable Markdown preview, and shows Stop while running. Selections that do not fit the 2,048-token budget are summarized in note groups (or segments for one oversized note) and only the final synthesis is streamed; the status names the part. Completion makes the preview editable and enables Save as Note / Discard. Saving writes one AI Result, one AI Source per retained source note in rank order, and one active `origin = AI` Note with `aiResultId` and `indexState = STALE` in a single transaction, then schedules indexing. Stopping, back or leaving discards the partial in memory and marks the job `CANCELLED`; Discard creates nothing and leaves the Library unchanged. Non-Summarize presets show a localized not-available state without creating a job; an unknown preset id falls back to Summarize.
 
 ### Transform Preset
 The user selects notes and a preset (key insights, action items, timeline). The app uses the same preview and save flow as Summarize. The preset only changes the prompt; it does not change the job or result model.
@@ -200,7 +201,11 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - A tag filter selection stops matching active notes (last link removed or note deleted): the tag is dropped from the filter row and from the selection; if no filter remains, all active notes are shown.
 - A note has more tags than the card shows: the card shows up to three and a `+N` label; the editor shows the full set.
 - A note is edited while an AI Job runs: the job keeps its snapshot; the result is still valid for that snapshot and is marked with the snapshot time.
-- A source note is deleted after a Generated Note is saved: the generated note remains; the source entry shows "source deleted".
+- A source note is deleted after a Generated Note is saved: the generated note remains; the generated note keeps its rank-ordered title snapshots and excerpts.
+- A selected note is deleted or blank when the summarize prompt loads: missing/deleted ids are dropped; if at least one non-blank note remains it is summarized, otherwise the screen says the notes are unavailable or have no text, starts no job and offers Back. No out-of-range or stale id is sent to the model.
+- The process dies during summarize generation: the next prompt session marks the non-terminal job `FAILED`; no interrupted result is resumed or saved.
+- The on-device engine is missing, stale or fails to initialize/generate: the prompt shows an engine/generation error with `Try again` and (for engine failures) `Open AI setup`; no AI Result or Note is created and the job becomes `FAILED`.
+- A selection exceeds the prompt budget: note groups (and a segmented oversized note) are summarized first and only the final synthesis streams; cancellation stops later groups, and every retained note still gets provenance at save time.
 - Storage is nearly full during download or indexing: the app blocks the operation, explains the required space, and offers cleanup or retry. The download preflight uses   the remaining bytes plus a 64 MiB margin, leaves the persisted row unchanged, and writes no body
   bytes when blocked; pre-preflight housekeeping can still delete a stale partial or unverified final.
 - The process is killed during download: the partial file remains and the next download session resumes from its length with `Range`. Background progress while the app is gone is not part of this slice.

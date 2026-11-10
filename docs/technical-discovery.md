@@ -57,9 +57,18 @@ The models are chosen by size, license, and Spanish/English quality on the refer
 ### Runtime Rules
 
 - The LLM model file lives outside the APK and outside `assets/`. The app passes an absolute path to `EngineConfig`.
+- LiteRT-LM `0.19.1` ships Java 21 bytecode, so the app compiles and runs its toolchain on Java 21
+  (`compileOptions` plus `kotlin { jvmToolchain(21) }`). This is a build requirement, not a preference.
 - `Engine.initialize()` runs on a dedicated single-thread executor, never on the main thread.
-- One executor owns the engine and conversation; creation, streaming, cancellation, and closing run on it.
-- Close the conversation before the engine, each exactly once. Never close an engine whose `initialize` failed.
+- One executor owns the engine and conversation; creation, streaming, cancellation, and cleanup run
+  there. The ViewModel only receives the generator's events.
+- `LiteRtLmEngine` is a lazy singleton: before the first load it requires an `INSTALLED` LLM row that
+  matches `PinnedModelPack.matchesInstalled` and an on-disk file whose size matches the pin; it reuses
+  the loaded model for the process and keeps it after each request.
+- Close each conversation before the engine, each exactly once. Call `cancelProcess()` before
+  `close()` in `NonCancellable` cleanup. Never close an engine whose `initialize` failed.
+- The 2,048-token build caps output at about 512 tokens; the adapter also stops appending past
+  `maxOutputTokens * 4` characters as a backstop.
 - GPU backend requires `libvndksupport.so` and `libOpenCL.so` manifest entries with `android:required="false"`. If OpenCL is unavailable, fall back to CPU.
 - Cache the loaded engine for the app session and reuse it across screens.
 - Do not bundle the model in the APK. `DownloadManager` can write to `getExternalFilesDir(null)`; `EngineConfig` accepts that absolute path.
@@ -220,16 +229,26 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - System instruction: answer in the UI language, use only the supplied notes, do not invent facts, and say when the notes do not contain enough information.
 - Ask AI: include note titles and IDs in the context so sources can be mapped back. Sources are hidden by default and expandable.
-- Summarize and presets: use the selected notes as context. If the selection exceeds the context budget, use a map-reduce flow: summarize chunks, then synthesize a final result.
+- Summarize as built: `SummaryPrompt` is the single versioned template object
+  (`SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v1"`). Its system instruction is
+  "You summarize user notes. Use only the supplied notes. Do not invent facts. Reply in <language>.
+  Return Markdown with no preamble." User prompts number each note title and body deterministically.
+  Long selections are packed into whole-note map groups (an oversized note becomes paragraph/sentence
+  segments), partial summaries are reduced up to three levels, and only the final synthesis streams.
+  A map failure aborts the job; no note is dropped silently from provenance.
 - Generated Note: produce Markdown with a suggested title. The user edits and accepts it before it is saved.
 - Keep prompts in code as versioned templates; snapshot the template version in each AI Job for debugging.
 
 ### Context Budget
 
 - Start with a 2,048-token context budget for the 529 MB Gemma 3 1B INT4 QAT build. Reserve space for the system prompt, context, and output.
+- Summarize as built: 512 output reserve, 200 prompt reserve, so a single pass allows 1,336 input
+  tokens; map groups cap at 1,100 input tokens with 160 output tokens. The estimator is
+  `ceil(chars / 4)` plus 12 tokens per note. Constants live in `SummaryPrompt` and are covered by JVM
+  tests; bump the template version if they change.
 - Retrieve 5-8 chunks to fit the 2k budget. If a 4,096-token variant is selected, re-benchmark memory and latency before increasing the context.
 - Estimate tokens with a simple character/word heuristic during the MVP; replace it with the model tokenizer only if quality or truncation issues appear.
-- Cap output length per action (for example, 400-600 tokens for summaries, 300-500 for answers) to keep latency predictable.
+- Cap output length per action (for example, 400-600 tokens for summaries, 300-500 for answers) to keep latency predictable. The summarize adapter uses the 512-token reserve as its cap.
 
 ## Data and Storage
 
@@ -340,6 +359,17 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   cancellation with the real engine and fakes; `InstalledPackEngineWarmupTest` covers
   Warm/NOT_INSTALLED/STALE_PACK/idempotence; `DataStoreLicenseAcceptanceStoreTest` covers default,
   accept, reopening the file, and clear. The default unit suite stays offline and loads no model.
+- Summarize tests: `SummaryPromptTest` (8) covers the single-pass boundary, whole-note/segment
+  packing, prompt text, language and arithmetic; `LlmSummaryGeneratorTest` (6) covers streamed
+  deltas, completed metrics, map order, map failure and cancellation with a fake engine;
+  `TransformPromptViewModelTest` (13) covers streaming/coalescing, stop clearing the partial and
+  marking `CANCELLED`, edited save, discard, missing/blank sources, unsupported presets and
+  interrupted-job cleanup; `GeneratedNotePersistenceTest` (2) uses a real ObjectBox store and proves
+  the transaction (result, rank-ordered sources with title snapshots, active AI note, `savedNoteId`,
+  reindex schedule); `AiRepositoryInterruptedJobsTest` verifies only non-terminal jobs become
+  `FAILED`. The opt-in `RealSummaryDeviceTest` performs the real-model check only when its argument
+  and pinned file are present; it is skipped, never faked, otherwise. The default suite stays
+  model-free and offline.
 - `RealModelPackDownloadTest` is the only socket test and is skipped unless
   `THOUGHTS_MODEL_REAL_DOWNLOAD=1` (checked before any temp directory, client, or network work). With
   the variable set it downloads both production packs into a temporary directory through the
@@ -360,12 +390,15 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `ai-readiness-states` adds `AiSetupTest` (notes-only setup and gates, license-before-download,
   remembered acceptance, degraded/ready with seeded pins and index markers, Settings/Transform
   push-back) and updates `AppNavigationTest`/`TransformSelectionTest` to seed an installed language
-  pack before the Transform handoff and to wait for the warm action.
+  pack before the Transform handoff and to wait for the warm action. `summarize-selection` updates
+  those prompt cases to choose `Key insights`, so the normal device suite never starts inference;
+  `RealSummaryDeviceTest` is the only opt-in real-model test and assume-skips before touching the
+  engine without its argument and pinned file.
 - Markdown rendering: a small in-house block/inline parser and Compose renderer (`MarkdownParser`,
   `MarkdownPreview`, `MarkdownEditing`) covers headings, bold, italic, lists, read-only checklists,
   links as styled text, inline code and fenced code. The preview is read-only; the toolbar inserts
   Markdown into the body. No Markdown library was added.
-- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase; `transform-note-selection` adds Transform selection light/dark, selected with Key insights, empty, 320 dp/1.3x and the prompt summary; `ai-readiness-states` adds AI setup notes-only, downloading, failed, degraded, ready and 320 dp/1.3x previews plus a warming Transform gate, and updates the Ask AI and Settings references.
+- Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase; `transform-note-selection` adds Transform selection light/dark, selected with Key insights, empty, 320 dp/1.3x and the prompt summary; `ai-readiness-states` adds AI setup notes-only, downloading, failed, degraded, ready and 320 dp/1.3x previews plus a warming Transform gate, and updates the Ask AI and Settings references. `summarize-selection` replaces the old prompt-summary reference with streaming, completed, saved, engine-error, unsupported-preset, dark and 320 dp/1.3x summary previews (7 new references).
 - Instrumented tests on emulator; a small acceptance suite on the reference device.
 - Network assertion: an OkHttp interceptor or a strict no-network test confirms that AI actions make no requests.
 - Retrieval evaluation: 20-30 bilingual questions with expected source notes; measure recall@k, source precision, and groundedness. Compare lexical-only, semantic-only, and hybrid.
@@ -378,6 +411,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - Local-only diagnostics: AI job duration, model load time, first-token latency, tokens per second, embedding latency, lexical score, HNSW distance, retrieval hit counts, index duration, and error codes.
 - A diagnostics screen in Settings shows AI Readiness, model pack versions, index state, storage usage, and recent errors.
 - Logs never contain note content or user questions by default. An optional debug export includes timings and error codes only.
+- The summarize path logs `model_load_ms` plus `first_token_ms`, `elapsed_ms`, `source_count` and
+  `map_steps` from the AI layer. Neither log includes note text or the prompt.
 - No telemetry, analytics, or cloud crash reporting in the MVP.
 
 ## Constraints
