@@ -296,11 +296,13 @@ None. The project uses the existing Stitch concepts as inspiration; `imagegen` w
 
 ### Model Setup / AI Readiness
 - A dedicated setup screen reachable from Settings and from disabled AI actions.
-- Shows both model packs (language and embedding), total size, license, and storage requirement.
-- Primary action: "Download models". Secondary: "Not now" (continue in Notes-Only Mode).
-- Progress states: downloading with percentage and bytes, verifying, installing, ready, failed, corrupt.
+- The readiness card is capability-aware: it names the product state (AI is off / partly ready / ready) and lists Transform and Ask AI with "Ready" or the ordered blockers. Color is never the only signal.
+- Shows both model packs (language and embedding), versions, sizes, the total remaining download size, the storage hint, the license, and the storage requirement.
+- Primary action: "Download models" (disabled until the Gemma Terms are accepted). Secondary: "Not now" (continue in Notes-Only Mode). "Cancel download" replaces the primary action while a session is active.
+- Progress states: not downloaded, waiting, downloading with percentage and bytes, retrying, verifying, installed, failed, needs re-download. A transient "Starting the on-device engine…" state is visible on the gate and on the Transform action until the handshake reaches `Warm`.
+- The license section shows the verbatim Gemma notice sentence and a "Gemma Terms of Use" link; the acceptance checkbox persists only when the download starts, and an accepted row replaces it afterwards.
 - Wi-Fi recommendation and storage preflight are explained before the download starts.
-- After setup, a small readiness card shows "AI ready / On-device" with a reindex action if needed.
+- After setup, a small readiness card shows the product state and both capability rows; Settings also offers "Open AI setup".
 
 ### Settings
 - Sections: AI Readiness, Models, Index, Data, Appearance, About/Licenses.

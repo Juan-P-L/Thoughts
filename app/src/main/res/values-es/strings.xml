@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Navegación inferior -->
     <string name="destination_notes">Notas</string>
     <string name="destination_transform">Transformar</string>
@@ -71,11 +71,60 @@
     <string name="ask_ai_body">Haz una pregunta y recibe una respuesta basada en tus propias notas. Las preguntas y las respuestas se quedan en este dispositivo.</string>
     <string name="ask_ai_on_device">En el dispositivo</string>
 
+    <!-- Configuración de IA -->
+    <string name="ai_setup_title">Configurar IA</string>
+    <string name="ai_setup_section_models">Modelos</string>
+    <string name="ai_setup_section_license">Licencia</string>
+    <string name="ai_setup_state_notes_only">La IA está desactivada</string>
+    <string name="ai_setup_state_notes_only_body">Las notas funcionan sin IA. Descarga los modelos en el dispositivo para activar Transformar y Preguntar a la IA.</string>
+    <string name="ai_setup_state_degraded">La IA está lista en parte</string>
+    <string name="ai_setup_state_degraded_body">Algunas acciones de IA necesitan más configuración. Todo se ejecuta en este dispositivo.</string>
+    <string name="ai_setup_state_ready">La IA está lista</string>
+    <string name="ai_setup_state_ready_body">Transformar y Preguntar a la IA funcionan sin conexión en este dispositivo.</string>
+    <string name="ai_setup_state_warming">Iniciando el motor en el dispositivo…</string>
+    <string name="ai_setup_state_engine_failed">El motor en el dispositivo no pudo iniciarse</string>
+    <string name="ai_setup_capability_transform">Transformar</string>
+    <string name="ai_setup_capability_ask">Preguntar a la IA</string>
+    <string name="ai_setup_capability_ready">Lista</string>
+    <string name="ai_setup_blocker_language">Necesita el modelo de lenguaje</string>
+    <string name="ai_setup_blocker_embedding">Necesita el modelo de embeddings</string>
+    <string name="ai_setup_blocker_index">Necesita notas indexadas</string>
+    <string name="ai_setup_blocker_redownload">Necesita volver a descargarse</string>
+    <string name="ai_setup_total_size">Aproximadamente %1$s de descarga</string>
+    <string name="ai_setup_storage_hint">Mantén unos 1,5 GB libres durante la descarga y la comprobación.</string>
+    <string name="ai_setup_model_language">Modelo de lenguaje</string>
+    <string name="ai_setup_model_embedding">Modelo de embeddings</string>
+    <string name="ai_setup_model_not_downloaded">No descargado</string>
+    <string name="ai_setup_model_waiting">En espera</string>
+    <string name="ai_setup_model_downloading">Descargando %1$s de %2$s</string>
+    <string name="ai_setup_model_retrying">Reintentando…</string>
+    <string name="ai_setup_model_verifying">Comprobando la descarga…</string>
+    <string name="ai_setup_model_installed">Instalado · %1$s</string>
+    <string name="ai_setup_model_failed">La descarga falló</string>
+    <string name="ai_setup_model_corrupt">Descarga dañada. Vuelve a descargarla.</string>
+    <string name="ai_setup_retry">Reintentar</string>
+    <string name="ai_setup_download">Descargar modelos</string>
+    <string name="ai_setup_cancel">Cancelar descarga</string>
+    <string name="ai_setup_not_now">Ahora no</string>
+    <string name="ai_setup_storage_blocked">No hay espacio libre suficiente: se necesitan %1$s y hay %2$s disponibles.</string>
+    <string name="ai_setup_download_failed">No se pudieron descargar los modelos. Revisa la conexión e inténtalo de nuevo. Tus notas no han cambiado.</string>
+    <string name="ai_setup_notes_unchanged">Tus notas no han cambiado.</string>
+    <string name="ai_setup_license_required">Acepta los Términos de uso de Gemma para descargar los modelos.</string>
+    <string name="ai_setup_license_accept">Acepto los Términos de uso de Gemma</string>
+    <string name="ai_setup_license_accepted">Términos de uso de Gemma aceptados</string>
+    <string name="ai_setup_license_link">Términos de uso de Gemma</string>
+    <string name="ai_setup_license_notice" translatable="false" tools:ignore="Untranslatable">Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms</string>
+    <string name="ai_setup_gate_setup">Configurar IA</string>
+    <string name="ai_setup_gate_transform_blocked">Transformar necesita el modelo de lenguaje.</string>
+    <string name="ai_setup_gate_ask_blocked">Preguntar a la IA necesita ambos modelos y notas indexadas.</string>
+    <string name="ai_setup_gate_engine_error">El motor en el dispositivo no pudo iniciarse.</string>
+
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>
-    <string name="settings_intro">Las opciones de configuración y datos llegan con las funciones que las gestionan.</string>
+    <string name="settings_intro">Configuración de IA, copias de seguridad y preferencias solo locales.</string>
     <string name="settings_section_ai_readiness">Estado de la IA</string>
     <string name="settings_section_ai_readiness_body">Estado de preparación, versiones de los modelos y estado del índice.</string>
+    <string name="settings_open_ai_setup">Abrir configuración de IA</string>
     <string name="settings_section_models">Modelos</string>
     <string name="settings_section_models_body">Descarga, verifica y actualiza los paquetes de modelos en el dispositivo.</string>
     <string name="settings_section_index">Índice</string>

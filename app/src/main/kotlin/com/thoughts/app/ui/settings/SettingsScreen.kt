@@ -26,6 +26,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
+import com.thoughts.app.domain.setup.AiReadinessSnapshot
+import com.thoughts.app.ui.ai.AiCapabilityRow
+import com.thoughts.app.ui.ai.bodyRes
+import com.thoughts.app.ui.ai.titleRes
 
 private data class SettingsSection(
   @param:StringRes val titleRes: Int,
@@ -49,8 +53,10 @@ private val SettingsSections =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+  aiReadiness: AiReadinessSnapshot,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
+  onOpenAiSetup: () -> Unit = {},
   onExportBackup: () -> Unit = {},
   onImportBackup: () -> Unit = {},
   backupBusy: Boolean = false,
@@ -89,7 +95,51 @@ fun SettingsScreen(
         )
       }
       items(SettingsSections) { section ->
-        if (section.titleRes == R.string.settings_section_data) {
+        if (section.titleRes == R.string.settings_section_ai_readiness) {
+          Column {
+            ListItem(
+              headlineContent = { Text(text = stringResource(section.titleRes)) },
+              supportingContent = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                  Text(
+                    text = stringResource(aiReadiness.readiness.titleRes()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("settings_ai_state"),
+                  )
+                  Text(
+                    text = stringResource(aiReadiness.readiness.bodyRes()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                  AiCapabilityRow(readiness = aiReadiness.transform, snapshot = aiReadiness)
+                  AiCapabilityRow(readiness = aiReadiness.ask, snapshot = aiReadiness)
+                }
+              },
+            )
+          }
+        } else if (section.titleRes == R.string.settings_section_models) {
+          Column {
+            ListItem(
+              headlineContent = { Text(text = stringResource(section.titleRes)) },
+              supportingContent = {
+                Text(
+                  text = stringResource(section.descriptionRes),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              },
+            )
+            Row(modifier = Modifier.padding(horizontal = 16.dp)) {
+              TextButton(
+                onClick = onOpenAiSetup,
+                modifier = Modifier.testTag("settings_ai_setup"),
+              ) {
+                Text(stringResource(R.string.settings_open_ai_setup))
+              }
+            }
+          }
+        } else if (section.titleRes == R.string.settings_section_data) {
           Column {
             ListItem(
               headlineContent = { Text(text = stringResource(section.titleRes)) },

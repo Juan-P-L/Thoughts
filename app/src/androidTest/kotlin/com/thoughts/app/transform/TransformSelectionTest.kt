@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.thoughts.app.MainActivity
+import com.thoughts.app.ai.clearAiSetup
+import com.thoughts.app.ai.seedInstalledLlmPack
 import com.thoughts.app.R
 import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.domain.model.Note
@@ -45,11 +48,13 @@ class TransformSelectionTest {
   @Before
   fun cleanBefore() {
     clearLibrary()
+    clearAiSetup()
   }
 
   @After
   fun cleanAfter() {
     clearLibrary()
+    clearAiSetup()
   }
 
   private fun string(resId: Int, vararg args: Any): String =
@@ -130,6 +135,7 @@ class TransformSelectionTest {
   fun transformActionOpensPromptWithSelectionAndPreset() {
     seedNote("A", 3_000)
     seedNote("C", 1_000)
+    seedInstalledLlmPack()
     openTransform()
     waitForRows(2)
 
@@ -137,6 +143,7 @@ class TransformSelectionTest {
     row("C").performClick()
     presetChip("Key insights").performScrollTo().performClick()
     waitForCount(2)
+    waitForActionEnabled(2)
 
     composeTestRule.onNodeWithTag("transform_action").performClick()
     waitForPrompt()
@@ -250,6 +257,16 @@ class TransformSelectionTest {
   private fun waitForPresetChips(count: Int) {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("transform_preset_chip").fetchSemanticsNodes().size == count
+    }
+  }
+
+  private fun waitForActionEnabled(selected: Int) {
+    val label = string(R.string.transform_action, selected)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+        .onAllNodes(hasTestTag("transform_action") and hasText(label) and isEnabled())
+        .fetchSemanticsNodes()
+        .isNotEmpty()
     }
   }
 

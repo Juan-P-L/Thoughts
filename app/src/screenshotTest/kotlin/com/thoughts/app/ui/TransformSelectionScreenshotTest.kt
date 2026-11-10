@@ -4,10 +4,18 @@ import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
+import com.thoughts.app.ai.download.PinnedModelPacks
+import com.thoughts.app.domain.model.IndexManifest
 import com.thoughts.app.domain.model.IndexState
+import com.thoughts.app.domain.model.ModelPackState
 import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.domain.model.Tag
+import com.thoughts.app.domain.model.toModelPack
+import com.thoughts.app.domain.setup.AiCapability
+import com.thoughts.app.domain.setup.EngineWarmupPhase
+import com.thoughts.app.domain.setup.deriveAiReadiness
+import com.thoughts.app.feature.ai.AiGateState
 import com.thoughts.app.feature.notes.NoteListItem
 import com.thoughts.app.feature.transform.TransformPreset
 import com.thoughts.app.feature.transform.TransformSelectionUiState
@@ -156,13 +164,38 @@ private fun TransformPreview(darkTheme: Boolean, state: TransformSelectionUiStat
   ThoughtsTheme(darkTheme = darkTheme) {
     TransformScreen(
       state = state,
+      gate = readyGate(),
       onToggleNote = {},
       onSelectAll = {},
       onDeselectAll = {},
       onSelectPreset = {},
       onTransform = {},
+      onOpenAiSetup = {},
+      onRetryEngine = {},
     )
   }
+}
+
+private fun readyGate(): AiGateState {
+  val snapshot =
+    deriveAiReadiness(
+      packs =
+        PinnedModelPacks.PRODUCTION.map { pinned ->
+          pinned.toModelPack(state = ModelPackState.INSTALLED, installedAt = NOW)
+        },
+      indexManifest =
+        IndexManifest(
+          embeddingModelId = "embeddinggemma-300m",
+          chunkingVersion = 1,
+          lexicalScorerVersion = 1,
+          hnswIndexVersion = 1,
+        ),
+    )
+  return AiGateState(
+    capability = AiCapability.TRANSFORM,
+    capabilityReadiness = snapshot.transform,
+    warmup = EngineWarmupPhase.Warm,
+  )
 }
 
 private fun transformState(

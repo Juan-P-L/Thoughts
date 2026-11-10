@@ -72,6 +72,24 @@ fun PinnedModelPack.validationError(): String? {
   return null
 }
 
+/**
+ * True when the installed [pack] row carries exactly the compiled pin metadata.
+ *
+ * The handshake uses this before a future loader may read the file: a stale version, file name,
+ * size, SHA-256, runtime, format, source or license can never be handed to the runtime. The
+ * persisted row state and `installedAt` are intentionally not compared here.
+ */
+fun PinnedModelPack.matchesInstalled(pack: ModelPack): Boolean =
+  role == pack.role &&
+    runtime == pack.runtime &&
+    format == pack.format &&
+    version == pack.version &&
+    fileName == pack.fileName &&
+    sizeBytes == pack.sizeBytes &&
+    sha256 == pack.sha256 &&
+    sourceUrl == pack.sourceUrl &&
+    license == pack.license
+
 /** True when [name] is a single safe file name that cannot escape the models directory. */
 fun isSafeModelPackFileName(name: String): Boolean =
   name.isNotEmpty() &&

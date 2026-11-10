@@ -69,11 +69,60 @@
     <string name="ask_ai_body">Ask a question and get an answer grounded in your own notes. Questions and answers stay on this device.</string>
     <string name="ask_ai_on_device">On-device</string>
 
+    <!-- AI setup -->
+    <string name="ai_setup_title">AI setup</string>
+    <string name="ai_setup_section_models">Models</string>
+    <string name="ai_setup_section_license">License</string>
+    <string name="ai_setup_state_notes_only">AI is off</string>
+    <string name="ai_setup_state_notes_only_body">Notes work without AI. Download the on-device models to turn on Transform and Ask AI.</string>
+    <string name="ai_setup_state_degraded">AI is partly ready</string>
+    <string name="ai_setup_state_degraded_body">Some AI actions need more setup. Everything runs on this device.</string>
+    <string name="ai_setup_state_ready">AI is ready</string>
+    <string name="ai_setup_state_ready_body">Transform and Ask AI can run offline on this device.</string>
+    <string name="ai_setup_state_warming">Starting the on-device engine…</string>
+    <string name="ai_setup_state_engine_failed">The on-device engine could not start</string>
+    <string name="ai_setup_capability_transform">Transform</string>
+    <string name="ai_setup_capability_ask">Ask AI</string>
+    <string name="ai_setup_capability_ready">Ready</string>
+    <string name="ai_setup_blocker_language">Needs the language model</string>
+    <string name="ai_setup_blocker_embedding">Needs the embedding model</string>
+    <string name="ai_setup_blocker_index">Needs indexed notes</string>
+    <string name="ai_setup_blocker_redownload">Needs a re-download</string>
+    <string name="ai_setup_total_size">About %1$s to download</string>
+    <string name="ai_setup_storage_hint">Keep about 1.5 GB free while downloading and checking.</string>
+    <string name="ai_setup_model_language">Language model</string>
+    <string name="ai_setup_model_embedding">Embedding model</string>
+    <string name="ai_setup_model_not_downloaded">Not downloaded</string>
+    <string name="ai_setup_model_waiting">Waiting</string>
+    <string name="ai_setup_model_downloading">Downloading %1$s of %2$s</string>
+    <string name="ai_setup_model_retrying">Retrying…</string>
+    <string name="ai_setup_model_verifying">Checking the download…</string>
+    <string name="ai_setup_model_installed">Installed · %1$s</string>
+    <string name="ai_setup_model_failed">Download failed</string>
+    <string name="ai_setup_model_corrupt">Download damaged. Download it again.</string>
+    <string name="ai_setup_retry">Try again</string>
+    <string name="ai_setup_download">Download models</string>
+    <string name="ai_setup_cancel">Cancel download</string>
+    <string name="ai_setup_not_now">Not now</string>
+    <string name="ai_setup_storage_blocked">Not enough free space: %1$s needed, %2$s available.</string>
+    <string name="ai_setup_download_failed">The models could not be downloaded. Check your connection and try again. Your notes are unchanged.</string>
+    <string name="ai_setup_notes_unchanged">Your notes are unchanged.</string>
+    <string name="ai_setup_license_required">Accept the Gemma Terms of Use to download the models.</string>
+    <string name="ai_setup_license_accept">I accept the Gemma Terms of Use</string>
+    <string name="ai_setup_license_accepted">Gemma Terms of Use accepted</string>
+    <string name="ai_setup_license_link">Gemma Terms of Use</string>
+    <string name="ai_setup_license_notice" translatable="false">Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms</string>
+    <string name="ai_setup_gate_setup">Set up AI</string>
+    <string name="ai_setup_gate_transform_blocked">Transform needs the language model.</string>
+    <string name="ai_setup_gate_ask_blocked">Ask AI needs both models and indexed notes.</string>
+    <string name="ai_setup_gate_engine_error">The on-device engine could not start.</string>
+
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_intro">Setup and data options arrive with the features that own them.</string>
+    <string name="settings_intro">AI setup, backups, and local-only preferences.</string>
     <string name="settings_section_ai_readiness">AI readiness</string>
     <string name="settings_section_ai_readiness_body">Readiness state, model versions, and index status.</string>
+    <string name="settings_open_ai_setup">Open AI setup</string>
     <string name="settings_section_models">Models</string>
     <string name="settings_section_models_body">Download, verify, and update the on-device model packs.</string>
     <string name="settings_section_index">Index</string>

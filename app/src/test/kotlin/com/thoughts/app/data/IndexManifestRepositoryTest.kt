@@ -2,6 +2,7 @@ package com.thoughts.app.data
 
 import com.thoughts.app.data.objectbox.entity.IndexManifestEntity
 import com.thoughts.app.domain.model.IndexManifest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,5 +36,24 @@ class IndexManifestRepositoryTest : ObjectBoxTestBase() {
 
     assertEquals(second, indexManifestRepository().get())
     assertEquals(1, store.boxFor(IndexManifestEntity::class.java).count())
+  }
+
+  @Test
+  fun observeEmitsTheInitialNullThenTheManifestAfterEachUpsert() = runTest {
+    val repository = indexManifestRepository()
+    assertNull(repository.observe().first())
+
+    val first = IndexManifest(
+      embeddingModelId = "embeddinggemma-300m",
+      chunkingVersion = 1,
+      lexicalScorerVersion = 1,
+      hnswIndexVersion = 1,
+    )
+    repository.upsert(first)
+    assertEquals(first, repository.observe().first())
+
+    val second = first.copy(chunkingVersion = 2, hnswIndexVersion = 2)
+    repository.upsert(second)
+    assertEquals(second, repository.observe().first())
   }
 }

@@ -18,6 +18,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Settings : NavKey
 
+/**
+ * AI setup/readiness surface. Pushed on the back stack of whichever top-level destination opened it
+ * (Settings, the Transform gate, or the Ask AI gate); it is never a bottom-bar destination.
+ */
+@Serializable data object AiSetup : NavKey
+
 /** Opens the editor for one note. The id is stable across process death. */
 @Serializable data class NoteEditor(val noteId: Long) : NavKey
 

@@ -5,6 +5,7 @@ import com.thoughts.app.domain.model.ModelPackFormat
 import com.thoughts.app.domain.model.ModelPackRole
 import com.thoughts.app.domain.model.ModelPackRuntime
 import com.thoughts.app.domain.model.ModelPackState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -69,6 +70,25 @@ class ModelPackRepositoryTest : ObjectBoxTestBase() {
     assertNotNull(repository.getByRole(ModelPackRole.LLM))
     assertEquals(listOf(llm.id), repository.listAll().map { it.id })
     assertEquals(1, repository.listAll().size)
+  }
+
+  @Test
+  fun observeAllEmitsCurrentRowsImmediatelyAndAfterWrites() = runTest {
+    val repository = modelPackRepository()
+
+    assertEquals(emptyList<Long>(), repository.observeAll().first().map { it.id })
+
+    val llm = repository.upsert(pack(ModelPackRole.LLM))
+    assertEquals(listOf(llm.id), repository.observeAll().first().map { it.id })
+
+    val embedding = repository.upsert(pack(ModelPackRole.EMBEDDING))
+    assertEquals(
+      setOf(llm.id, embedding.id),
+      repository.observeAll().first().map { it.id }.toSet(),
+    )
+
+    assertTrue(repository.delete(llm.id))
+    assertEquals(listOf(embedding.id), repository.observeAll().first().map { it.id })
   }
 
   private fun pack(role: ModelPackRole): ModelPack = ModelPack(

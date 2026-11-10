@@ -18,8 +18,8 @@ Source root: `app/src/main/kotlin/com/thoughts/app/`.
 | --- | --- |
 | `ui/` | Compose screens, theme, and stateless UI building blocks. |
 | `data/` | ObjectBox entities (`data/objectbox/entity`), mappers (`data/objectbox/mapper`), repository implementations (`data/repository`), backup archive adapter (`data/backup`), Hilt modules (`data/di`), and DataStore preferences. |
-| `domain/` | Pure Kotlin models, enums, use cases, repository interfaces, and scheduling ports, including the stream-based backup boundary (`domain/backup`), the reindex port (`domain/index`), and the model-pack HTTP port (`domain/download`). No ObjectBox, Android, Hilt, or AI runtime types. |
-| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, retrieval, and the model-pack download engine (`ai/download`). The chunk-stage indexer lives in `ai/indexing`; `ai/di/IndexingModule` owns its Hilt graph and `ai/di/ModelDownloadModule` owns the lazy download graph. |
+| `domain/` | Pure Kotlin models, enums, use cases, repository interfaces, and ports, including the stream-based backup boundary (`domain/backup`), the reindex port (`domain/index`), the model-pack HTTP port (`domain/download`), and the AI setup/readiness ports (`domain/setup`: readiness derivation, engine warm-up, download session, license acceptance). No ObjectBox, Android, Hilt, or AI runtime types. |
+| `ai/` | LiteRT-LM engine, MediaPipe embedder, prompting, chunking, indexing, retrieval, the model-pack download engine (`ai/download`), and the setup implementations (`ai/setup`). The chunk-stage indexer lives in `ai/indexing`; `ai/di/IndexingModule` owns the application scope, `ai/di/ModelDownloadModule` the lazy download graph, and `ai/di/AiSetupModule` binds the setup ports. |
 | `feature/` | Feature-scoped ViewModels and UI-state holders, grouped per surface (`notes`, `ai`, `settings`). |
 
 Dependency direction: `ui` -> `feature` -> `domain` <- `data` / `ai`. `domain` must not depend on
@@ -264,15 +264,72 @@ directly.
 - `ModelPackFormat` keeps `LITERTLM` and `TASK` and adds `TFLITE`. Enums are persisted by name in a
   string column, so `TASK` rows stay readable and no schema change is needed.
 - `model-packs/NOTICE.txt` ships the verbatim Gemma notice and `model-packs/GEMMA_TERMS.md` the terms;
-  models and notices are not packaged in the APK. `ai-readiness-states` must show license acceptance
-  plus a notice/link before the first download; this slice adds no license UI.
-- The engine is not injected at startup and no UI calls it. `ai-readiness-states` owns the setup UI,
-  progress presentation, retry action, license acceptance, and readiness state machine. The later
+  models and notices are not packaged in the APK. The app shows the same notice sentence as a
+  non-translatable string and requires local acceptance before the first download (see "AI Setup and
+  Readiness").
+- The engine itself starts no session; `ModelSetupCoordinator` owns the caller, session lifetime,
+  progress presentation, retry, and license gating. The shell resolves `AiEntryPoint` at startup, so
+  the graph is constructed and the file-store provider may create the app-private `models/`
+  directory; no request, download, or model load starts before `downloadAll()` is called. The later
   model loader must trust an `INSTALLED` row written by this engine or call `verifyInstalled(role)`;
   it must never load a mismatched file.
 - `HttpURLConnectionModelPackHttpClient` is not exercised by the default unit suite;
   `FakeModelPackHttpClient` is the deterministic seam for progress, resume, retry, and corruption
   cases. The opt-in `RealModelPackDownloadTest` is the only test that opens a socket.
+
+## AI Setup and Readiness
+
+- `domain/setup/AiReadiness.kt` owns the pure, total `deriveAiReadiness(packs, indexManifest)`. Only
+  an `INSTALLED` pack row is usable; absent, `CORRUPT`, and `FAILED` rows are not. The first row per
+  role wins. Transform is ready with the language pack only; Ask needs both packs plus a usable index
+  marker (`embeddingModelId` non-blank and `hnswIndexVersion > 0`). The product state is `READY` only
+  when both capabilities are ready, `NOTES_ONLY` when no pack is usable, and `DEGRADED` otherwise.
+  Because no writer seeds the index markers yet, a successful install produces `DEGRADED` with Ask
+  blocked by the index; `embedding-pipeline` must write those markers to make `READY` reachable in
+  production. Tests seed them to cover `READY`.
+- `domain/setup/AiEngineWarmup.kt` is the transient, process-wide engine handshake port
+  (`Cold -> Warming -> Warm | Failed(NOT_INSTALLED | STALE_PACK)`). `ai/setup/InstalledPackEngineWarmup`
+  is the production binding: it reads the required rows (LLM for Transform; LLM + EMBEDDING for Ask),
+  fails `NOT_INSTALLED` unless each row is present and `INSTALLED`, fails `STALE_PACK` unless
+  `PinnedModelPack.matchesInstalled` accepts every field (role, runtime, format, version, file name,
+  size, SHA-256, source URL, license), and otherwise reaches `Warm`. It reads no model bytes and loads
+  no runtime. The later loader replaces this binding behind the same port and keeps the visible
+  `Warming -> Warm/Failed` contract.
+- `domain/setup/ModelSetup.kt` is the session port; `ai/setup/ModelSetupCoordinator` is an
+  application-scoped `@Singleton` on the existing `@ApplicationScope` scope. `downloadAll()` is
+  single-flight, downloads the LLM first and the embedding pack only after the LLM reaches
+  `Installed`/`AlreadyInstalled`, and survives leaving the setup screen. `cancel()` cancels the job;
+  the engine keeps the partial and persists `ABSENT`. A process kill cancels the in-process session
+  and the next call resumes from the partial. There is no WorkManager, notification, or foreground
+  service.
+- `domain/setup/LicenseAcceptanceStore.kt` is backed by
+  `data/preferences/DataStoreLicenseAcceptanceStore` in the `ai_setup.preferences_pb` preference file,
+  key `gemma_terms_accepted_at` (epoch milliseconds). `data/di/PreferencesModule` provides the
+  DataStore. No ObjectBox table, entity, or schema change is involved. Acceptance is required before
+  the first download in both the UI enabled state and `AiSetupViewModel.downloadAll()`; checking the
+  box alone persists nothing.
+- `ModelPackRepository.observeAll()` and `IndexManifestRepository.observe()` are revision-counter
+  flows (same pattern as the note/tag repositories): the initial value emits immediately, and every
+  successful `upsert`/`delete` re-queries. No ObjectBox reactive-query API, column, index, or schema
+  change is involved.
+- `feature/ai/AiSetupViewModel` combines the pack rows, index manifest, license flow, session
+  status/active flag, and both warm-up phases into one immutable `AiSetupUiState` with
+  `distinctUntilChanged()`. It exposes `setLicenseChecked`, `acceptLicense`, `downloadAll`,
+  `retryDownload`, `cancelDownload`, and `prepare(capability)`. `AiEntryPoint` exposes only domain
+  ports and the compiled `PinnedModelPack` list, so `feature`/`ui` never import `ai` or `data`.
+- `AiSetup` is a nested Navigation 3 destination pushed on the current top-level back stack from
+  Settings and from both AI gates. `ui/ai/AiSetupScreen` is stateless and single-owner of its
+  `Scaffold` inset (`contentWindowInsets = WindowInsets(0.dp)`); the shell keeps the navigation-bar
+  inset. `ui/ai/AiSetupGate` is the shared gate card. Transform renders it between the top app bar and
+  the preset header and disables `Transform (n)` until the handshake is `Warm`; Ask AI renders it above
+  the existing placeholder content. Settings shows the product state, both capabilities, and the
+  `Open AI setup` action.
+- The setup screen shows the readiness state and both capability rows, the total remaining download
+  size from the compiled pins, per-row downloading/retrying/verifying/installed/failed/redownload
+  states with a percent progress bar, the storage hint, the verbatim Gemma notice plus browser link,
+  the acceptance checkbox or accepted row, and localized error banners for network/checksum/size,
+  blocked storage, and engine failures. All copy lives in `values/` and `values-es/`; the notice is
+  `translatable="false"` and byte-exact in both files.
 
 ## Persistence Layer
 
@@ -311,7 +368,12 @@ directly.
   (`Dispatchers.IO`). The provider is `@Singleton` and lazy: nothing injects it at startup, so the
   database file is only created when a feature first uses a repository.
   `data/di/RepositoryModule.kt` `@Binds`s every domain repository interface to its implementation.
-  `DataStore` stays reserved for preferences; the app never opens a second database.
+  `data/di/PreferencesModule` provides the `ai_setup` `PreferenceDataStore` used only for the Gemma
+  Terms acceptance timestamp; the app never opens a second database.
+- `ModelPackRepositoryImpl.observeAll()` and `IndexManifestRepositoryImpl.observe()` use the same
+  revision-counter pattern. They emit the current rows immediately and re-query after every
+  successful write, so readiness reacts to an install or a new index manifest without a schema
+  change.
 - `NoteRepositoryImpl` now exposes `observeActive(): Flow<List<Note>>` and
   `purgeDeletedBefore(cutoffMillis: Long): Int`. Observation uses a `MutableStateFlow<Long>` revision
   counter that every note write bumps, mapped to `queryActive()` on the IO dispatcher; there is no
@@ -397,6 +459,18 @@ directly.
   sole exception: it downloads the two hosted `model-packs-v1` artifacts to a temporary directory,
   asserts exact size/SHA-256/`INSTALLED` with monotonic progress, deletes the files, and is skipped
   (never downloading) without the variable.
+- AI readiness suite: `AiReadinessTest` covers the full capability matrix, blocker order, index
+  markers, duplicate/missing rows, and `matchesInstalled`; `AiSetupViewModelTest` covers the combined
+  state, license gating, single session, progress/error mapping, cancellation, and warm-up
+  preparation; `ModelSetupCoordinatorTest` proves LLM-before-embedding, skip-on-failure,
+  single-flight, and cancellation with the real downloader and fakes; `InstalledPackEngineWarmupTest`
+  proves Warm/NOT_INSTALLED/STALE_PACK/idempotence; `DataStoreLicenseAcceptanceStoreTest` proves the
+  default, accept, reopen, and clear mappings. None opens a socket or loads a model.
+- AI setup instrumented suite: `AiSetupTest` covers notes-only setup and gates, the license-before-
+  download button state, remembered acceptance, degraded/ready with seeded pins and index markers,
+  and Settings/Transform setup push/back. It never taps the enabled download action. `AppNavigationTest`
+  seeds an installed language pack before the Transform handoff and covers the Settings -> setup ->
+  back case; `TransformSelectionTest` seeds the same pack before its prompt handoff.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
   `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry;
   `TagManagementTest` covers UI tag add/remove, case-insensitive resolution, one/two-tag AND
@@ -406,7 +480,9 @@ directly.
   the shell. Every suite uses `clearLibrary()`.
 - Screenshot tests: `./gradlew updateDebugScreenshotTestDefaultTestSuite` regenerates references
   under `app/src/screenshotTestDefaultDebug/reference/`, and
-  `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against them. The suite uses Compose
+  `./gradlew testDebugScreenshotTestDefaultTestSuite` compares against them. The AI setup slice adds
+  notes-only, downloading, failed, degraded, ready, 320 dp/1.3x setup previews and a warming
+  Transform gate, and updates the Ask AI and Settings references. The suite uses Compose
   Preview Screenshot Testing through the AGP `screenshotTest` test suite, debug variant only, with
   engine `0.0.1-alpha17`. Release unit tests are enabled in `app/build.gradle.kts` because Compose
   Preview registers a release preview task and AGP 9 disables release unit tests by default; AGP 9

@@ -22,11 +22,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
+import com.thoughts.app.feature.ai.AiSetupUiState
+import com.thoughts.app.ui.ai.AiSetupGate
 
-/** Top-level placeholder for the grounded Ask AI conversation. */
+/**
+ * Stateless top-level placeholder for the grounded Ask AI conversation.
+ *
+ * Ask still has no question input in this slice. Its surface is gated on capability readiness: the
+ * gate card appears whenever Ask is not ready or the process-wide engine handshake is not `Warm`.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AskAiScreen(modifier: Modifier = Modifier) {
+fun AskAiScreen(
+  state: AiSetupUiState,
+  onOpenSetup: () -> Unit,
+  onRetryEngine: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("ask_ai_screen"),
     topBar = { TopAppBar(title = { Text(text = stringResource(R.string.ask_ai_title)) }) },
@@ -38,6 +50,11 @@ fun AskAiScreen(modifier: Modifier = Modifier) {
           .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      AiSetupGate(
+        gate = state.askGate,
+        onOpenSetup = onOpenSetup,
+        onRetryEngine = onRetryEngine,
+      )
       Text(
         text = stringResource(R.string.ask_ai_headline),
         style = MaterialTheme.typography.headlineMedium,
