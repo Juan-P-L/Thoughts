@@ -177,10 +177,31 @@
     <string name="format_checklist">Checklist</string>
     <string name="format_link">Link</string>
 
-    <!-- Nested placeholders -->
-    <string name="transform_prompt_title">Transform prompt</string>
+    <!-- Summary prompt -->
+    <string name="transform_prompt_title">Summary</string>
     <string name="transform_prompt_preset">Preset: %1$s</string>
-    <string name="transform_prompt_body">The prompt and generated preview arrive in later AI features.</string>
+    <string name="summary_status_preparing">Preparing notes…</string>
+    <string name="summary_status_part">Summarizing part %1$d of %2$d</string>
+    <string name="summary_status_writing">Writing summary…</string>
+    <string name="summary_preview_label">Summary</string>
+    <string name="summary_stop">Stop</string>
+    <string name="summary_stopped">Stopped</string>
+    <string name="summary_save">Save as note</string>
+    <string name="summary_discard">Discard</string>
+    <string name="summary_saved">Saved as a note</string>
+    <string name="summary_open_note">Open note</string>
+    <string name="summary_done">Done</string>
+    <string name="summary_retry">Try again</string>
+    <string name="summary_error_engine">The language model isn\'t available. Open AI setup.</string>
+    <string name="summary_error_generation">Could not generate the summary. Try again.</string>
+    <string name="summary_error_empty">These notes have no text to summarize.</string>
+    <string name="summary_error_missing">The selected notes are no longer available.</string>
+    <string name="summary_unsupported_preset">This preset isn\'t available yet. Use Summarize.</string>
+    <string name="summary_on_device">Processed on device</string>
+    <plurals name="generated_summary_title">
+        <item quantity="one">Summary of %d note</item>
+        <item quantity="other">Summary of %d notes</item>
+    </plurals>
 
     <!-- Shared actions -->
     <string name="action_back">Back</string>

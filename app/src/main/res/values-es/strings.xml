@@ -182,10 +182,32 @@
     <string name="format_checklist">Lista de tareas</string>
     <string name="format_link">Enlace</string>
 
-    <!-- Pantallas anidadas -->
-    <string name="transform_prompt_title">Prompt de transformación</string>
+    <!-- Resumen -->
+    <string name="transform_prompt_title">Resumen</string>
     <string name="transform_prompt_preset">Preset: %1$s</string>
-    <string name="transform_prompt_body">El prompt y la vista previa generada llegan en próximas funciones de IA.</string>
+    <string name="summary_status_preparing">Preparando notas…</string>
+    <string name="summary_status_part">Resumiendo la parte %1$d de %2$d</string>
+    <string name="summary_status_writing">Escribiendo el resumen…</string>
+    <string name="summary_preview_label">Resumen</string>
+    <string name="summary_stop">Detener</string>
+    <string name="summary_stopped">Detenido</string>
+    <string name="summary_save">Guardar como nota</string>
+    <string name="summary_discard">Descartar</string>
+    <string name="summary_saved">Guardado como nota</string>
+    <string name="summary_open_note">Abrir nota</string>
+    <string name="summary_done">Hecho</string>
+    <string name="summary_retry">Reintentar</string>
+    <string name="summary_error_engine">El modelo de lenguaje no está disponible. Abre la configuración de IA.</string>
+    <string name="summary_error_generation">No se pudo generar el resumen. Inténtalo de nuevo.</string>
+    <string name="summary_error_empty">Estas notas no tienen texto para resumir.</string>
+    <string name="summary_error_missing">Las notas seleccionadas ya no están disponibles.</string>
+    <string name="summary_unsupported_preset">Este preset aún no está disponible. Usa Resumir.</string>
+    <string name="summary_on_device">Procesado en el dispositivo</string>
+    <plurals name="generated_summary_title">
+        <item quantity="one">Resumen de %d nota</item>
+        <item quantity="many">Resumen de %d notas</item>
+        <item quantity="other">Resumen de %d notas</item>
+    </plurals>
 
     <!-- Acciones compartidas -->
     <string name="action_back">Atrás</string>

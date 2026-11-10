@@ -12,12 +12,16 @@ import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.domain.model.Tag
 import com.thoughts.app.domain.model.toModelPack
+import com.thoughts.app.domain.ai.SummaryFailure
 import com.thoughts.app.domain.setup.AiCapability
 import com.thoughts.app.domain.setup.EngineWarmupPhase
 import com.thoughts.app.domain.setup.deriveAiReadiness
 import com.thoughts.app.feature.ai.AiGateState
 import com.thoughts.app.feature.notes.NoteListItem
+import com.thoughts.app.feature.transform.EmptySourcesReason
 import com.thoughts.app.feature.transform.TransformPreset
+import com.thoughts.app.feature.transform.TransformPromptPhase
+import com.thoughts.app.feature.transform.TransformPromptUiState
 import com.thoughts.app.feature.transform.TransformSelectionUiState
 import com.thoughts.app.ui.theme.ThoughtsTheme
 import com.thoughts.app.ui.transform.TransformPromptScreen
@@ -143,21 +147,161 @@ fun TransformSelectionNarrowLargeFontPreview() {
 
 @PreviewTest
 @Preview(
-  name = "transform-prompt",
+  name = "summary-prompt-streaming",
   showBackground = true,
   widthDp = PREVIEW_WIDTH_DP,
   heightDp = PREVIEW_HEIGHT_DP,
 )
 @Composable
-fun TransformPromptPreview() {
-  ThoughtsTheme {
+fun SummaryPromptStreamingPreview() {
+  SummaryPromptPreview(
+    state =
+      promptState(
+        phase = TransformPromptPhase.WRITING_FINAL,
+        draft = "## Weekend plan\n\n- Book a train to the coast",
+      ),
+  )
+}
+
+@PreviewTest
+@Preview(
+  name = "summary-prompt-completed",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun SummaryPromptCompletedPreview() {
+  SummaryPromptPreview(state = promptState(phase = TransformPromptPhase.COMPLETED, draft = SUMMARY_TEXT))
+}
+
+@PreviewTest
+@Preview(
+  name = "summary-prompt-saved",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun SummaryPromptSavedPreview() {
+  SummaryPromptPreview(
+    state =
+      promptState(
+        phase = TransformPromptPhase.SAVED,
+        draft = SUMMARY_TEXT,
+        savedNoteId = 42,
+      ),
+  )
+}
+
+@PreviewTest
+@Preview(
+  name = "summary-prompt-engine-error",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun SummaryPromptEngineErrorPreview() {
+  SummaryPromptPreview(
+    state =
+      promptState(
+        phase = TransformPromptPhase.FAILED,
+        failure = SummaryFailure.MODEL_UNAVAILABLE,
+      ),
+  )
+}
+
+@PreviewTest
+@Preview(
+  name = "summary-prompt-unsupported-preset",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+)
+@Composable
+fun SummaryPromptUnsupportedPreview() {
+  SummaryPromptPreview(
+    state =
+      promptState(
+        phase = TransformPromptPhase.UNSUPPORTED_PRESET,
+        preset = TransformPreset.KEY_INSIGHTS,
+      ),
+  )
+}
+
+@PreviewTest
+@Preview(
+  name = "summary-prompt-dark",
+  showBackground = true,
+  widthDp = PREVIEW_WIDTH_DP,
+  heightDp = PREVIEW_HEIGHT_DP,
+  uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun SummaryPromptDarkPreview() {
+  SummaryPromptPreview(
+    state = promptState(phase = TransformPromptPhase.COMPLETED, draft = SUMMARY_TEXT),
+    darkTheme = true,
+  )
+}
+
+@PreviewTest
+@Preview(
+  name = "summary-prompt-320dp-1-3x",
+  showBackground = true,
+  widthDp = NARROW_WIDTH_DP,
+  heightDp = NARROW_HEIGHT_DP,
+  fontScale = 1.3f,
+)
+@Composable
+fun SummaryPromptNarrowLargeFontPreview() {
+  SummaryPromptPreview(
+    state = promptState(phase = TransformPromptPhase.COMPLETED, draft = SUMMARY_TEXT),
+  )
+}
+
+@Composable
+private fun SummaryPromptPreview(darkTheme: Boolean = false, state: TransformPromptUiState) {
+  ThoughtsTheme(darkTheme = darkTheme) {
     TransformPromptScreen(
-      sourceNoteIds = listOf(groceries.note.id, meeting.note.id),
-      presetId = TransformPreset.KEY_INSIGHTS.id,
+      state = state,
+      onDraftChange = {},
+      onStop = {},
+      onSave = {},
+      onRetry = {},
+      onDone = {},
+      onOpenSetup = {},
+      onOpenNote = {},
       onBack = {},
     )
   }
 }
+
+private fun promptState(
+  phase: TransformPromptPhase,
+  draft: String = "",
+  preset: TransformPreset = TransformPreset.SUMMARIZE,
+  failure: SummaryFailure? = null,
+  emptyReason: EmptySourcesReason? = null,
+  completedParts: Int = 0,
+  totalParts: Int = 0,
+  savedNoteId: Long? = null,
+): TransformPromptUiState =
+  TransformPromptUiState(
+    phase = phase,
+    sourceCount = 2,
+    preset = preset,
+    draftMarkdown = draft,
+    completedParts = completedParts,
+    totalParts = totalParts,
+    failure = failure,
+    emptyReason = emptyReason,
+    savedNoteId = savedNoteId,
+  )
+
+private const val SUMMARY_TEXT =
+  "## Weekly summary\n\n- Two notes mention the market trip\n- Finish the draft by Friday"
 
 @Composable
 private fun TransformPreview(darkTheme: Boolean, state: TransformSelectionUiState) {

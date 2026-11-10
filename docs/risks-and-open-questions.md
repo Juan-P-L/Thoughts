@@ -158,13 +158,30 @@ the next setup visit because the `.part` file and Range resume are on disk, but 
 background progress or completion signal. `index-rebuild-and-resilience` or a later slice must decide
 whether to add background execution.
 
-### Engine Warm-Up Is a Handshake Only
-The production warm-up validates the installed row against the compiled pin and reaches `Warm`
-without reading model bytes, because no model engine exists in this slice. It does not prove load
-latency or memory behavior. The first inference feature must replace the binding behind
-`AiEngineWarmup`, keep the visible `Cold -> Warming -> Warm | Failed` contract, and benchmark the real
-load on the reference device; until then the warming window is usually sub-frame and is covered by
-state, ViewModel, and screenshot tests rather than a multi-second observation.
+### Engine Warm-Up Still Is Only a Handshake
+`AiEngineWarmup` still validates the installed row against the compiled pin and reaches `Warm`
+without reading model bytes and without initializing the LiteRT-LM engine. Summarize now performs the
+first real load lazily behind `LlmEngine`, so the visible warm-up can say `Warm` before a multi-second
+model load starts. It also does not prove load latency or memory behavior. A later slice should bind
+the warm-up to the real loader, keep the visible `Cold -> Warming -> Warm | Failed` contract, and
+benchmark the reference device; until then the first-token time includes the load and is covered by
+the opt-in real-device test rather than a product promise.
+
+### Summarize Latency and Quality Are Unmeasured on the Reference Device
+The summarize session, budget, map-reduce and save flow are covered by fake-engine JVM tests and
+screenshots, but the real Gemma load/generation was not exercised in this worktree because no
+device/emulator and pinned model file were available. CPU-only first-token and full-summary latency,
+peak memory, thermal behavior, and Spanish/English summary quality remain unproven. Mitigation: the
+opt-in `RealSummaryDeviceTest` records `first_token_ms`/`elapsed_ms` without note text, the UI shows
+preparing and supports Stop, and the budget keeps whole-note map groups plus bounded reduce levels.
+Run that test on the reference device before treating latency or quality as validated.
+
+### Map-Reduce Can Lose Detail or Produce Uneven Summaries
+Long selections are summarized in groups and reduced up to three levels before the streamed final
+synthesis. This controls context size but can drop detail, repeat points, or make the final summary
+depend on intermediate quality. Mitigation: keep note titles and per-note provenance, cap the number
+of reduce rounds, treat map failures as fatal instead of silently skipping sources, and keep the
+localized prompt templates versioned (`summary-v1`) so quality changes are attributable.
 
 ### Product READY Needs the Embedding Pipeline
 No writer currently seeds `embeddingModelId` or `hnswIndexVersion`, so both packs can be installed
@@ -181,11 +198,13 @@ uninstall or clearing app data, and a future terms revision would need a version
 The terms link opens the platform browser, so a device with no handler silently does nothing (the URL
 stays in the notice text).
 
-### Tests Must Never Start a Real Download
+### Tests Must Never Start a Real Download or Model
 Instrumented setup tests assert the enabled/disabled download button state but never tap the enabled
 action, and `clearAiSetup()` resets packs, acceptance, and the index manifest in `@Before`/`@After`.
 Any future test that needs session progress must inject a fake `ModelSetup`; the default unit suite and
-the device suite must stay offline.
+the device suite must stay offline. The summarize suite uses a fake selection generator and never
+loads the real LLM; `RealSummaryDeviceTest` is the sole opt-in exception and gate-checks its argument
+and pinned file before touching the engine.
 
 ### Storage Pressure
 Model packs plus ObjectBox data plus exports can exhaust storage on a 6 GB device. Mitigation: the
@@ -292,11 +311,14 @@ so a large library cannot be narrowed there. Mitigation: document the limit, kee
 only so it stays bundle-small, and treat filtered selection as a follow-up rather than duplicating
 the Home search/filter UI.
 
-### Placeholder Transform Prompt Boundary
-`TransformPrompt` is a typed handoff only. A later feature must not grow prompt construction, model
-calls, streaming or save behavior inside the selection screen; the carried source ids can go stale
-if a note is deleted after the push, so later AI code must resolve ids against the repository and
-handle missing notes. Mitigation: keep the prompt route a summary until the AI feature owns it.
+### Summarize Is the Only Implemented Transform Preset
+`TransformPrompt` now owns summarize: source resolution, one AI job, streaming, an in-memory preview,
+and the transactional save. The picker still offers `key_insights`, `action_items`, `timeline` and
+`generate_note`, but those routes deliberately show a localized not-available state, start no job and
+save nothing. The carried source ids can still go stale between selection and prompt load, so the
+session drops missing/deleted/non-blank ids and shows an empty state instead of sending them to the
+model. Mitigation: keep summarize logic out of the selection screen, and let `transform-presets` add
+the remaining prompts behind the same job/result model without changing the save contract.
 
 ### Reactive Note Observation Assumes One Writer
 `observeActive()` invalidates through a revision counter bumped only by `NoteRepositoryImpl`. A

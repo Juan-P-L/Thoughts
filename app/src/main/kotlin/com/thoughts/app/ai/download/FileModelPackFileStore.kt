@@ -23,6 +23,8 @@ class FileModelPackFileStore(private val modelsDirectory: File) : ModelPackFileS
 
   override fun finalSize(fileName: String): Long? = finalFile(fileName).let { if (it.exists()) it.length() else null }
 
+  override fun finalPath(fileName: String): String = File(ensureDirectory(), validated(fileName)).absolutePath
+
   override fun append(fileName: String, bytes: ByteArray) {
     FileOutputStream(partialFile(fileName), true).use { output ->
       output.write(bytes)

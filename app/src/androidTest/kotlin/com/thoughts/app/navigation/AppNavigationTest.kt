@@ -156,6 +156,13 @@ class AppNavigationTest {
       .onNode(hasTestTag("transform_note_row") and hasText("Nav note"))
       .performClick()
     waitForTransformAction(1)
+    // Use a non-Summarize preset so Navigation tests never start real inference.
+    composeTestRule
+      .onNode(
+        hasTestTag("transform_preset_chip") and
+          hasText(string(R.string.transform_preset_key_insights)),
+      )
+      .performClick()
     composeTestRule.onNodeWithTag("transform_action").performClick()
 
     composeTestRule.onNodeWithTag(transformPromptScreen).assertIsDisplayed()

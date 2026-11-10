@@ -1,6 +1,7 @@
 package com.thoughts.app.domain.repository
 
 import com.thoughts.app.domain.model.AiJob
+import com.thoughts.app.domain.model.AiJobState
 import com.thoughts.app.domain.model.AiResult
 import com.thoughts.app.domain.model.AiSource
 
@@ -26,4 +27,14 @@ interface AiRepository {
   suspend fun addSource(source: AiSource): AiSource
 
   suspend fun sourcesForResult(resultId: Long): List<AiSource>
+
+  /**
+   * Marks every non-terminal job created at or before [atMillis] as [AiJobState.FAILED] with
+   * [error] and returns how many rows changed.
+   *
+   * The app has no background generation: a job that is still `QUEUED`, `RETRIEVING`,
+   * `GENERATING` or `STREAMING` when a new prompt session starts was interrupted by a process
+   * death and can never be resumed.
+   */
+  suspend fun failIncompleteJobs(atMillis: Long, error: String): Int
 }

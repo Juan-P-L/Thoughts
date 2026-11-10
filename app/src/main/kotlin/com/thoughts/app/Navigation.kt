@@ -13,7 +13,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,7 +28,11 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.thoughts.app.domain.ai.GeneratedNoteRepository
+import com.thoughts.app.domain.ai.SelectionSummaryGenerator
+import com.thoughts.app.domain.model.ModelPackRole
 import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.repository.AiRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
 import com.thoughts.app.domain.setup.AiCapability
@@ -38,7 +44,9 @@ import com.thoughts.app.feature.ai.AiSetupViewModel
 import com.thoughts.app.feature.notes.NoteEditorViewModel
 import com.thoughts.app.feature.notes.NotesEntryPoint
 import com.thoughts.app.feature.notes.NotesViewModel
+import com.thoughts.app.feature.transform.TransformPromptViewModel
 import com.thoughts.app.feature.transform.TransformSelectionViewModel
+import com.thoughts.app.ui.TransformPromptRoute
 import com.thoughts.app.ui.ai.AiSetupRoute
 import com.thoughts.app.ui.askai.AskAiScreen
 import com.thoughts.app.ui.notes.NoteEditorRoute
@@ -46,7 +54,6 @@ import com.thoughts.app.ui.notes.NotesRoute
 import com.thoughts.app.ui.settings.BackupSettingsRoute
 import com.thoughts.app.ui.shell.AppBottomBar
 import com.thoughts.app.ui.shell.TopLevelRoutes
-import com.thoughts.app.ui.transform.TransformPromptScreen
 import com.thoughts.app.ui.transform.TransformRoute
 import dagger.hilt.android.EntryPointAccessors
 
@@ -93,6 +100,11 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
         modelSetup = entryPoint.modelSetup(),
         warmup = entryPoint.aiEngineWarmup(),
         pinnedPacks = entryPoint.pinnedModelPacks(),
+        aiRepository = entryPoint.aiRepository(),
+        generatedNoteRepository = entryPoint.generatedNoteRepository(),
+        summaryGenerator = entryPoint.selectionSummaryGenerator(),
+        llmModelVersion =
+          entryPoint.pinnedModelPacks().firstOrNull { it.role == ModelPackRole.LLM }?.version,
       )
     }
 
@@ -190,10 +202,33 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
               NoteEditorRoute(viewModel = viewModel, onBack = navigator::goBack)
             }
             entry<TransformPrompt> { key ->
-              TransformPromptScreen(
-                sourceNoteIds = key.sourceNoteIds,
-                presetId = key.presetId,
+              val generatedTitle =
+                pluralStringResource(
+                  R.plurals.generated_summary_title,
+                  key.sourceNoteIds.size,
+                  key.sourceNoteIds.size,
+                )
+              val language = LocalConfiguration.current.locales[0].language
+              val viewModel: TransformPromptViewModel =
+                viewModel(
+                  factory =
+                    TransformPromptViewModel.Factory(
+                      sourceNoteIds = key.sourceNoteIds,
+                      presetId = key.presetId,
+                      generatedTitle = generatedTitle,
+                      language = language,
+                      llmModelVersion = aiRepositories.llmModelVersion,
+                      noteRepository = repositories.notes,
+                      aiRepository = aiRepositories.aiRepository,
+                      generatedNoteRepository = aiRepositories.generatedNoteRepository,
+                      generator = aiRepositories.summaryGenerator,
+                    ),
+                )
+              TransformPromptRoute(
+                viewModel = viewModel,
                 onBack = navigator::goBack,
+                onOpenNote = { noteId -> navigator.push(NoteEditor(noteId)) },
+                onOpenAiSetup = { navigator.push(AiSetup) },
               )
             }
           }
@@ -212,6 +247,10 @@ private data class AiRepositories(
   val modelSetup: ModelSetup,
   val warmup: AiEngineWarmup,
   val pinnedPacks: List<PinnedModelPack>,
+  val aiRepository: AiRepository,
+  val generatedNoteRepository: GeneratedNoteRepository,
+  val summaryGenerator: SelectionSummaryGenerator,
+  val llmModelVersion: String?,
 ) {
   fun factory(): AiSetupViewModel.Factory =
     AiSetupViewModel.Factory(

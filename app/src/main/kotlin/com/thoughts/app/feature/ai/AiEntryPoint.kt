@@ -1,6 +1,9 @@
 package com.thoughts.app.feature.ai
 
+import com.thoughts.app.domain.ai.GeneratedNoteRepository
+import com.thoughts.app.domain.ai.SelectionSummaryGenerator
 import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.repository.AiRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
 import com.thoughts.app.domain.setup.AiEngineWarmup
@@ -31,4 +34,10 @@ interface AiEntryPoint {
   fun aiEngineWarmup(): AiEngineWarmup
 
   fun pinnedModelPacks(): List<PinnedModelPack>
+
+  fun aiRepository(): AiRepository
+
+  fun generatedNoteRepository(): GeneratedNoteRepository
+
+  fun selectionSummaryGenerator(): SelectionSummaryGenerator
 }
