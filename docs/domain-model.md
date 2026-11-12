@@ -1,5 +1,9 @@
 # Domain Model
 
+## Scope and Implementation Baseline
+
+The 2026-11-12 MVP revision includes Summarize and the existing Ask AI question/answer flow. Other Transform presets and the dedicated Generate note action are deferred and must have no MVP controls. Existing enum values and stored provenance remain valid; this scope decision does not require deleting historical data or changing the schema. Accepted implementation details below describe `main` at `90a682a`; per-source summary formatting and per-execution language refresh are agreed behavior still to implement and verify.
+
 ## Core Concepts
 
 ### Note
@@ -125,6 +129,7 @@ Rules:
 Rules:
 - Only one AI Job runs at a time on the device.
 - A job reads a snapshot of its source notes at start. Later edits do not change the running job.
+- Each new execution, including Retry after stop/failure, captures the current UI language. A running execution and an existing draft retain their original language. Source and language snapshots belong to that execution; a new request must not silently inherit the previous execution's language.
 - Cancelling stops generation and discards the partial AI Result. A stopped/back/cleared summarize session marks its job `CANCELLED` and writes no result.
 - If the app is killed, the job is marked `FAILED` on next launch; no AI Result is saved. The summarize prompt applies this cleanup with `failIncompleteJobs(now, "interrupted")` before creating its new job; only `QUEUED`/`RETRIEVING`/`GENERATING`/`STREAMING` rows are affected, and no interrupted result is resumed.
 - A summarize job becomes `STREAMING` on the first delta, `COMPLETED` when the full Markdown arrives, and `FAILED` for engine or generation failures. The visible preview stays in memory until save.
@@ -171,16 +176,20 @@ The user creates a note. The app saves the note and its tags, marks the index `S
 The user opens a saved note, types a tag name and submits it; the app resolves the name case-insensitively, reuses an existing tag if present, and attaches it to the note. Removing a tag detaches only that note; the tag row is kept. The Notes list shows tags on cards and offers the tags used by active notes as filters. Selecting several filters narrows the list to notes that have all of them (AND). Unused filters are cleared automatically, and the filter selection lives for the current app process only: activity recreation and in-app navigation keep it, a process restart starts unfiltered.
 
 ### Select Notes for Transform
-The user opens Transform and sees every active note, independent of the Notes tab's search and tag filters. Tapping a row or its checkbox toggles that note; Select all and Deselect all act on the rendered list, and a note soft-deleted or purged by any writer disappears from the list and the selection. The user chooses exactly one preset (Summarize by default). The selected count and the `Transform (n)` action reflect the selection, and the action is disabled at zero. The selection and preset are ephemeral ViewModel state: they survive tab switches, the prompt push/pop and activity recreation, but a process restart starts empty. The prompt handoff carries only `sourceNoteIds` in rendered order and `presetId`; no AI Job, prompt template or result exists until a later feature creates one.
+The user opens Transform and sees every active note, independent of the Notes tab's search and tag filters. Tapping a row or its checkbox toggles that note; Select all and Deselect all act on the rendered list, and a note soft-deleted or purged by any writer disappears from the list and the selection. In the revised MVP, Summarize is the only action; no other preset or free-form Generate note controls are offered. Selection and count behavior remain unchanged. The accepted implementation retains selection/preset in the Transform entry ViewModel across tab switches, prompt push/pop, and activity recreation, resets it on process death, and hands off source ids in rendered order plus a stable preset id. At the reviewed baseline the deferred preset controls are still visible; their removal is pending implementation.
 
 ### Summarize a Selection
+
+Revised MVP contract: use only the selected source content and return one separate section per source for every multi-note selection. Related and unrelated selections follow the same format. Do not reject input for lacking a common topic, invent relationships, or merge away source identity during long-input processing. The existing missing/deleted/blank-source rules below still apply. Each new execution uses the current UI language; an in-flight result or existing draft is not translated after a language change.
+
+Accepted implementation at the reviewed baseline:
 The user selects one or more notes and chooses Summarize. The prompt route keeps the typed ids/preset; the session loads each id, keeps only active notes with non-blank bodies (otherwise it shows a missing/no-content state and starts no job), fails any leftover incomplete AI job, and creates a `SUMMARIZE`/`SELECTION` job. It builds a grounded prompt in the UI language, streams through LiteRT-LM into an in-memory editable Markdown preview, and shows Stop while running. Selections that do not fit the 2,048-token budget are summarized in note groups (or segments for one oversized note) and only the final synthesis is streamed; the status names the part. Completion makes the preview editable and enables Save as Note / Discard. Saving writes one AI Result, one AI Source per retained source note in rank order, and one active `origin = AI` Note with `aiResultId` and `indexState = STALE` in a single transaction, then schedules indexing. Stopping, back or leaving discards the partial in memory and marks the job `CANCELLED`; Discard creates nothing and leaves the Library unchanged. Non-Summarize presets show a localized not-available state without creating a job; an unknown preset id falls back to Summarize.
 
 ### Transform Preset
-The user selects notes and a preset (key insights, action items, timeline). The app uses the same preview and save flow as Summarize. The preset only changes the prompt; it does not change the job or result model.
+Deferred beyond the MVP: Key insights, Action items, and Timeline. Remove their controls rather than presenting unavailable actions. Existing model/persistence identifiers can remain for compatibility.
 
 ### Generate a New Note
-The user selects notes, writes an optional instruction, and generates. The result is a draft note with a suggested title. The user edits it if needed and saves it as a Generated Note.
+The dedicated action with an optional user instruction is deferred beyond the MVP and has no MVP control. Saving an edited summary or Ask AI answer as a Generated Note remains included with the existing origin and provenance rules.
 
 ### Ask AI Across the Library
 The user asks a question. The app retrieves chunks with hybrid search, builds a context block with note titles and IDs, and streams a grounded answer. Sources are hidden by default and expandable. If no chunk passes the relevance threshold, the app returns a fixed "insufficient information" answer without calling the model. The user may save the answer as a note.
@@ -194,7 +203,7 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 ## Edge Cases
 
 - A note is empty or contains only whitespace: it is saved but not indexed for retrieval until it has content; the title falls back to "Untitled".
-- A note is longer than the model context: Summarize and presets use a map-reduce flow (chunk summaries, then a final synthesis). Ask AI retrieves only the most relevant chunks.
+- A note is longer than the model context: Summarize uses bounded long-input processing; a multi-note summary must retain separate source sections through intermediate and final output. Ask AI retrieves only the most relevant chunks. The existing map-reduce implementation does not yet guarantee this revised format.
 - A tag name differs only by case: it resolves to the existing tag.
 - A tag is renamed or deleted: note associations follow the rename; deletion removes the association, not the notes.
 - A note selected on Transform is soft-deleted or purged elsewhere: the observation flow removes it from the list and the selection, and the count and action update.
@@ -220,6 +229,6 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - The setup screen is left while downloading: the application-scoped session keeps running and its progress is visible when the screen is reopened; only a process kill cancels it.
 - The device has no browser handler for the Gemma terms link: the link action fails silently and the notice sentence still contains the URL; the screen does not crash.
 - The embedding model changes: the entire index is rebuilt; notes remain available during the rebuild.
-- The user switches the UI language: note content is unchanged; new AI responses follow the new UI language.
+- The user switches the UI language: stored notes, existing drafts, and running generations retain their content/language; every new execution, including Retry, uses the current UI language. Repeated valid output is acceptable; stale-language output requires checking session state, snapshots, and the actual generation request before diagnosing caching.
 - The device has no network on first launch: Notes-Only Mode works; model setup explains that a one-time connection is required.
 - The device is in airplane mode after setup: all notes and AI actions work; the app never attempts a network call.

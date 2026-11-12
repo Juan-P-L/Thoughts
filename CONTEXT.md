@@ -15,10 +15,13 @@ A note whose content was used as input for an AI job or cited in an AI answer.
 A free-form label attached to notes. Tags are the only organization mechanism in the MVP.
 
 ### AI Action
-A user-triggered operation that uses the local language model: summarize, run a transform preset, generate a new note, or ask a grounded question.
+A user-triggered operation that uses the local language model. The MVP includes summarizing selected notes and asking a grounded question. Other transform presets and the dedicated Generate note action are deferred.
 
 ### Transform Preset
-A fixed, named prompt that shapes an AI action over selected notes (for example, key insights, action items, timeline). A preset is not a separate AI capability; it is a constrained prompt template.
+A fixed, named prompt that shapes an AI action over selected notes. Summarize is the only MVP preset. Key insights, action items, timeline, and generate note are deferred. A preset is not a separate AI capability; it is a constrained prompt template.
+
+### Per-Source Summary
+A summary that keeps a separate section for each source note. This is the multi-note summary format in the MVP, including when the notes are related. It does not require a shared topic or imply relationships between sources.
 
 ### Ask AI
 A grounded question-answering flow over the whole note library. It retrieves relevant chunks, generates an answer from them, and exposes the source notes on demand.
@@ -72,7 +75,7 @@ The local search structures derived from notes: chunks, embeddings, lexical meta
 The per-note or global state of the search index: not indexed, stale, indexing, chunked, indexed, or failed. `Chunked` means chunks, offsets, hashes, and the chunking version are current but embeddings and lexical metadata are not built yet; only `Indexed` means the note is ready for semantic retrieval.
 
 ### Reference Device
-The physical device used for performance and acceptance validation: Xiaomi Redmi Note 8 Pro with 6 GB RAM. Development and automated tests run on the emulator.
+A compatible physical Android phone used for functional and quality acceptance with the pinned models. Its identity and Android version are recorded with the evidence; no specific model, including Xiaomi Redmi Note 8 Pro, is mandatory. Development and automated tests can run on an emulator.
 
 ### Engine Warm-Up
 The transient, process-scoped state of the on-device engine handshake before the first AI action: `Cold`, `Warming`, `Warm`, or `Failed` (`NotInstalled` or `StalePack`). It is not persisted and disappears on process restart. The handshake validates that each required installed pack row matches its compiled pin; it does not load model bytes in the current slice, but the same visible contract is kept for the future loader.

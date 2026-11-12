@@ -1,6 +1,6 @@
 # Project Agent Instructions
 
-Thoughts is a native Android notes app with fully offline, on-device AI for summarization, grounded questions across the note library, and generated notes from existing notes.
+Thoughts is a native Android notes app with fully offline, on-device summaries and grounded library questions; users may save reviewed AI results as notes.
 
 ## Read First
 
@@ -26,6 +26,16 @@ Read optional docs only when relevant:
 - No backend, accounts, sync, or cloud AI.
 - Package boundaries and build constraints are recorded in `ARCHITECTURE.md`.
 
+## Revised MVP
+
+- Follow the discovery agreed on `2026-11-12` in `docs/build-brief.md`. `summarize-selection` is accepted and merged into `main`; new requirements are separate unfinished features, not retroactive acceptance.
+- Transform offers Summarize only. Key insights, Action items, Timeline, and the dedicated Generate note action are deferred; remove their controls. Saving summaries/answers as notes remains included.
+- Multi-note summaries always retain a section per source, including related and unrelated notes. Do not reject unrelated selections or invent relationships; preserve source identity through long-input processing.
+- Each new execution, including Retry, uses the current UI language. Running generations and existing drafts keep their initial language. Inspect state, snapshots, requests, and generation before diagnosing caching; repeated valid text is acceptable.
+- Keep the existing Ask AI question/answer scope, hybrid retrieval, grounded answers, sources, and save-as-note. Add no conversational capabilities.
+- Keep index state, reindex, previously planned recovery, provenance, and accessibility. Advanced diagnostics, stress suites, and exhaustive benchmarks/comparisons are deferred.
+- Final acceptance uses a compatible physical phone in airplane mode and a small agreed bilingual set with expected facts/sources. Record the actual device/revision/model versions; timings are informative, without the former numeric gates or a mandatory Redmi model.
+
 ## Build And Verification
 
 - Baseline gate: `./init.sh` runs `gradlew --version` plus `assembleDebug` and never starts long-running processes.
@@ -50,7 +60,7 @@ Before writing code:
 
 1. Confirm the working directory with `pwd`.
 2. Read `PROGRESS.md` for the current verified state and next step.
-3. Read `feature_list.json` and pick the first ready `not_started` feature in list order whose dependencies are `passing`.
+3. Read `feature_list.json` and pick the first ready `not_started` feature in list order whose dependencies are `accepted`. `passing` means implementer self-verification, not independent acceptance.
 4. Run `./init.sh`.
 5. If baseline verification fails, fix the baseline before adding new feature work.
 
@@ -58,6 +68,7 @@ Before writing code:
 
 - Work on one feature at a time.
 - Do not mark a feature `passing` just because code was added.
+- Preserve accepted feature records and evidence. `feature_list.json` contains active MVP work plus accepted history; deferred ids are recorded in `PROGRESS.md` and must not be selected automatically. Refresh a pending feature spec if it conflicts with revised discovery before implementation; accepted specs remain historical evidence.
 - Keep changes inside the selected feature scope unless a blocker requires a narrow supporting fix.
 - Do not silently change verification rules during implementation.
 - Do not reopen product discovery unless the discovery docs are missing or contradictory enough to block the work.

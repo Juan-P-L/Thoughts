@@ -1,11 +1,16 @@
 # Technical Discovery
 
+## MVP Revision and Baseline
+
+The 2026-11-12 product scope in `docs/build-brief.md` keeps Summarize, hybrid Ask AI, provenance, index state/reindex, existing planned recovery, and accessibility. Other Transform presets, the dedicated Generate note action, advanced diagnostics, stress testing, and exhaustive benchmarks are deferred. Local `main` at `90a682a` includes accepted `summarize-selection`; this document separates that implementation from revised behavior still to implement. No harness, feature spec, or code was changed by this discovery revision.
+
 ## Product Surface
 
 - Native Android app built with Kotlin and Jetpack Compose.
 - Phone-first MVP: portrait layouts, 16 dp margins, 48 dp touch targets. Tablet and foldable two-pane layouts are out of scope for the MVP, but layouts must not break at 320 dp width or with large font scales.
 - `minSdk 29` (Android 10). `compileSdk` and `targetSdk` use the latest stable Android SDK at implementation time.
 - Spanish and English UI through Android resources; AI responses follow the UI language.
+- Each new execution, including Retry after stop/failure, takes the current UI language. Running generations and existing drafts retain their original language.
 - No web, desktop, iOS, or backend surface.
 
 ## Candidate Stack
@@ -36,7 +41,7 @@ Suggested module shape for the MVP: a single `app` module with package boundarie
 
 ## On-Device Model Candidates
 
-The models are chosen by size, license, and Spanish/English quality on the reference device. The selected stack is about 0.7 GB of model files; about 1.5 GB free is recommended while downloading and verifying.
+The selected stack remains Gemma 3 1B IT INT4 QAT and EmbeddingGemma 300M with the existing verified pins. Validate Spanish/English quality on a compatible physical phone; no particular model of phone is required. The stack is about 0.7 GB of model files; about 1.5 GB free is recommended while downloading and verifying. Candidate alternatives below are background context, not a requirement to reopen model selection or benchmark every runtime for this MVP.
 
 ### Language Model
 
@@ -100,6 +105,8 @@ preset id and passes them to the nested route as serializable arguments (`List<L
 Nothing is persisted and no AI job is created; process death resets the selection, while activity
 recreation and prompt back preserve it through the Transform `NavEntry` ViewModel.
 
+The accepted picker still exposes five presets. The revised MVP removes the four deferred controls and offers Summarize only; its selection, count, and source handoff behavior remain. Existing persisted identifiers are not a reason to keep unavailable actions in the UI.
+
 ### Chunking
 
 - `NoteChunker` (`ai/indexing`) is pure Kotlin and deterministic, with `CHUNKER_VERSION = 1`. Tests
@@ -141,13 +148,13 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - `objectbox-domain-storage` declares the annotation and proves that 768-float vectors persist
   across a store reopen. Generated `MyObjectBox.java` contains
   `.hnswParams(768, ..., HnswDistanceType.Cosine, ...)`; the model JSON only records that `vector` is
-  indexed. The nearest-neighbor query API, insert/delete benchmarks, and recall tuning arrive in
-  `hnsw-semantic-retrieval`.
-- Start with `neighborsPerNode = 30` and `indexingSearchCount = 100`; tune with the bilingual evaluation set.
+  indexed. The nearest-neighbor query API remains pending in `hnsw-semantic-retrieval`;
+  exhaustive insert/delete benchmarks and recall tuning are deferred.
+- The existing starting guidance is `neighborsPerNode = 30` and `indexingSearchCount = 100`. Validate retrieval correctness on the small bilingual fixture set; broad parameter tuning is deferred.
 - Insert embeddings inside a transaction during note indexing.
 - Delete the old embedding object before inserting the new one when a chunk changes.
 - Keep the vector cache hint modest for the target device; do not rely on the 2 GB default.
-- Measure recall@k and query latency on the reference device; HNSW is approximate.
+- Check expected source retrieval on the agreed fixture set. Observed latency is informative; exhaustive recall/latency benchmarks are deferred.
 
 ### Model Pack Download
 
@@ -229,6 +236,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - System instruction: answer in the UI language, use only the supplied notes, do not invent facts, and say when the notes do not contain enough information.
 - Ask AI: include note titles and IDs in the context so sources can be mapped back. Sources are hidden by default and expandable.
+- Revised summary contract: every multi-note selection produces separate sections per source, including related notes. Do not reject a selection for having unrelated topics or invent links between notes. Preserve source identity through intermediate long-input summaries and final output; this is not yet guaranteed by `summary-v1`.
 - Summarize as built: `SummaryPrompt` is the single versioned template object
   (`SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v1"`). Its system instruction is
   "You summarize user notes. Use only the supplied notes. Do not invent facts. Reply in <language>.
@@ -236,8 +244,16 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   Long selections are packed into whole-note map groups (an oversized note becomes paragraph/sentence
   segments), partial summaries are reduced up to three levels, and only the final synthesis streams.
   A map failure aborts the job; no note is dropped silently from provenance.
-- Generated Note: produce Markdown with a suggested title. The user edits and accepts it before it is saved.
+- Generated Note: keep the accepted summary save contract and the planned Ask AI answer save flow with provenance. The separate free-form Generate note action is deferred.
 - Keep prompts in code as versioned templates; snapshot the template version in each AI Job for debugging.
+
+### Language Changes and Execution State
+
+- At the reviewed baseline, `Navigation.kt` reads `LocalConfiguration.current.locales[0].language` and passes it into the `TransformPromptViewModel` factory. The ViewModel stores a constructor `language` and reuses it on Retry. Recreating a factory does not establish that an existing entry-scoped ViewModel has been replaced.
+- Each execution reloads the selected source notes into a snapshot. Inspect source freshness and language freshness separately; unchanged valid input may legitimately yield identical output.
+- `LlmSummaryGenerator` passes the request language into the system instruction and the single-pass/map/reduce/synthesis prompts. `LiteRtLmEngine` reuses the loaded model in-process but creates and closes a conversation for each request. An engine cache directory or model reuse alone does not establish stale-response caching.
+- Investigate by distinguishing an existing draft, a retained entry/session, a retried job, and a genuinely new session; verify effective locale, captured snapshots, prompt language, actual generation invocation, and runtime lifecycle. No root cause has been reproduced or confirmed in this discovery review.
+- Required outcome: each new execution, including Retry, uses the current UI language; existing drafts and running work keep the initial language. Do not invalidate a result merely because it repeats valid text. Diagnostics should use request identity, language, phases, and error/timing metadata without logging note bodies or questions.
 
 ### Context Budget
 
@@ -301,7 +317,6 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `filesDir/models` fallback). The partial is `models/<fileName>.part`; the final is
   `models/<fileName>` and exists only after verification. The filesystem is the resume source of
   truth, so no download progress column is stored.
-- Exports: a ZIP containing `manifest.json`, `notes/*.md`, and metadata for tags, timestamps, origin, and AI provenance.
 - Estimated local data for 2,000 notes (about 300 words each): text under 10 MB, chunks about 15 MB, 10,000 embeddings at 768 float dimensions about 30 MB, ObjectBox overhead included in a budget under 100 MB. The model pack dominates storage at about 0.7 GB.
 - All timestamps stored in UTC and rendered in the device time zone. Note bodies are UTF-8.
 
@@ -331,7 +346,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 ## Deployment and Operations
 
-- Course/personal prototype: debug and release APKs sideloaded manually onto the reference device.
+- Course/personal prototype: debug and release APKs sideloaded manually onto a compatible physical Android phone. Record the actual acceptance device; Xiaomi Redmi Note 8 Pro is optional.
 - Public distribution is out of scope for the MVP. If it happens later, the model pack download must comply with Play policy and model licenses.
 - Model packs are versioned independently of the app. The MVP installs one pinned version; model updates are a later feature.
 - The app must keep working when the model pack is absent, corrupt, partially downloaded, or incompatible. Notes features never depend on the model.
@@ -399,41 +414,40 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   links as styled text, inline code and fenced code. The preview is read-only; the toolbar inserts
   Markdown into the body. No Markdown library was added.
 - Screenshot tests for core screens and AI states (notes-only, downloading, indexing, streaming, no sources). Implemented with the Compose Preview Screenshot Testing tool through an AGP test suite: `screenshotTest` targets the debug variant, engine and validation API are pinned to `0.0.1-alpha17`, and references live in `app/src/screenshotTestDefaultDebug/reference/`. Run `updateDebugScreenshotTestDefaultTestSuite` to regenerate and `testDebugScreenshotTestDefaultTestSuite` to compare. The shell slice covers the empty shell in light and dark plus Transform, Ask AI and Settings; `note-editor-crud` adds populated Notes light/dark, empty Notes, 320 dp/1.3x, editor light/dark, preview mode and a Markdown showcase; `transform-note-selection` adds Transform selection light/dark, selected with Key insights, empty, 320 dp/1.3x and the prompt summary; `ai-readiness-states` adds AI setup notes-only, downloading, failed, degraded, ready and 320 dp/1.3x previews plus a warming Transform gate, and updates the Ask AI and Settings references. `summarize-selection` replaces the old prompt-summary reference with streaming, completed, saved, engine-error, unsupported-preset, dark and 320 dp/1.3x summary previews (7 new references).
-- Instrumented tests on emulator; a small acceptance suite on the reference device.
-- Network assertion: an OkHttp interceptor or a strict no-network test confirms that AI actions make no requests.
-- Retrieval evaluation: 20-30 bilingual questions with expected source notes; measure recall@k, source precision, and groundedness. Compare lexical-only, semantic-only, and hybrid.
+- Instrumented tests can run on an emulator; final functional/quality acceptance uses a compatible physical phone in airplane mode with the pinned models. Record the device, Android version, model versions, and tested app revision.
+- Network assertion: a strict no-network check confirms that AI actions make no requests. Keep the existing injectable HTTP boundary; no new HTTP client is required just to add an interceptor.
+- Quality evaluation: use a small agreed Spanish/English fixture set with expected facts and source notes. Cover faithful single-note summaries, related/unrelated multi-note summaries with separate source sections, long inputs, supported Ask AI answers, and insufficient-context cases. Hybrid retrieval and source mapping remain required; exhaustive lexical-only/semantic-only/hybrid comparison and the former mandatory 20-30-question campaign are deferred.
+- Language regression checks cover new sessions and Retry after EN/ES changes. Inspect state, snapshots, prompts, and invocation before diagnosing a cache; valid repeated text is acceptable.
 - Visual/embedding tests: verify that MediaPipe Text Embedder uses the retrieval query/document formats and that HNSW returns scores in the expected order.
-- Performance: Macrobenchmark for cold start and frame timing; custom timing for first token, full answer, model load, index build, embedding latency, lexical scoring, and HNSW retrieval; memory and thermal checks on the reference device.
-- Resilience tests: app kill during download/index, storage full, corrupt model, missing pack, embedding model change, source deletion.
+- Performance acceptance checks responsiveness, usable cancellation, and absence of crashes/OOM/ANR through the real workflow. Record observed timings as context. Earlier numeric time/memory targets, exhaustive memory/thermal/battery benchmarking, Macrobenchmark setup, and large-scale stress suites are deferred.
+- Resilience tests retain the planned app-kill during download/index, storage failure, corrupt/missing pack, index rebuild/version change, and source-deletion behavior. The manual-only recovery proposal was not adopted; startup recovery and resumable reindex remain as previously defined. Test focused failure paths without requiring an exhaustive stress campaign.
 
 ## Observability
 
-- Local-only diagnostics: AI job duration, model load time, first-token latency, tokens per second, embedding latency, lexical score, HNSW distance, retrieval hit counts, index duration, and error codes.
-- A diagnostics screen in Settings shows AI Readiness, model pack versions, index state, storage usage, and recent errors.
-- Logs never contain note content or user questions by default. An optional debug export includes timings and error codes only.
+- Keep user-facing AI Readiness, model pack state/versions, index state, reindex, and actionable errors/retry. These are basic operation and recovery, not deferred advanced diagnostics.
+- Existing local timing/error metadata can support investigation without becoming a new dashboard requirement. A detailed diagnostics screen, score inspectors, expanded metric collection, and debug export are deferred.
+- Logs never contain note content or user questions by default. No telemetry or cloud reporting is introduced.
 - The summarize path logs `model_load_ms` plus `first_token_ms`, `elapsed_ms`, `source_count` and
   `map_steps` from the AI layer. Neither log includes note text or the prompt.
 - No telemetry, analytics, or cloud crash reporting in the MVP.
 
 ## Constraints
 
-- Reference device: Xiaomi Redmi Note 8 Pro, 6 GB RAM, MediaTek Helio G90T, Mali-G76 MP4. Android 10+ target. GPU/OpenCL support is not guaranteed; CPU fallback is mandatory.
+- Acceptance device: a compatible physical Android 10+ phone capable of running the pinned models. No specific brand, chipset, GPU, or Redmi Note 8 Pro is mandatory. CPU remains the implemented LLM default; GPU comparison is not an MVP acceptance requirement.
 - Model files: about 529 MB for Gemma 3 1B INT4 QAT plus 179 MB for EmbeddingGemma 300M, about 0.7 GB total. Keep about 1.5 GB free while downloading and verifying.
-- Context: the 529 MB Gemma 3 1B build uses a 2,048-token KV cache. Do not design prompts for 4k unless the 4k variant is explicitly tested on the reference device.
+- Context: retain the selected model's 2,048-token budget. A larger-context variant would require a separate validated decision.
 - Inference must work in airplane mode. No network calls after setup.
-- 6 GB RAM means the app must avoid loading multiple models at once, release the engine when not needed, and keep the UI responsive during generation.
+- Validate the LLM and embedder lifecycle/coexistence on the acceptance phone and keep generation responsive and cancellable. The previous 6 GB target and numeric memory budget are not mandatory acceptance thresholds; model reuse remains an implementation fact, not evidence of response caching.
 - Thermal throttling and battery use are real risks on a mid-range device. Long generations must be cancellable and should not run in the background without a clear user action.
-- Spanish and English quality must both be acceptable; prompt templates and the evaluation set must cover both.
+- Spanish and English quality must both be acceptable; the small agreed evaluation set covers both. No numeric latency or memory threshold substitutes for functional and quality acceptance.
 - Model licenses must be compatible with the intended use. Gemma and EmbeddingGemma use the Gemma license; Qwen3 is Apache 2.0. Record the license in the model pack manifest.
 - ObjectBox uses an ObjectBox Beta License. Review the exact version's terms before distributing the app or open-sourcing the repository.
-- ObjectBox HNSW is approximate and has no BM25/FTS. Retrieval quality depends on the custom lexical scorer and must be measured.
+- ObjectBox HNSW and the Kotlin lexical scorer still provide hybrid retrieval. Check expected source support on the agreed cases; defer exhaustive retrieval and scale benchmarks.
 - The app must remain useful with no model pack. Notes-Only Mode is a first-class state, not an error.
 
 ## Open Technical Decisions
 
-- Final LLM: Gemma 3 1B IT INT4 QAT versus Qwen3-0.6B, based on Spanish/English quality and latency on the reference device.
-- CPU versus GPU inference for the LLM and embeddings; measure latency, memory, and thermal behavior.
-- Context budget: 2,048 tokens with the 529 MB build versus a larger 4k variant.
+- Selected baseline: Gemma 3 1B IT INT4 QAT, EmbeddingGemma 300M, and the 2,048-token generation context remain in place. Alternative models, larger contexts, and CPU/GPU benchmark comparisons are later investigations unless a reproducible functional or quality blocker requires revisiting them.
 - Lexical scorer design and whether a SQLite FTS5 sidecar is needed later for retrieval quality.
 - HNSW parameters (`neighborsPerNode`, `indexingSearchCount`) and vector cache size.
 - Chunking parameters (150-250 words, about 15% overlap) are fixed at version 1 by
@@ -442,7 +456,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - Prompt templates and output caps, tuned for Spanish and English.
 - Model hosting: resolved as the public `model-packs-v1` release with fully verified pins (see
   Integrations). Changing a pin is a release action: publish a new tag, re-download, and re-hash.
-- Modularization and DI framework version.
+- Single-module package boundaries and pinned Hilt/build versions are established in `ARCHITECTURE.md`; they are not open discovery decisions.
 - Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
   delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a
   documented process-death window.

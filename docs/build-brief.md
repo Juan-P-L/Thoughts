@@ -2,30 +2,31 @@
 
 ## Problem
 
-People who keep personal notes want to reuse them: summarize them, ask questions across them, and turn several notes into a new draft. Today that usually means copying note text into a cloud AI chat, which breaks the flow, exposes private content, and depends on connectivity. On mid-range Android devices, users also lack a credible offline option that keeps notes and AI in the same place.
+People who keep personal notes want to summarize them and ask questions across them. Today that usually means copying note text into a cloud AI chat, which breaks the flow, exposes private content, and depends on connectivity. Thoughts keeps notes and these AI workflows together on an Android phone.
 
 Thoughts is a native Android notes app that runs the language model and the retrieval index entirely on the device. Notes remain useful without AI, and AI actions work after a one-time model download, including in airplane mode.
 
 ## Current Workaround / Existing System
 
-There is no legacy system to migrate. The reference experience is a standard notes app for capture, combined with a cloud AI chat for summarization and questions. Thoughts collapses both into one local-first app. The replacement target is the copy-paste loop and the network dependency, not an existing product.
+The replacement target is the copy-paste loop between a notes app and cloud AI. Thoughts is already under development: the reviewed baseline is local `main` at `90a682a`, merging `summarize-selection` through PR #22. Notes CRUD, tags, Home search, export/import, model setup, chunking, Transform selection, and summarize generation/save are accepted. Embedding generation, hybrid retrieval, and the Ask AI answer flow remain unimplemented.
+
+This MVP revision was agreed on 2026-11-12. The working tree was clean before this review; no local documentary changes from an earlier review were present. This document records the revised product scope, not implementation acceptance. The harness, feature specs, and validation records have not been revised in this discovery session.
 
 ## Target Users
 
 - Primary: a single person keeping private notes on their own Android phone. No accounts, collaboration, or sharing.
 - Secondary: a student or professional using notes for study, meeting follow-ups, and drafting from existing material.
 - Context: course prototype and personal use first; public distribution is not part of the MVP.
-- Reference device: Xiaomi Redmi Note 8 Pro, 6 GB RAM. Development and automated tests run on the emulator; performance and acceptance checks run manually on the reference device.
+- Acceptance device: a compatible physical Android phone capable of running the pinned models. Record the actual device and Android version with acceptance evidence; Xiaomi Redmi Note 8 Pro is not required. Development and automated tests can use an emulator.
 
 ## Goals
 
 - Capture, edit, tag, search, export, and import Markdown notes locally.
-- Summarize one or more selected notes and run fixed transform presets over a selection.
-- Generate a new note from one or more selected notes.
+- Summarize one or more selected notes. A multi-note summary always keeps a separate section for each source, whether or not the notes are related.
 - Answer grounded questions across the whole library using hybrid retrieval, with sources available on demand.
 - Run all inference offline after a one-time model pack download.
 - Support Spanish and English UI and AI responses.
-- Remain usable on a 6 GB mid-range device with Android 10 or newer.
+- Remain usable on a compatible Android 10+ phone, including responsive UI and usable cancellation during inference.
 - Keep the user in control: every AI output is a draft until accepted.
 
 ## Non-Goals
@@ -41,41 +42,46 @@ There is no legacy system to migrate. The reference experience is a standard not
 - Analytics, telemetry, or cloud crash reporting.
 - Custom model import UI, model training, or fine-tuning. Developer sideloading is acceptable for testing.
 - Trash or archival workflow. Deletion uses an undo window in the MVP.
+- Key insights, Action items, Timeline, and the dedicated Generate note action. Remove their controls from the MVP; do not leave unavailable actions visible. Saving a summary or Ask AI answer as a Generated Note remains included.
+- New conversational capabilities for Ask AI. Keep the previously defined ephemeral question/answer flow without adding conversational memory or follow-up capabilities.
+- Advanced diagnostics, debug exports, stress suites, exhaustive benchmarks, and exhaustive comparisons between retrieval algorithms. Basic state, actionable failures, and existing local timing/error logs remain useful.
 
 ## MVP Slice
 
-The MVP is one end-to-end loop that proves the product on the reference device:
+The MVP proves this loop on a compatible physical device:
 
 1. First launch works in Notes-Only Mode. The user can create notes immediately and may skip AI setup.
 2. The user downloads the language model pack and the embedding model pack once (target total: about 0.7-0.9 GB installed, with about 1.5 GB free recommended during download and verification), with progress, storage checks, checksum verification, and retry. After that, AI actions work in airplane mode.
 3. The user writes a Markdown note, adds tags, and finds it through search and tag filters. Saving triggers background chunking, embedding, and indexing.
-4. The user selects one or more notes, chooses Summarize or a transform preset (key insights, action items, timeline), and sees a streamed result. The result is a draft that can be saved as a Generated Note or discarded.
+4. In Transform, the user selects one or more notes and runs Summarize, the only available action. The editable result has one section per source for a multi-note selection. Unrelated notes are valid input: preserve their independent facts without inventing relationships. Long-input processing must retain this separation. The draft can be saved as a Generated Note or discarded.
 5. The user asks a question across the whole library. The app retrieves chunks with hybrid search, streams a grounded answer, and exposes sources on demand. The answer can be saved as a note.
 6. Generated notes keep an AI badge and provenance links to their source notes.
-7. Settings shows AI Readiness, model pack state, index state, reindex, export/import, and local diagnostics.
-8. The complete loop is verified with the device in airplane mode.
+7. Settings exposes AI Readiness, model pack state, index state, reindex, and export/import. Keep the existing planned recovery for interrupted indexing and model/index failures; this revision does not replace it with manual-only recovery. Notes stay usable during failure or recovery.
+8. Each new generation, including Retry after a stop or failure, takes the current UI language. A running generation and an existing draft keep their original language; changing the UI language does not translate stored notes.
+9. The complete loop is verified with the device in airplane mode, including provenance and the existing accessibility baseline.
 
 ## Validation Plan
 
-- Emulator and CI: unit tests for chunking, hybrid scoring, prompt construction, state machines, and export/import; ObjectBox and HNSW tests; Compose UI tests; screenshot tests for core states; deterministic fakes for the LLM and embedder; a no-network assertion for AI actions.
-- Reference device, per milestone: manual install, model download over Wi-Fi, then an airplane-mode acceptance script covering the MVP loop. Measure cold start, model load, first token, full answer time, peak RAM, thermal behavior, and battery impact.
-- Retrieval quality: a small bilingual evaluation set (20-30 questions with expected source notes). Measure recall@k and groundedness, and compare lexical-only, semantic-only, and hybrid retrieval.
-- Resilience: app kill during download and indexing, storage nearly full, corrupt model file, missing model pack, and index rebuild.
-- Test depth is proportional: automated tests run in CI/emulator; the physical device is used for acceptance and benchmarks per milestone, not for every task.
+- Automated checks remain focused on correctness: chunking, embeddings, lexical/semantic/hybrid ranking, prompt budgets, job state, source mapping, persistence, and export/import; core Compose and screenshot checks; deterministic AI fakes; no-network verification for AI actions. Hybrid retrieval remains required even though exhaustive algorithm comparisons are deferred.
+- Physical acceptance: install and set up both model packs on a compatible phone, then verify the complete loop in airplane mode. Check UI responsiveness, cancellation, failures/recovery, sources, saved-note provenance, and accessibility. Record device, Android version, app revision, and model versions. Timings are observations, not numeric acceptance gates.
+- Quality: agree on a small Spanish/English fixture set with source notes and expected facts/sources. Include single-note, related multi-note, unrelated multi-note, and long-input summaries; Ask AI questions with supported answers and questions with insufficient context. Review fidelity, per-source separation, language, and grounding. Exhaustive recall/latency studies and the former mandatory 20-30-question algorithm comparison are deferred.
+- Language regression: check new sessions and Retry after changing UI language in both directions. Inspect retained UI/session state, source and language snapshots, request prompts, generation invocation, and runtime lifecycle before attributing a stale-language answer to caching. Identical valid text is not evidence of failure by itself.
+- Resilience coverage remains as previously planned for interrupted downloads/indexing, missing or corrupt packs, storage failures, and reindex. This review does not reduce recovery to a manual-only contract or require an exhaustive stress campaign.
 
 ## Success Criteria
 
-Provisional targets to confirm on the reference device:
+Acceptance is functional and qualitative. The earlier numeric latency, memory, indexing, and retrieval targets are no longer release gates for this MVP.
 
 - Notes CRUD, tags, search, export, and import work with no model pack installed.
 - All AI actions complete with the device in airplane mode and make zero network requests.
-- With the model pack installed, a 500-word summary reaches its first token in 8 seconds or less and completes in 45 seconds or less; Ask AI reaches its first token in 10 seconds or less and completes in 60 seconds or less.
-- Peak app memory during inference stays below 2.5 GB; no OOM or ANR on the 6 GB device; the app remains responsive while generating.
-- Indexing 1,000 notes (about 300 words each) completes in under 10 minutes in the background; a single edited note reindexes in under 2 seconds; retrieval over 10,000 chunks takes under 300 ms.
-- When sources are expanded, the cited notes support the answer in at least 80% of the evaluation questions.
+- Summaries preserve the expected facts and separate every source in multi-note input, including unrelated notes and long selections, without inventing relationships.
+- New executions use the current UI language; existing drafts and running executions keep their initial language. Repeated valid output is acceptable.
+- The small agreed bilingual set has manually reviewed expected facts and source support; an aggregate score does not excuse unsupported claims in an accepted case.
+- The complete loop runs without crashes, OOM, or ANR; the UI stays responsive and cancellation works. Observed timings are recorded for context.
 - When retrieval finds no usable context, the app says the notes do not contain enough information instead of inventing an answer.
 - Export/import round-trips notes, tags, timestamps, and generated-note provenance without loss.
 - Spanish and English UI and AI responses are acceptable to the user in a manual review.
+- Index state, reindex, planned recovery, provenance after source deletion, and accessibility remain part of acceptance. Deferred Transform controls are absent.
 
 ## Notes
 

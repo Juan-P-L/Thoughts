@@ -158,7 +158,7 @@ Thoughts should feel like a quiet, dependable place for private thinking. The in
 | Asset | Role | Authority | Notes |
 | --- | --- | --- | --- |
 | `docs/design/concepts/stitch/stitch-design-reference.md` | Stitch "Fluid Emerald M3 Notes" palette, typography, shapes | Inspiration only | Source for the emerald and typography direction. Do not copy its fictional cloud/Gemini claims. |
-| `docs/design/concepts/stitch/transform-synthesis.png` | Transform prompt and synthesis concept | Inspiration only | Use the selected-context chips, preset chips, and on-device reassurance pattern. |
+| `docs/design/concepts/stitch/transform-synthesis.png` | Transform prompt and synthesis concept | Inspiration only | Use selected-context presentation and on-device reassurance; deferred preset controls are excluded from the MVP. |
 | `docs/design/concepts/stitch/note-editor.png` | Editor with AI toolbar | Inspiration only | Use the title/body rhythm and the AI toolbar placement; simplify the media and cloud-sync elements. |
 | `docs/design/concepts/stitch/ask-ai-chat.png` | Ask AI chat with sources | Inspiration only | Use the scope chip, grounded answer, on-demand sources, and save-as-note action. |
 | `docs/design/concepts/stitch/flow/*.html` | Full Stitch flow: home, selection, transform, editor, Ask AI | Inspiration only | Reference for navigation order and state transitions. Not an implementation spec. |
@@ -267,21 +267,22 @@ None. The project uses the existing Stitch concepts as inspiration; `imagegen` w
 
 ### Transform Selection
 - Multi-select list of notes with checkboxes or selection indicators.
-- Sticky bottom bar shows the selected count and a primary "Transform (n)" action.
-- Preset chips at the top: Summarize, Key insights, Action items, Timeline, Generate note.
+- Sticky bottom bar shows the selected count and the action to summarize the selection. Transform remains the navigation destination.
+- Summarize is the only MVP action. Remove Key insights, Action items, Timeline, and Generate note controls; do not show disabled chips or unavailable destinations for deferred actions.
 - "Select all" and "Deselect all" are explicit text actions.
 
 ### Transform Prompt and Result
 - Selected context chips show source note titles and a count.
-- Prompt field with a character counter and a clear button.
-- Preset chips remain visible so the user can switch intent.
+- No free-form generation instruction or preset switcher is needed for the summarize-only MVP.
+- Multi-note results always show a separate section per source, including related notes. Unrelated notes remain valid input; the UI must not require a common topic or suggest an invented relationship.
 - Result preview is editable Markdown with a "Save as note" primary action and a "Discard" secondary action.
+- Each new execution, including Retry, uses the current UI language. Existing drafts and in-flight generations keep their original language.
 - A small footer says "Processed on device" with a shield or chip icon. Do not claim "secure" beyond what the app can guarantee.
 
 ### Editor
 - Title field at the top, body below. The title is a single line; the body is a multiline Markdown field.
 - Formatting toolbar: bold, italic, bulleted list, checklist, link, and preview toggle.
-- AI toolbar: Summarize, Transform, Ask AI. Keep it visually separate from formatting actions.
+- AI toolbar: Summarize, Transform, Ask AI. Keep it visually separate from formatting actions. Any Transform entry point follows the same summarize-only scope; it must not expose deferred presets.
 - Status row: word count, last saved time, and index state ("Indexed" / "Indexing" / "Pending").
 - Generated notes show a persistent AI badge and a source count that opens provenance details.
 
@@ -291,7 +292,7 @@ None. The project uses the existing Stitch concepts as inspiration; `imagegen` w
 - Message bubbles: user questions on the right with a primary-container tint; AI answers on the left with a surface-container tint.
 - Streaming answer with a stop button and a subtle progress indicator. Do not use a blocking modal.
 - Sources disclosure below the answer: "Sources (n)" expands to note title chips with excerpts.
-- Actions: "Save as note", "Copy", and "Ask follow-up". Ask sessions are not persisted.
+- Keep the previously defined question/answer flow, streaming, Stop, clear-session, sources, Copy, and save-as-note behavior. Starting a new question replaces the prior exchange; this revision adds no follow-up control or conversational memory. Ask sessions are not persisted.
 - A footer or badge says "On-device / Offline".
 
 ### Model Setup / AI Readiness
@@ -323,13 +324,13 @@ None. The project uses the existing Stitch concepts as inspiration; `imagegen` w
 
 1. **Home / All Notes** - title, search, tag filters, note list, FAB.
 2. **Note Editor** - title, Markdown body, formatting toolbar, AI toolbar, save/index status.
-3. **Transform Selection** - multi-select notes, preset chips, selected count, bottom action.
-4. **Transform Prompt and Result** - context chips, prompt field, streamed preview, save/discard.
+3. **Transform Selection** - multi-select notes, selected count, Summarize action.
+4. **Transform Prompt and Result** - selected sources, streamed per-source summary, editable preview, save/discard.
 5. **Ask AI** - library scope, conversation, streamed grounded answer, sources on demand, save as note.
 6. **Model Setup / AI Readiness** - pack download, verification, readiness, reindex.
 7. **Settings** - AI state, data export/import, appearance, licenses.
 
-The navigation flow follows the Stitch references: Home -> Select Notes -> Transform -> Result; Home -> Editor -> AI toolbar; Home -> Ask AI. Model setup is a new screen required by the offline constraint and is not present in the Stitch flow.
+The navigation keeps Notes, Transform, and Ask AI with nested editor, result, settings, and setup screens. Stitch concepts remain visual inspiration; their additional action controls are not MVP requirements. The 2026-11-12 discovery revision changes product guidance only: the accepted baseline still exposes deferred preset controls until implementation is updated. Existing design tokens, assets, and accessibility requirements remain authoritative.
 
 ## Responsive Baseline
 
