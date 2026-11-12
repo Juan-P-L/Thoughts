@@ -97,15 +97,14 @@ used for Ask AI retrieval.
 
 `TransformSelectionViewModel` reuses `NoteRepository.observeActive()` and the tag/link revision flows
 with the pure `buildNoteList(selectedTagIds = emptySet(), query = "")`; it does not query ObjectBox
-or read the Notes tab's query and filters. Selection (`Set<Long>` of note ids) and the single preset
-are in-memory `MutableStateFlow`s. After each emission the ViewModel intersects the selection with
+or read the Notes tab's query and filters. Selection (`Set<Long>` of note ids) is an in-memory `MutableStateFlow`; the picker always hands off Summarize. After each emission the ViewModel intersects the selection with
 the emitted note ids and writes the pruned set back, so a note removed by any writer leaves the count
 without an extra query. `handoff()` returns the ids in rendered `updatedAt` order plus the stable
 preset id and passes them to the nested route as serializable arguments (`List<Long>`, `String`).
 Nothing is persisted and no AI job is created; process death resets the selection, while activity
 recreation and prompt back preserve it through the Transform `NavEntry` ViewModel.
 
-The accepted picker still exposes five presets. The revised MVP removes the four deferred controls and offers Summarize only; its selection, count, and source handoff behavior remain. Existing persisted identifiers are not a reason to keep unavailable actions in the UI.
+The picker now offers Summarize only, without a preset chooser; its selection, count, and source handoff behavior remain. Stable enum/route identifiers and defensive unsupported-route handling remain for compatibility.
 
 ### Chunking
 
@@ -405,8 +404,9 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `ai-readiness-states` adds `AiSetupTest` (notes-only setup and gates, license-before-download,
   remembered acceptance, degraded/ready with seeded pins and index markers, Settings/Transform
   push-back) and updates `AppNavigationTest`/`TransformSelectionTest` to seed an installed language
-  pack before the Transform handoff and to wait for the warm action. `summarize-selection` updates
-  those prompt cases to choose `Key insights`, so the normal device suite never starts inference;
+  pack before the Transform handoff and to wait for the warm action. `summarize-only-transform` replaces
+  the old unsupported-preset workaround with a non-exported debug-only activity and explicit
+  deterministic generator override, reapplied on activity recreation; the default suite never loads a real model;
   `RealSummaryDeviceTest` is the only opt-in real-model test and assume-skips before touching the
   engine without its argument and pinned file.
 - Markdown rendering: a small in-house block/inline parser and Compose renderer (`MarkdownParser`,

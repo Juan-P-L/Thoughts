@@ -45,7 +45,6 @@
 
     <!-- Transform -->
     <string name="transform_title">Transform</string>
-    <string name="transform_presets_label">Preset</string>
     <string name="transform_preset_summarize">Summarize</string>
     <string name="transform_preset_key_insights">Key insights</string>
     <string name="transform_preset_action_items">Action items</string>
@@ -53,7 +52,7 @@
     <string name="transform_preset_generate_note">Generate note</string>
     <string name="transform_select_all">Select all</string>
     <string name="transform_deselect_all">Deselect all</string>
-    <string name="transform_action">Transform (%1$d)</string>
+    <string name="transform_action">Summarize (%1$d)</string>
     <string name="transform_on_device">On-device</string>
     <string name="transform_empty_title">No notes to transform</string>
     <string name="transform_empty_body">Create a note first, then come back to choose it.</string>

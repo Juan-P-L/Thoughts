@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,7 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.thoughts.app.MainActivity
+import com.thoughts.app.transform.createSummaryComposeRule
 import com.thoughts.app.R
 import com.thoughts.app.ai.clearAiSetup
 import com.thoughts.app.ai.seedInstalledLlmPack
@@ -36,7 +35,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
 
-  @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
+  @get:Rule val composeTestRule = createSummaryComposeRule()
 
   @Before
   fun cleanBefore() {
@@ -156,13 +155,6 @@ class AppNavigationTest {
       .onNode(hasTestTag("transform_note_row") and hasText("Nav note"))
       .performClick()
     waitForTransformAction(1)
-    // Use a non-Summarize preset so Navigation tests never start real inference.
-    composeTestRule
-      .onNode(
-        hasTestTag("transform_preset_chip") and
-          hasText(string(R.string.transform_preset_key_insights)),
-      )
-      .performClick()
     composeTestRule.onNodeWithTag("transform_action").performClick()
 
     composeTestRule.onNodeWithTag(transformPromptScreen).assertIsDisplayed()

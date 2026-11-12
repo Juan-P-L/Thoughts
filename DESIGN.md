@@ -330,7 +330,7 @@ None. The project uses the existing Stitch concepts as inspiration; `imagegen` w
 6. **Model Setup / AI Readiness** - pack download, verification, readiness, reindex.
 7. **Settings** - AI state, data export/import, appearance, licenses.
 
-The navigation keeps Notes, Transform, and Ask AI with nested editor, result, settings, and setup screens. Stitch concepts remain visual inspiration; their additional action controls are not MVP requirements. The 2026-11-12 discovery revision changes product guidance only: the accepted baseline still exposes deferred preset controls until implementation is updated. Existing design tokens, assets, and accessibility requirements remain authoritative.
+The navigation keeps Notes, Transform, and Ask AI with nested editor, result, settings, and setup screens. Stitch concepts remain visual inspiration; their additional action controls are not MVP requirements. The summarize-only picker implements the reduced controls agreed in the 2026-11-12 discovery while retaining stable historical route identifiers. Existing design tokens, assets, and accessibility requirements remain authoritative.
 
 ## Responsive Baseline
 

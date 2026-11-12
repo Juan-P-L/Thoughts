@@ -6,14 +6,13 @@ import com.thoughts.app.feature.notes.NoteListItem
  * Ephemeral state for the Transform note picker.
  *
  * [selectedNoteIds] is always intersected with the notes currently listed, so a note deleted or
- * purged by another writer disappears from the count and the action. Neither the selection nor the
- * preset is persisted: the Transform `NavEntry` owns this ViewModel, so they survive tab switches,
+ * purged by another writer disappears from the count and the action. The selection is not
+ * persisted: the Transform `NavEntry` owns this ViewModel, so it survives tab switches,
  * the prompt push/pop and activity recreation, but a process restart starts empty with Summarize.
  */
 data class TransformSelectionUiState(
   val notes: List<NoteListItem> = emptyList(),
   val selectedNoteIds: Set<Long> = emptySet(),
-  val preset: TransformPreset = TransformPreset.DEFAULT,
   val isLoading: Boolean = true,
 ) {
   val selectedCount: Int

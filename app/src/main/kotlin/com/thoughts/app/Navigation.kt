@@ -66,7 +66,10 @@ import dagger.hilt.android.EntryPointAccessors
  * is the visible entry.
  */
 @Composable
-fun ThoughtsApp(modifier: Modifier = Modifier) {
+fun ThoughtsApp(
+  modifier: Modifier = Modifier,
+  summaryGenerator: SelectionSummaryGenerator? = null,
+) {
   val navigationState = rememberAppNavigationState(startRoute = Notes, topLevelRoutes = TopLevelRoutes)
   val navigator = remember(navigationState) { AppNavigator(navigationState) }
 
@@ -221,7 +224,7 @@ fun ThoughtsApp(modifier: Modifier = Modifier) {
                       noteRepository = repositories.notes,
                       aiRepository = aiRepositories.aiRepository,
                       generatedNoteRepository = aiRepositories.generatedNoteRepository,
-                      generator = aiRepositories.summaryGenerator,
+                      generator = summaryGenerator ?: aiRepositories.summaryGenerator,
                     ),
                 )
               TransformPromptRoute(

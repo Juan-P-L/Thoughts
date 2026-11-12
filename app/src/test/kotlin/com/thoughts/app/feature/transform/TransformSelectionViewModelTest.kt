@@ -49,7 +49,6 @@ class TransformSelectionViewModelTest {
     assertFalse(state.isLoading)
     assertEquals(listOf("Newer", "Older"), state.notes.map { it.note.title })
     assertEquals(listOf(work.name), state.notes.last().tags.map { it.name })
-    assertEquals(TransformPreset.SUMMARIZE, state.preset)
     assertEquals(0, state.selectedCount)
     assertFalse(state.canTransform)
     assertFalse(state.allSelected)
@@ -157,23 +156,7 @@ class TransformSelectionViewModelTest {
   }
 
   @Test
-  fun presetDefaultsToSummarizeAndKeepsASingleChoice() = runTest {
-    val viewModel = newViewModel()
-    advanceUntilIdle()
-    assertEquals(TransformPreset.SUMMARIZE, viewModel.uiState.value.preset)
-
-    viewModel.selectPreset(TransformPreset.KEY_INSIGHTS)
-    advanceUntilIdle()
-    assertEquals(TransformPreset.KEY_INSIGHTS, viewModel.uiState.value.preset)
-
-    viewModel.selectPreset(TransformPreset.TIMELINE)
-    viewModel.selectPreset(TransformPreset.TIMELINE)
-    advanceUntilIdle()
-    assertEquals(TransformPreset.TIMELINE, viewModel.uiState.value.preset)
-  }
-
-  @Test
-  fun handoffUsesRenderedOrderAndTheSelectedPreset() = runTest {
+  fun handoffUsesRenderedOrderAndSummarize() = runTest {
     val a = repository.create(note("A", updatedAt = 3_000))
     repository.create(note("B", updatedAt = 2_000))
     val c = repository.create(note("C", updatedAt = 1_000))
@@ -183,11 +166,10 @@ class TransformSelectionViewModelTest {
     // Toggle in reverse order: the handoff must still follow the rendered updated-at order.
     viewModel.toggleNote(c.id)
     viewModel.toggleNote(a.id)
-    viewModel.selectPreset(TransformPreset.KEY_INSIGHTS)
     advanceUntilIdle()
 
     assertEquals(
-      TransformHandoff(sourceNoteIds = listOf(a.id, c.id), presetId = "key_insights"),
+      TransformHandoff(sourceNoteIds = listOf(a.id, c.id), presetId = "summarize"),
       viewModel.handoff(),
     )
   }

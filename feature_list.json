@@ -290,14 +290,24 @@
       "transform-note-selection",
       "summarize-selection"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Compose tests exercise selection, the summarize handoff, and back preservation while asserting that deferred controls are absent.",
       "The normal navigation/selection test suite uses deterministic AI fakes and never loads or downloads a real model after the unsupported-preset test path is removed.",
       "Focused screenshots cover the summarize-only selection and retained prompt/result states, including narrow width and large text."
     ],
-    "evidence": [],
-    "notes": "Added from the agreed 2026-11-12 discovery. Preserve accepted selection/save contracts and stored preset identifiers; no new free-form generation UI. Removing deferred controls must not accidentally start real inference in default tests. See docs/build-brief.md and DESIGN.md."
+    "evidence": [
+      "2026-11-12 (implementer): summarize-only-transform implemented in the uncommitted isolated worktree on base 0cf3f87. Final app/src fingerprint (288 files; sorted slash-normalized relative paths plus lowercase per-file SHA256, LF-joined UTF8) is 9d52b517a3148ddc10e7c8d5938eecca1db11eec26962babb578e227bfe099fe. No independent acceptance or commit claimed.",
+      "Startup: timeout 600 ./init.sh -> exit 0, BUILD SUCCESSFUL in 18s, 44 tasks (15 executed, 29 from cache), Baseline verification passed.; raw log /tmp/summarize-only-baseline.log.",
+      "Unit: timeout 600 bash scripts/gw.sh :app:testDebugUnitTest (combined with test-APK assembly and screenshot update) -> 39 suites / 268 tests / 0 failures / 0 errors / 1 intentional skip. Picker ViewModel 8 and prompt ViewModel 13. Raw XML app/build/test-results/testDebugUnitTest; log /tmp/summarize-only-build.log; BUILD SUCCESSFUL in 2m 34s. Relevant main/unit code is unchanged after this run; subsequent debug test-host correction was compiled by fresh connected checks.",
+      "Screenshots: update succeeded for 38 previews; comparison raw XML app/build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results records 38 tests / 0 failures / 0 errors / diffPercent 0.0. Selected and 320dp/1.3x images visually inspected: no deferred controls or dock clipping. Renamed SelectedPreview replaces the obsolete KeyInsightsPreview PNG. Rendering source/fixtures unchanged after this comparison; later changes only relocate the instrumented test host.",
+      "Connected first attempt exposed 18 test-host launch failures because Instrumentation.startActivitySync cannot launch a different test-APK process. Corrected by moving the recreation-safe fake host to non-exported src/debug and using the existing v2 Compose rule. Focused rerun: 18 tests / 0 failures / 0 errors; /tmp/summarize-only-focused.log, BUILD SUCCESSFUL in 1m 54s.",
+      "Fresh full connected suite: ANDROID_SERIAL=emulator-5554 timeout 600 bash scripts/gw.sh :app:connectedDebugAndroidTest :app:lintDebug :app:processReleaseMainManifest -> exit 0, BUILD SUCCESSFUL in 3m 26s. Thoughts_Test AVD Android 17/API 37; 36 tests / 0 failures / 0 errors / 1 intentional RealSummaryDeviceTest opt-in skip. Navigation 9 and Transform 9 include fake-backed handoff/back, edited save with provenance, discard, Stop and recreation. Raw XML app/build/outputs/androidTest-results/connected/debug/TEST-Thoughts_Test(AVD) - 17.xml; /tmp/summarize-only-final.log.",
+      "Lint: 0 errors / 4 pre-existing warnings in NotesScreen, main manifest, mipmap-anydpi-v26 and FileModelPackFileStore; none in changed feature code. Raw app/build/reports/lint-results-debug.xml.",
+      "Manifest guard: debug merged manifest contains SummaryTestActivity exported=false; release merged manifest at app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml contains no test host. Fake/host code is debug-only, no mutable global/intent override or new test dependency; normal ThoughtsApp defaults to the production generator.",
+      "2026-11-12 (independent Codex validator): ACCEPT, 7/7 spec checklist items pass, no blocking findings. Independently inspected current diff/source fingerprint, raw JVM 268 tests / 0 failures / 1 skip, screenshot 38/38 diffPercent 0.0, connected 36 tests / 0 failures / 1 intentional skip, lint 0 errors / 4 existing warnings, debug non-exported host and release exclusion. No Gradle rerun needed; source freshness reproduced. Record: docs/validations/summarize-only-transform.md."
+    ],
+    "notes": "Added from the agreed 2026-11-12 discovery. Preserve accepted selection/save contracts and stored preset identifiers; no new free-form generation UI. Removing deferred controls must not accidentally start real inference in default tests. See docs/build-brief.md and DESIGN.md. As-built 2026-11-12: fixed Summarize picker/handoff, EN/ES summarize labels, no preset chooser. Stable historical enum/route ids and defensive unsupported-prompt handling remain. Optional domain-generator composition parameter defaults to production; non-exported debug-only host supplies deterministic test generation on each recreation. Self-verified only; ready for independent feature-validator. Source-section/language features remain not_started."
   },
   {
     "id": "summary-source-sections",
