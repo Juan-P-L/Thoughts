@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Owns the Transform note picker: the observed active notes, the ephemeral selection and the single
- * preset choice.
+ * Owns the Transform note picker: the observed active notes, the ephemeral selection and a fixed
+ * Summarize handoff.
  *
  * The ViewModel only reads the repositories and never writes to them. It deliberately ignores the
  * Notes tab's search query and tag filters, so Transform always lists every active note and the two
@@ -35,7 +35,6 @@ class TransformSelectionViewModel(
   val uiState: StateFlow<TransformSelectionUiState> = _uiState.asStateFlow()
 
   private val selectedNoteIds = MutableStateFlow<Set<Long>>(emptySet())
-  private val preset = MutableStateFlow(TransformPreset.DEFAULT)
 
   init {
     viewModelScope.launch {
@@ -44,8 +43,7 @@ class TransformSelectionViewModel(
         tagRepository.observeAll(),
         noteTagRepository.observeAll(),
         selectedNoteIds,
-        preset,
-      ) { notes, tags, links, selected, selectedPreset ->
+      ) { notes, tags, links, selected ->
         val content =
           buildNoteList(
             notes = notes,
@@ -58,7 +56,6 @@ class TransformSelectionViewModel(
         TransformSelectionUiState(
           notes = content.items,
           selectedNoteIds = selected.filterTo(HashSet()) { id -> id in listedIds },
-          preset = selectedPreset,
           isLoading = false,
         )
       }
@@ -92,11 +89,6 @@ class TransformSelectionViewModel(
     selectedNoteIds.value = emptySet()
   }
 
-  /** Replaces the single preset choice. Tapping the selected preset keeps it selected. */
-  fun selectPreset(preset: TransformPreset) {
-    this.preset.value = preset
-  }
-
   /**
    * Builds the prompt handoff in rendered list order, or `null` when nothing is selected. Called by
    * the route so a deletion race can never push an empty handoff.
@@ -105,7 +97,7 @@ class TransformSelectionViewModel(
     val state = _uiState.value
     val ids = state.notes.map { item -> item.note.id }.filter { id -> id in state.selectedNoteIds }
     if (ids.isEmpty()) return null
-    return TransformHandoff(sourceNoteIds = ids, presetId = state.preset.id)
+    return TransformHandoff(sourceNoteIds = ids, presetId = TransformPreset.SUMMARIZE.id)
   }
 
   class Factory(

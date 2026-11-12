@@ -9,19 +9,21 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.thoughts.app.MainActivity
 import com.thoughts.app.ai.clearAiSetup
 import com.thoughts.app.ai.seedInstalledLlmPack
 import com.thoughts.app.R
@@ -43,7 +45,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TransformSelectionTest {
 
-  @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
+  @get:Rule val composeTestRule = createSummaryComposeRule()
 
   @Before
   fun cleanBefore() {
@@ -110,29 +112,15 @@ class TransformSelectionTest {
   }
 
   @Test
-  fun presetChipsAreVisibleAndSingleChoice() {
+  fun deferredControlsAreAbsent() {
     seedNote("A", 2_000)
     openTransform()
     waitForRows(1)
-
-    waitForPresetChips(5)
-    presetChip("Summarize").assertIsSelected()
-    presetChip("Key insights").assertIsNotSelected()
-    presetChip("Action items").assertIsNotSelected()
-    presetChip("Timeline").assertIsNotSelected()
-    presetChip("Generate note").assertIsNotSelected()
-
-    presetChip("Key insights").performScrollTo().performClick()
-    presetChip("Key insights").assertIsSelected()
-    presetChip("Summarize").assertIsNotSelected()
-
-    presetChip("Timeline").performScrollTo().performClick()
-    presetChip("Timeline").assertIsSelected()
-    presetChip("Key insights").assertIsNotSelected()
+    assertNoDeferredControls()
   }
 
   @Test
-  fun transformActionOpensPromptWithSelectionAndPreset() {
+  fun summarizeOpensPromptAndBackPreservesSelection() {
     seedNote("A", 3_000)
     seedNote("C", 1_000)
     seedInstalledLlmPack()
@@ -141,7 +129,6 @@ class TransformSelectionTest {
 
     row("A").performClick()
     row("C").performClick()
-    presetChip("Key insights").performScrollTo().performClick()
     waitForCount(2)
     waitForActionEnabled(2)
 
@@ -154,7 +141,7 @@ class TransformSelectionTest {
       .assertTextEquals(quantityString(R.plurals.transform_selected_count, 2))
     composeTestRule
       .onNodeWithTag("transform_prompt_preset")
-      .assertTextEquals(string(R.string.transform_prompt_preset, string(R.string.transform_preset_key_insights)))
+      .assertTextEquals(string(R.string.transform_prompt_preset, string(R.string.transform_preset_summarize)))
 
     composeTestRule
       .onNodeWithContentDescription(string(R.string.action_back))
@@ -164,13 +151,12 @@ class TransformSelectionTest {
     composeTestRule
       .onNodeWithTag("transform_action")
       .assertTextEquals(string(R.string.transform_action, 2))
-    presetChip("Key insights").assertIsSelected()
     row("A").assertIsOn()
     row("C").assertIsOn()
   }
 
   @Test
-  fun emptyLibraryHidesRowsButKeepsPresetsAndDisablesTheAction() {
+  fun emptyLibraryHasNoDeferredControlsAndDisablesTheAction() {
     openTransform()
 
     waitForEmptyState()
@@ -183,10 +169,7 @@ class TransformSelectionTest {
     composeTestRule.onNodeWithTag("transform_action").assertIsNotEnabled()
     composeTestRule.onNodeWithTag("transform_action").assertTextEquals(string(R.string.transform_action, 0))
 
-    waitForPresetChips(5)
-    presetChip("Summarize").assertIsSelected()
-    presetChip("Action items").performScrollTo().performClick()
-    presetChip("Action items").assertIsSelected()
+    assertNoDeferredControls()
   }
 
   @Test
@@ -231,6 +214,76 @@ class TransformSelectionTest {
     row("B").assertIsDisplayed()
   }
 
+  @Test
+  fun editedSummarySavesAsGeneratedNote() {
+    val source = seedNote("Save source", 2_000)
+    openSummary("Save source")
+    waitForSummaryComplete()
+    composeTestRule.onNodeWithTag("summary_preview").performTextReplacement("Edited draft")
+    composeTestRule.onNodeWithTag("summary_save").performClick()
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag("summary_saved").fetchSemanticsNodes().isNotEmpty()
+    }
+    runBlocking {
+      val generated = notesRepository().listActive().single { it.origin == NoteOrigin.AI }
+      assertEquals("Edited draft", generated.bodyMarkdown)
+      assertTrue(generated.aiResultId != null)
+      val sources = summaryAiRepository().sourcesForResult(generated.aiResultId!!)
+      assertEquals(listOf(source.id), sources.map { it.noteId })
+    }
+  }
+
+  @Test
+  fun discardCompletedSummaryLeavesLibraryUnchanged() {
+    seedNote("Discard source", 2_000)
+    openSummary("Discard source")
+    waitForSummaryComplete()
+    composeTestRule.onNodeWithTag("summary_discard").performClick()
+    composeTestRule.onNodeWithTag("transform_screen").assertIsDisplayed()
+    runBlocking { assertEquals(1, notesRepository().listActive().size) }
+  }
+
+  @Test
+  fun stopStreamingSummaryAndRecreateKeepsFakeIsolation() {
+    seedNote("Slow summary", 2_000)
+    openSummary("Slow summary")
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag("summary_preview").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.activityRule.scenario.recreate()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("summary_stop").performClick()
+    composeTestRule.onNodeWithTag("summary_retry").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("summary_save").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("summary_discard").performClick()
+    runBlocking { assertEquals(1, notesRepository().listActive().size) }
+  }
+
+  private fun openSummary(title: String) {
+    seedInstalledLlmPack()
+    openTransform()
+    waitForRows(1)
+    row(title).performClick()
+    waitForActionEnabled(1)
+    composeTestRule.onNodeWithTag("transform_action").performClick()
+    waitForPrompt()
+  }
+
+  private fun waitForSummaryComplete() {
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag("summary_save").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("summary_preview").assertTextContains(TEST_SUMMARY_MARKDOWN)
+  }
+
+  private fun assertNoDeferredControls() {
+    composeTestRule.onAllNodesWithTag("transform_preset_chip").assertCountEquals(0)
+    for (label in listOf(
+      R.string.transform_preset_key_insights, R.string.transform_preset_action_items,
+      R.string.transform_preset_timeline, R.string.transform_preset_generate_note,
+    )) composeTestRule.onAllNodesWithText(string(label)).assertCountEquals(0)
+  }
+
   private fun openTransform() {
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     composeTestRule.onNodeWithTag("transform_screen").assertIsDisplayed()
@@ -238,9 +291,6 @@ class TransformSelectionTest {
 
   private fun row(title: String) =
     composeTestRule.onNode(hasTestTag("transform_note_row") and hasText(title))
-
-  private fun presetChip(label: String) =
-    composeTestRule.onNode(hasTestTag("transform_preset_chip") and hasText(label))
 
   private fun waitForRows(count: Int) {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -251,12 +301,6 @@ class TransformSelectionTest {
   private fun waitForEmptyState() {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("transform_empty_title").fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
-  private fun waitForPresetChips(count: Int) {
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag("transform_preset_chip").fetchSemanticsNodes().size == count
     }
   }
 

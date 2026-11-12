@@ -135,7 +135,6 @@ fun TransformWarmingPreview() {
       onToggleNote = {},
       onSelectAll = {},
       onDeselectAll = {},
-      onSelectPreset = {},
       onTransform = {},
       onOpenAiSetup = {},
       onRetryEngine = {},

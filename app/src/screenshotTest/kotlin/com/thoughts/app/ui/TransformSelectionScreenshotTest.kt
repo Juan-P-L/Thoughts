@@ -96,19 +96,18 @@ fun TransformSelectionDarkPreview() {
 
 @PreviewTest
 @Preview(
-  name = "transform-selection-key-insights",
+  name = "transform-selection-selected",
   showBackground = true,
   widthDp = PREVIEW_WIDTH_DP,
   heightDp = PREVIEW_HEIGHT_DP,
 )
 @Composable
-fun TransformSelectionKeyInsightsPreview() {
+fun TransformSelectionSelectedPreview() {
   TransformPreview(
     darkTheme = false,
     state =
       transformState(
         selectedNoteIds = setOf(groceries.note.id, meeting.note.id),
-        preset = TransformPreset.KEY_INSIGHTS,
       ),
   )
 }
@@ -140,7 +139,6 @@ fun TransformSelectionNarrowLargeFontPreview() {
     state =
       transformState(
         selectedNoteIds = setOf(groceries.note.id, weekend.note.id),
-        preset = TransformPreset.TIMELINE,
       ),
   )
 }
@@ -312,7 +310,6 @@ private fun TransformPreview(darkTheme: Boolean, state: TransformSelectionUiStat
       onToggleNote = {},
       onSelectAll = {},
       onDeselectAll = {},
-      onSelectPreset = {},
       onTransform = {},
       onOpenAiSetup = {},
       onRetryEngine = {},
@@ -344,13 +341,11 @@ private fun readyGate(): AiGateState {
 
 private fun transformState(
   selectedNoteIds: Set<Long> = emptySet(),
-  preset: TransformPreset = TransformPreset.DEFAULT,
   notes: List<NoteListItem> = fixtureItems,
 ): TransformSelectionUiState =
   TransformSelectionUiState(
     notes = notes,
     selectedNoteIds = selectedNoteIds,
-    preset = preset,
     isLoading = false,
   )
 

@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
 import com.thoughts.app.feature.ai.AiGateState
-import com.thoughts.app.feature.transform.TransformPreset
 import com.thoughts.app.feature.transform.TransformSelectionUiState
 import com.thoughts.app.ui.ai.AiSetupGate
 
@@ -49,9 +48,9 @@ import com.thoughts.app.ui.ai.AiSetupGate
  *
  * The destination `Scaffold` uses `contentWindowInsets = WindowInsets(0.dp)` so the shell keeps
  * ownership of the navigation-bar inset; the sticky action bar therefore sits above the shell bottom
- * bar without a second bottom inset. A fixed header keeps the preset chooser and select-all actions
+ * bar without a second bottom inset. A fixed header keeps the summarize label and select-all actions
  * visible while the note list scrolls. Empty-state precedence is loading, no active notes, then the
- * list. The AI gate sits between the top app bar and the preset header and disappears only at `Warm`.
+ * list. The AI gate sits between the top app bar and the selection header and disappears only at `Warm`.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -61,7 +60,6 @@ fun TransformScreen(
   onToggleNote: (Long) -> Unit,
   onSelectAll: () -> Unit,
   onDeselectAll: () -> Unit,
-  onSelectPreset: (TransformPreset) -> Unit,
   onTransform: () -> Unit,
   onOpenAiSetup: () -> Unit,
   onRetryEngine: () -> Unit,
@@ -91,7 +89,6 @@ fun TransformScreen(
         state = state,
         onSelectAll = onSelectAll,
         onDeselectAll = onDeselectAll,
-        onSelectPreset = onSelectPreset,
       )
       when {
         state.isLoading -> {
@@ -163,7 +160,6 @@ private fun TransformHeader(
   state: TransformSelectionUiState,
   onSelectAll: () -> Unit,
   onDeselectAll: () -> Unit,
-  onSelectPreset: (TransformPreset) -> Unit,
 ) {
   Column(
     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -171,13 +167,12 @@ private fun TransformHeader(
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(
-        text = stringResource(R.string.transform_presets_label),
+        text = stringResource(R.string.transform_preset_summarize),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
       TransformOnDeviceBadge()
     }
-    TransformPresetRow(selectedPreset = state.preset, onSelectPreset = onSelectPreset)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       TextButton(
         onClick = onSelectAll,

@@ -46,7 +46,6 @@
 
     <!-- Transformar -->
     <string name="transform_title">Transformar</string>
-    <string name="transform_presets_label">Preset</string>
     <string name="transform_preset_summarize">Resumir</string>
     <string name="transform_preset_key_insights">Ideas clave</string>
     <string name="transform_preset_action_items">Tareas</string>
@@ -54,7 +53,7 @@
     <string name="transform_preset_generate_note">Generar nota</string>
     <string name="transform_select_all">Seleccionar todo</string>
     <string name="transform_deselect_all">Deseleccionar todo</string>
-    <string name="transform_action">Transformar (%1$d)</string>
+    <string name="transform_action">Resumir (%1$d)</string>
     <string name="transform_on_device">En el dispositivo</string>
     <string name="transform_empty_title">No hay notas para transformar</string>
     <string name="transform_empty_body">Crea una nota primero y vuelve para elegirla.</string>

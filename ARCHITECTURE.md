@@ -125,13 +125,13 @@ directly.
 
 ## Transform Selection Feature
 
-- `ui/transform/TransformRoute` is the stateful wrapper. `TransformScreen`, `TransformPresetRow`,
+- `ui/transform/TransformRoute` is the stateful wrapper. `TransformScreen`,
   `SelectableNoteRow` and `TransformPromptScreen` stay stateless so previews and Compose tests can
   render fixed states.
 - `feature/transform/TransformSelectionViewModel` is created in `entry<Transform>` with the
   Navigation 3 basic factory and the existing `NoteRepository`, `TagRepository` and
   `NoteTagRepository`. It combines `observeActive()` and the tag/link revision flows with its own
-  selection and preset flows through
+  selection flow through
   `buildNoteList(selectedTagIds = emptySet(), query = "")`. Transform therefore lists every active
   note in `updatedAt` order and never reads the Notes tab's search query or tag filters.
 - Selection is a session-scoped `Set<Long>` of `Note.id`. After each emission the ViewModel
@@ -139,27 +139,25 @@ directly.
   note soft-deleted or purged by any writer disappears from the count and action without an extra
   query. `Select all` selects only the currently rendered notes; notes that arrive later stay
   unselected until it is tapped again. `Deselect all` clears the whole set.
-- Presets are a single choice with the stable ids `summarize`, `key_insights`, `action_items`,
-  `timeline` and `generate_note`; Summarize is the default. The same ids are the later
-  `AiJob.presetId` values. Presets do not depend on the selected count.
+- The picker offers Summarize only and `handoff()` fixes `presetId = "summarize"`. Stable enum/route ids for deferred actions remain readable; the prompt retains defensive unsupported-route handling.
 - `handoff()` returns the selected ids in rendered order plus `presetId`, or `null` at zero.
   `TransformRoute` pushes the typed
   `TransformPrompt(sourceNoteIds, presetId)` route only for a non-null handoff, so a deletion race
   cannot create an empty prompt. Back pops to the Transform entry whose ViewModel is still alive,
-  preserving the selection and preset; activity recreation restores the typed route arguments.
+  preserving the selection; activity recreation restores the typed route arguments.
   Process death recreates the ViewModel with no selection, the same session-scoped limit as the
   Notes filters.
 - The prompt screen and the summarize session behind it are documented in
   [Summarize Feature](#summarize-feature); this selection slice still owns only the picker and the
   typed handoff.
-- UI tokens: preset chips and the sticky `Transform (n)` action use the AI `tertiary`/`onTertiary`
-  pair; unselected chips and the disabled action use `surfaceContainerHigh`; selected rows add a
+- UI tokens: the sticky `Summarize (n)` action uses the AI `tertiary`/`onTertiary`
+  pair; the disabled action uses `surfaceContainerHigh`; selected rows add a
   `primary` border plus a display-only checkbox. A row is one merged `Role.Checkbox` target with at
   least 72 dp visual height. The destination `Scaffold` keeps
   `contentWindowInsets = WindowInsets(0.dp)`, so the shell remains the single owner of the
   navigation-bar inset and the action dock sits above the shell bottom bar.
 - `app/src/androidTest/.../transform/TransformSelectionTest` seeds the real repositories and covers
-  select/deselect/select-all, presets, handoff plus back, the empty state, independence from the
+  select/deselect/select-all, absence of deferred controls, summarize handoff plus back, the empty state, independence from the
   Notes filters and cross-writer deletion pruning. JVM `TransformSelectionViewModelTest` and
   `TransformPresetTest` cover observation, preset identity and handoff order.
 
@@ -365,7 +363,7 @@ directly.
   Settings and from both AI gates. `ui/ai/AiSetupScreen` is stateless and single-owner of its
   `Scaffold` inset (`contentWindowInsets = WindowInsets(0.dp)`); the shell keeps the navigation-bar
   inset. `ui/ai/AiSetupGate` is the shared gate card. Transform renders it between the top app bar and
-  the preset header and disables `Transform (n)` until the handshake is `Warm`; Ask AI renders it above
+  the selection header and disables `Summarize (n)` until the handshake is `Warm`; Ask AI renders it above
   the existing placeholder content. Settings shows the product state, both capabilities, and the
   `Open AI setup` action.
 - The setup screen shows the readiness state and both capability rows, the total remaining download
@@ -531,8 +529,10 @@ directly.
   and Settings/Transform setup push/back. It never taps the enabled download action. `AppNavigationTest`
   seeds an installed language pack before the Transform handoff and covers the Settings -> setup ->
   back case; `TransformSelectionTest` seeds the same pack before its prompt handoff. The navigation
-  and selection suites choose a non-Summarize preset (`Key insights`) before opening the prompt, so
-  device tests never start inference; `RealSummaryDeviceTest` is the only opt-in real-model test and
+  and selection suites use a non-exported debug-only `SummaryTestActivity`, with an explicit
+  composition-root `SelectionSummaryGenerator` override supplied on every recreation. Their summarize,
+  editable-save/provenance, discard, and stop flows load no real model; the production default is unchanged.
+  `RealSummaryDeviceTest` is the only opt-in real-model test and
   assume-skips without its argument and file.
 - Instrumented Compose tests: `./gradlew connectedDebugAndroidTest` (requires a running emulator).
   `NoteEditorCrudTest` covers create/edit, activity relaunch, and delete/undo/expiry;

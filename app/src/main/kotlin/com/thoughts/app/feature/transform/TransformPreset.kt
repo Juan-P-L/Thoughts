@@ -1,7 +1,7 @@
 package com.thoughts.app.feature.transform
 
 /**
- * The five Transform presets from DESIGN.md.
+ * Stable Transform preset identifiers, including deferred actions retained for compatibility.
  *
  * [id] is the stable route/AI-job value: `AiJob.presetId` uses the same strings, and later features
  * map `summarize` to `AiAction.SUMMARIZE`, the three middle ids to `AiAction.PRESET`, and

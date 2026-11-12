@@ -39,7 +39,6 @@ fun TransformRoute(
     onToggleNote = viewModel::toggleNote,
     onSelectAll = viewModel::selectAll,
     onDeselectAll = viewModel::deselectAll,
-    onSelectPreset = viewModel::selectPreset,
     // Guarded in handoff(): a deletion race cannot push an empty selection.
     onTransform = { viewModel.handoff()?.let(onOpenPrompt) },
     onOpenAiSetup = onOpenAiSetup,

@@ -96,7 +96,7 @@ Autosave retains its documented 500 ms process-death window. Transform selection
 
 ### Build and Test Boundaries
 
-ObjectBox code generation still requires legacy kapt and disabled configuration cache; the host native test library is generated per machine. Default tests must not download models or start real inference. Existing navigation/selection tests currently choose Key insights to avoid real generation; removing that control will require preserving their model-free isolation when implementation is planned. Keep the opt-in real-model/download gates and serialize device-backed tests unless devices are exclusively assigned.
+ObjectBox code generation still requires legacy kapt and disabled configuration cache; the host native test library is generated per machine. Default tests must not download models or start real inference. Navigation/selection tests use an explicit composition-root generator override from an debug-only activity, also after recreation, rather than an unsupported-preset workaround. Keep the opt-in real-model/download gates and serialize device-backed tests unless devices are exclusively assigned.
 
 ## Resolved
 

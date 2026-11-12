@@ -104,7 +104,6 @@ fun TransformScreenPreview() {
       onToggleNote = {},
       onSelectAll = {},
       onDeselectAll = {},
-      onSelectPreset = {},
       onTransform = {},
       onOpenAiSetup = {},
       onRetryEngine = {},
