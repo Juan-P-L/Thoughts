@@ -198,6 +198,11 @@ directly.
   events to `PREPARING`/`SUMMARIZING_PART`/`WRITING_FINAL`/`COMPLETED`/`CANCELLED`/`FAILED`. Deltas
   are buffered and flushed about every 50 ms; completion replaces the buffer with the final Markdown.
   Stop/back/`onCleared` cancel the collection and mark the job `CANCELLED`; nothing is persisted.
+  Initial entry creation and explicit Retry capture immutable execution inputs (effective UI
+  language and localized generated-note title) synchronously before asynchronous source loading.
+  Retry reloads sources and receives current action inputs; a locale-only recomposition/recreation
+  does not restart work or replace a running/completed draft's language, title or source snapshot.
+  Save takes the title associated with the completed execution, even after UI language changes.
 - `ui/transform/TransformPromptScreen` is stateless and `ui/TransformPromptRoute` collects once and
   handles back. The screen uses `contentWindowInsets = WindowInsets(0.dp)`, keeps the shell as the
   only navigation-bar inset owner, and renders the context card, stage status, labelled editable-only-
@@ -212,7 +217,10 @@ directly.
   before `atMillis`.
 - `Navigation.kt` builds the prompt factory from the route, the localized plural title, the
   observable Compose locale (`LocalConfiguration`), the pinned LLM version, and `AiEntryPoint`
-  ports. `feature`/`ui` never import `ai` or `data`; the LLM version comes from the compiled pins.
+  ports. It also supplies the currently rendered language/title to `TransformPromptRoute`; its
+  Retry callback passes those current values explicitly rather than relying on a retained factory.
+  Locale is not a ViewModel/navigation/effect key. `feature`/`ui` never import `ai` or `data`;
+  the LLM version comes from the compiled pins.
 
 ## Backup Feature
 

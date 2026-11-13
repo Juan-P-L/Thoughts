@@ -229,6 +229,8 @@ fun ThoughtsApp(
                 )
               TransformPromptRoute(
                 viewModel = viewModel,
+                language = language,
+                generatedTitle = generatedTitle,
                 onBack = navigator::goBack,
                 onOpenNote = { noteId -> navigator.push(NoteEditor(noteId)) },
                 onOpenAiSetup = { navigator.push(AiSetup) },

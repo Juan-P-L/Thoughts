@@ -45,8 +45,8 @@ import kotlinx.coroutines.launch
 class TransformPromptViewModel(
   private val sourceNoteIds: List<Long>,
   private val presetId: String,
-  private val generatedTitle: String,
-  private val language: String,
+  generatedTitle: String,
+  language: String,
   private val llmModelVersion: String?,
   private val noteRepository: NoteRepository,
   private val aiRepository: AiRepository,
@@ -58,6 +58,10 @@ class TransformPromptViewModel(
 
   private val _uiState = MutableStateFlow(TransformPromptUiState())
   val uiState: StateFlow<TransformPromptUiState> = _uiState.asStateFlow()
+
+  /** Captured at the action boundary, before any asynchronous source loading. */
+  private data class ExecutionInputs(val language: String, val generatedTitle: String)
+  private var execution = ExecutionInputs(language, generatedTitle)
 
   private val draftBuffer = StringBuilder()
   private var pendingDraft = false
@@ -87,7 +91,7 @@ class TransformPromptViewModel(
           preset = preset,
           sourceCount = sourceNoteIds.size,
         )
-      launchGeneration()
+      launchGeneration(execution)
     }
   }
 
@@ -103,8 +107,8 @@ class TransformPromptViewModel(
     cancelStream(markCancelled = true)
   }
 
-  /** Re-runs the whole session after a stop or a failure. */
-  fun retry() {
+  /** Starts a new execution with current UI inputs; running work and drafts are never retargeted. */
+  fun retry(language: String, generatedTitle: String) {
     if (!_uiState.value.canRetry) return
     streamJob?.cancel()
     flushJob?.cancel()
@@ -121,7 +125,7 @@ class TransformPromptViewModel(
         saveInProgress = false,
       )
     }
-    launchGeneration()
+    launchGeneration(ExecutionInputs(language, generatedTitle))
   }
 
   /**
@@ -133,6 +137,7 @@ class TransformPromptViewModel(
     val currentJobId = jobId ?: return
     if (!state.canSave) return
     val body = state.draftMarkdown
+    val title = execution.generatedTitle
     if (body.isBlank()) return
     _uiState.update { it.copy(saveInProgress = true) }
     viewModelScope.launch {
@@ -140,7 +145,7 @@ class TransformPromptViewModel(
         val draft =
           GeneratedNoteDraft(
             jobId = currentJobId,
-            title = generatedTitle,
+            title = title,
             bodyMarkdown = body,
             sources =
               sourceSnapshot.map { source ->
@@ -199,14 +204,15 @@ class TransformPromptViewModel(
     }
   }
 
-  private fun launchGeneration() {
+  private fun launchGeneration(inputs: ExecutionInputs) {
+    execution = inputs
     streamJob =
       viewModelScope.launch {
-        loadAndGenerate()
+        loadAndGenerate(inputs)
       }
   }
 
-  private suspend fun loadAndGenerate() {
+  private suspend fun loadAndGenerate(inputs: ExecutionInputs) {
     val loaded =
       sourceNoteIds.mapNotNull { id -> noteRepository.get(id) }.filter { it.deletedAt == null }
     val kept = loaded.filter { it.bodyMarkdown.isNotBlank() }
@@ -254,7 +260,7 @@ class TransformPromptViewModel(
     jobCreatedAt = job.createdAt
 
     try {
-      generator.generate(SummaryRequest(sources = sourceSnapshot, language = language)).collect { event ->
+      generator.generate(SummaryRequest(sources = sourceSnapshot, language = inputs.language)).collect { event ->
         handleEvent(event)
       }
     } catch (cancelled: CancellationException) {

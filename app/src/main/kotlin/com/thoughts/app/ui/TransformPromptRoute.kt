@@ -16,6 +16,8 @@ import com.thoughts.app.ui.transform.TransformPromptScreen
 @Composable
 fun TransformPromptRoute(
   viewModel: TransformPromptViewModel,
+  language: String,
+  generatedTitle: String,
   onBack: () -> Unit,
   onOpenNote: (Long) -> Unit,
   onOpenAiSetup: () -> Unit,
@@ -34,7 +36,7 @@ fun TransformPromptRoute(
     onDraftChange = viewModel::onDraftChange,
     onStop = viewModel::stop,
     onSave = viewModel::save,
-    onRetry = viewModel::retry,
+    onRetry = { viewModel.retry(language = language, generatedTitle = generatedTitle) },
     onDone = leave,
     onOpenSetup = onOpenAiSetup,
     onOpenNote = onOpenNote,

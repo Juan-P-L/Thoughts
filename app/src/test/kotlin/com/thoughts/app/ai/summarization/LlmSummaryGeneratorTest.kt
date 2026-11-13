@@ -20,6 +20,25 @@ class LlmSummaryGeneratorTest {
   private val generator = LlmSummaryGenerator(engine, metrics)
 
   @Test
+  fun executionLanguageReachesEverySourceMapReduceAndFinalPromptInBothDirections() = runTest {
+    for (language in listOf("en", "es")) {
+      val localEngine = FakeLanguageModelEngine()
+      localEngine.respond = { request, _ ->
+        listOf(if (request.maxOutputTokens == SummaryPrompt.MAP_OUTPUT_TOKENS)
+          "SAME_SOURCE ".repeat(50) else "Same valid result")
+      }
+      val events = LlmSummaryGenerator(localEngine, FakeSummaryMetricsLogger()).generate(
+        SummaryRequest(listOf(SummarySource(1, "Long", "SAME_SOURCE fact. ".repeat(9_000)),
+          SummarySource(2, "Short", "Short supported fact")), language),
+      ).toList()
+      assertEquals(1, events.filterIsInstance<SummaryEvent.Completed>().size)
+      assertTrue(localEngine.requests.any { it.prompt.startsWith("Condense") })
+      assertTrue(localEngine.requests.any { it.maxOutputTokens == SummaryPrompt.MAP_OUTPUT_TOKENS })
+      assertEquals(2, localEngine.requests.count { it.maxOutputTokens == SummaryPrompt.OUTPUT_RESERVE_TOKENS })
+      assertTrue(localEngine.requests.all { it.systemInstruction.contains("Reply in $language") })
+    }
+  }
+  @Test
   fun singleSourcePreservesLiveDeltasAndCompletesExactlyTheStream() = runTest {
     engine.respond = { _, _ -> listOf("Hello", " world") }
     val events = generator.generate(SummaryRequest(listOf(SummarySource(1, "A", "Body")), "en")).toList()

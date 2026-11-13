@@ -10,7 +10,7 @@ Implementation and final acceptance still need the evidence below. These are ris
 
 - Identify the compatible physical acceptance phone and record Android/app/model versions. No Redmi Note 8 Pro requirement or new hard RAM threshold was agreed.
 - Agree on a small Spanish/English set of source notes, expected summary facts, and questions with expected source support, including insufficient-context cases. This replaces the mandatory 20-30-question algorithm comparison; it does not remove hybrid retrieval.
-- Establish why a new execution after a UI-language change can use the prior language. Distinguish existing drafts, retained sessions, Retry, and new sessions; inspect effective locale, source/language snapshots, request prompts, actual generation invocation, and runtime lifecycle before attributing it to caching.
+- Confirm real-model language compliance in final physical acceptance after the retained-Retry language defect fix. The old constructor-language reuse was reproduced with deterministic requests; current action inputs now refresh language/title while running/draft snapshots remain stable. This does not establish a model cache defect.
 - Validate real-model factual fidelity of the implemented v2 source sections on the small bilingual fixture set. Isolation and safe assembly are covered structurally with fakes; no relatedness classifier or unrelated-input rejection is introduced.
 - Verify MediaPipe document/query formatting, the 512-token embedding input limit, float-vector normalization, and initialization without restoring the excluded upload backend.
 - Finish the existing lexical/semantic/hybrid retrieval contracts: bilingual tokenization, title weighting, score normalization, relevance threshold, deduplication, and source mapping. Tune only as needed for the agreed cases; exhaustive parameter/recall studies are later work.
@@ -57,7 +57,7 @@ real semantic QA is unrun and remains in final physical-device MVP acceptance.
 
 ### Language Can Be Retained by Session State
 
-`Navigation.kt` reads the locale into the prompt ViewModel factory; `TransformPromptViewModel` stores a constructor language and reuses it on Retry. This is an investigation lead, not a confirmed root cause. The generator includes language in all prompt stages, and the runtime reuses the loaded model but creates a new conversation per request. Neither reuse nor the cache directory proves a stale-response cache. Each new execution must take the current UI language; running work and existing drafts retain their initial language. Identical valid text alone is not a failure.
+The old parameterless Retry was reproduced reusing the retained ViewModel's constructor language (`en` instead of required `es`). Initial construction and Retry now capture current effective UI language and localized title before asynchronous source loading; Retry receives current route inputs explicitly. Existing running/completed drafts and their save titles remain stable across locale changes/recreation. The generator still includes request language in all prompt stages, and the runtime still reuses the loaded model with fresh per-request conversations. No stale-response cache defect has been established. Real-model Spanish/English compliance remains part of physical acceptance; identical valid text alone is not a failure.
 
 ### Physical-Device Quality and Runtime Coexistence
 
