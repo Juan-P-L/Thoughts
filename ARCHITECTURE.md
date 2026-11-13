@@ -167,7 +167,7 @@ directly.
   `LlmEngine.generate(request): Flow<String>`. `domain/ai/SelectionSummary.kt` holds
   `SummaryRequest`/`SummaryEvent` (`Stage`, `Delta`, `Completed`, `Failed`), `SummaryPhase`,
   `SummaryFailure`, the `SelectionSummaryGenerator` port, and
-  `SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v1"`. Neither file imports Android or an AI runtime.
+  `SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v2"`. Neither file imports Android or an AI runtime.
 - `ai/inference/LiteRtLmEngine` is the only LiteRT-LM import. One application-scoped single-thread
   executor owns the lazily initialized CPU `Engine` and every `Conversation`. A load requires an
   `INSTALLED` LLM row that matches `PinnedModelPack.matchesInstalled`, the absolute file from
@@ -177,15 +177,24 @@ directly.
   cleanup after `cancelProcess()`. Only `model_load_ms` and the model version are logged.
 - `ai/prompting/SummaryPrompt` owns the versioned templates and the conservative character-based
   budget: 2,048 context, 512 output reserve, 200 prompt reserve, 1,100 map input and 160 map output
-  tokens, with whole-note packing and paragraph/sentence segmentation for one oversized note.
-  `ai/summarization/LlmSummaryGenerator` streams a single pass when it fits, otherwise maps note
-  groups (and optionally up to three reduce levels) non-streamed and streams only the final
-  synthesis. A map failure aborts the job; metrics (`first_token_ms`, `elapsed_ms`, `source_count`,
-  `map_steps`) are logged without note text.
+  tokens. Each retained source is processed separately: a short note uses one request;
+  a long note is segmented and mapped/reduced within that note only, up to three reduce levels.
+  Rendered user/system instructions and bounded titles count toward request budgets. Oversized
+  intermediate outputs or a reduction that cannot fit fail the whole job, without omitting parts.
+  Final bodies stream sequentially; there is one Completed event and metrics record overall.
+  Source count counts retained inputs; map_steps counts intermediate requests across all sources.
+- `ai/prompting/SourceSummaryMarkdown` owns ordinal source headings for multi-source output.
+  Display titles are whitespace-normalized, Markdown-escaped and bounded to 160 UTF-16 characters;
+  model prompt titles are bounded to 128. Original source titles remain unchanged in provenance.
+  The incremental body formatter demotes model headings and escapes fence/HTML/setext markers,
+  buffering only a bounded leading prefix and whitespace; no-newline prose still streams live.
+  Completed Markdown equals concatenated normalized deltas. First-token timing starts at actual
+  final-stream model text, never synthetic section headings. Per-request output caps remain;
+  there is no global source-count/output truncation, so latency/output grow with the selection.
 - `feature/transform/TransformPromptViewModel` owns one prompt session. It resolves the preset
   (`SUMMARIZE` only; unknown ids fall back, other presets show `UNSUPPORTED_PRESET`), loads and
   filters active non-blank sources (`EMPTY_SOURCES` otherwise), fails leftover incomplete AI jobs,
-  creates one `SUMMARIZE`/`SELECTION` job (`promptTemplateVersion = "summary-v1"`), and maps stream
+  creates one `SUMMARIZE`/`SELECTION` job (`promptTemplateVersion = "summary-v2"`), and maps stream
   events to `PREPARING`/`SUMMARIZING_PART`/`WRITING_FINAL`/`COMPLETED`/`CANCELLED`/`FAILED`. Deltas
   are buffered and flushed about every 50 ms; completion replaces the buffer with the final Markdown.
   Stop/back/`onCleared` cancel the collection and mark the job `CANCELLED`; nothing is persisted.
@@ -512,12 +521,13 @@ directly.
   single-flight, and cancellation with the real downloader and fakes; `InstalledPackEngineWarmupTest`
   proves Warm/NOT_INSTALLED/STALE_PACK/idempotence; `DataStoreLicenseAcceptanceStoreTest` proves the
   default, accept, reopen, and clear mappings. None opens a socket or loads a model.
-- Summarize suite: `SummaryPromptTest` (8) covers the budget boundaries, whole-note and segmented
-  packing, prompt shapes and language; `LlmSummaryGeneratorTest` (6) covers single-pass streaming,
-  completed metrics, map/reduce order, failure and cancellation with a fake engine;
-  `TransformPromptViewModelTest` (13) covers streaming preview/coalescing, stop clearing the partial
-  and marking `CANCELLED`, edited save, discard, missing/blank sources, unsupported presets and
-  interrupted-job cleanup; `GeneratedNotePersistenceTest` (2, real ObjectBox) proves the transactional
+- Summarize suite: `SummaryPromptTest` covers one-source prompt shapes, rendered budgets,
+  segmentation conservation, language and matching v2 versions. `LlmSummaryGeneratorTest` covers
+  related/unrelated EN/ES fixtures, isolated short/long calls, within-source reduction, live
+  no-newline streaming, exact assembly, retained-source metrics, failure/cancellation and no
+  aggregate truncation. `SourceSummaryMarkdownTest` covers safe deterministic labels, split
+  Markdown prefixes and streaming normalization. `TransformPromptViewModelTest` covers
+  clearing earlier source text after a later failure, alongside existing draft/job behavior; `GeneratedNotePersistenceTest` (2, real ObjectBox) proves the transactional
   AI Result/source/note write, rank order and title snapshots; `AiRepositoryInterruptedJobsTest` proves
   only non-terminal jobs become `FAILED`. None loads a real model.
 - The opt-in `RealSummaryDeviceTest` is the only test that may load the real LLM. It assume-skips

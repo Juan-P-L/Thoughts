@@ -317,13 +317,21 @@
     "depends_on": [
       "summarize-selection"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Prompt/generator tests with deterministic fakes verify source identity through single-pass, map/reduce, and long-input output; changed templates have a new version.",
       "A small agreed Spanish/English fixture set checks related and unrelated selections against expected source facts and per-source sections.",
       "The completed Markdown stays editable and saving preserves provenance for each retained source; existing missing/deleted/blank-source rules remain."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-13 self-verification on base64c32e87f28403dc25ed86f4fd712ec048a6811c plus this feature working tree. Canonical app/src fingerprint: 291files, SHA256 b2682ef7e3f82805e6838f63e46062fc8692938c8ce1c457d13f5283020311d2; exact ordinal/slash-normalized manifest algorithm in docs/specs/summary-source-sections.md.",
+      "Startup timeout600 ./init.sh passed18s44tasks; log /tmp/source-sections-baseline.log. Final ANDROID_SERIAL=emulator-5554 timeout600 bash scripts/gw.sh :app:testDebugUnitTest :app:testDebugScreenshotTestDefaultTestSuite :app:lintDebug :app:connectedDebugAndroidTest passed2m46s115tasks; log /tmp/source-sections-verified.log.",
+      "Raw app/build/test-results/testDebugUnitTest/TEST-*.xml: 40suites279tests0failures0errors1intentional RealModelPackDownload skip. Generator12, prompt7, Markdown5 and prompt ViewModel14 tests cover EN/ES related/unrelated source isolation, within-source long reductions, budgets, streaming, cancellation, later-source failure and prompt-v2 equality. GeneratedNotePersistenceTest2 uses real ObjectBox and verifies exact sectioned Markdown and original provenance titles.",
+      "Raw app/build/outputs/androidTest-results/connected/debug/TEST-Thoughts_Test(AVD) - 17.xml:37tests0failures0errors1intentional opt-in RealSummaryDevice skip on discovered emulator-5554 Android17/API37. TransformSelectionTest10 covers sectioned edited save/provenance, discard, Stop/recreation; AppNavigationTest9 also passes. Initial final run exposed only a stale note-count assertion1 after fixture expanded to2; corrected then complete required suite rerun passed.",
+      "Screenshot references regenerated; final app/build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results/TEST-*.xml:38pass, all diffPercent0.0. Completed/light, dark and320dp1.3x previews visually inspected. app/build/reports/lint-results-debug.xml:0errors4pre-existing warnings (ModifierParameter, DataExtractionRules, ObsoleteSdkInt, UsableSpace).",
+      "Real-model semantic QA UNRUN: discovered emulator model directory empty, no model provisioning performed. Bilingual fixtures prove structural isolation/wiring with expected facts, not model fidelity. Spanish/English factual review on compatible physical hardware remains mvp-offline-acceptance. No locale-capture, runtime/model/dependency/schema/permission changes; independent validation still pending.",
+      "2026-11-13 (independent Codex validator): ACCEPT, 7/7 checklist items pass, no blocking findings. Reproduced canonical source hash (291 files), inspected source-isolated generation and bounded streaming/reduction, raw JVM 279 tests / 0 failures / 1 skip, 38 screenshots / 0 failures, connected 37 tests / 0 failures / 1 opt-in real-model skip, lint 0 errors / 4 existing warnings, provenance and visuals. Real semantic model QA explicitly UNRUN; final physical gate retained. Record: docs/validations/summary-source-sections.md."
+    ],
     "notes": "Added from the agreed 2026-11-12 discovery. This extends the accepted summarize-selection baseline without resetting its acceptance or evidence. No topic classifier or common-topic requirement; no change to the draft-until-saved contract. See docs/domain-model.md and docs/technical-discovery.md."
   },
   {

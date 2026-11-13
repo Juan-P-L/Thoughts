@@ -11,7 +11,7 @@ Implementation and final acceptance still need the evidence below. These are ris
 - Identify the compatible physical acceptance phone and record Android/app/model versions. No Redmi Note 8 Pro requirement or new hard RAM threshold was agreed.
 - Agree on a small Spanish/English set of source notes, expected summary facts, and questions with expected source support, including insufficient-context cases. This replaces the mandatory 20-30-question algorithm comparison; it does not remove hybrid retrieval.
 - Establish why a new execution after a UI-language change can use the prior language. Distinguish existing drafts, retained sessions, Retry, and new sessions; inspect effective locale, source/language snapshots, request prompts, actual generation invocation, and runtime lifecycle before attributing it to caching.
-- Preserve separate source sections through short and long multi-note summaries. Related and unrelated notes use the same format; no topic classification or rejection for unrelatedness is required.
+- Validate real-model factual fidelity of the implemented v2 source sections on the small bilingual fixture set. Isolation and safe assembly are covered structurally with fakes; no relatedness classifier or unrelated-input rejection is introduced.
 - Verify MediaPipe document/query formatting, the 512-token embedding input limit, float-vector normalization, and initialization without restoring the excluded upload backend.
 - Finish the existing lexical/semantic/hybrid retrieval contracts: bilingual tokenization, title weighting, score normalization, relevance threshold, deduplication, and source mapping. Tune only as needed for the agreed cases; exhaustive parameter/recall studies are later work.
 - Keep the previously defined recovery contract for interrupted indexing, imports, model/index version changes, storage failures, and explicit resumable reindex. The proposed manual-only reduction was not adopted.
@@ -45,7 +45,15 @@ Implementation and final acceptance still need the evidence below. These are ris
 
 ### Summary Fidelity and Source Separation
 
-The accepted `summary-v1` prompts request a combined final summary and do not guarantee a section per source. Map-reduce can lose detail or source identity, especially for unrelated notes. The revised contract requires source sections for every multi-note selection, without inventing relationships or refusing unrelated input. Keep bounded context/output, versioned prompts, fatal handling of map failures, draft review, and provenance. Validate related, unrelated, and long-input cases against expected source facts.
+The source-isolated `summary-v2` implementation preserves source identity structurally:
+each model request uses one note or its own partials, and application code owns ordered headings.
+This prevents cross-source prompt/reducer mixing but does not prove the model preserves every fact
+or never hallucinates within a source. Compression can still lose detail. Per-source requests
+increase latency and aggregate output with selection size; existing streaming/Stop and per-request
+limits remain, without truncating later sources. A bounded reduction that cannot fit fails the
+whole job. The small EN/ES fixture helper records expected facts and forbidden attribution for
+related/unrelated and long-input cases. No model was provisioned on the available emulator;
+real semantic QA is unrun and remains in final physical-device MVP acceptance.
 
 ### Language Can Be Retained by Session State
 

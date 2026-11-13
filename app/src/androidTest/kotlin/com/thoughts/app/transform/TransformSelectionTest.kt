@@ -234,19 +234,58 @@ class TransformSelectionTest {
   }
 
   @Test
+  fun sectionedSummaryEditsAndSavesEverySourceInOrder() {
+    val first = seedNote("Travel", 3_000)
+    val second = seedNote("Garden", 2_000)
+    openAllSummaries(2)
+    val expected =
+      "## 1. Travel\n\n- Deterministic device-test source 1.\n\n" +
+        "## 2. Garden\n\n- Deterministic device-test source 2."
+    waitForSummaryComplete(expected)
+    val edited = expected + "\n\nReviewed."
+    composeTestRule.onNodeWithTag("summary_preview").performTextReplacement(edited)
+    composeTestRule.onNodeWithTag("summary_save").performClick()
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag("summary_saved").fetchSemanticsNodes().isNotEmpty()
+    }
+    runBlocking {
+      val generated = notesRepository().listActive().single { it.origin == NoteOrigin.AI }
+      assertEquals(edited, generated.bodyMarkdown)
+      val sources = summaryAiRepository().sourcesForResult(generated.aiResultId!!)
+      assertEquals(listOf(first.id, second.id), sources.map { it.noteId })
+      assertEquals(listOf("Travel", "Garden"), sources.map { it.noteTitleSnapshot })
+    }
+  }
+
+  private fun openAllSummaries(count: Int) {
+    seedInstalledLlmPack()
+    openTransform()
+    waitForRows(count)
+    composeTestRule.onNodeWithTag("transform_select_all").performClick()
+    waitForActionEnabled(count)
+    composeTestRule.onNodeWithTag("transform_action").performClick()
+    waitForPrompt()
+  }
+
+  @Test
   fun discardCompletedSummaryLeavesLibraryUnchanged() {
     seedNote("Discard source", 2_000)
-    openSummary("Discard source")
-    waitForSummaryComplete()
+    seedNote("Other source", 1_000)
+    openAllSummaries(2)
+    waitForSummaryComplete(
+      "## 1. Discard source\n\n- Deterministic device-test source 1.\n\n" +
+        "## 2. Other source\n\n- Deterministic device-test source 2.",
+    )
     composeTestRule.onNodeWithTag("summary_discard").performClick()
     composeTestRule.onNodeWithTag("transform_screen").assertIsDisplayed()
-    runBlocking { assertEquals(1, notesRepository().listActive().size) }
+    runBlocking { assertEquals(2, notesRepository().listActive().size) }
   }
 
   @Test
   fun stopStreamingSummaryAndRecreateKeepsFakeIsolation() {
     seedNote("Slow summary", 2_000)
-    openSummary("Slow summary")
+    seedNote("Other source", 1_000)
+    openAllSummaries(2)
     composeTestRule.waitUntil(5_000) {
       composeTestRule.onAllNodesWithTag("summary_preview").fetchSemanticsNodes().isNotEmpty()
     }
@@ -256,7 +295,7 @@ class TransformSelectionTest {
     composeTestRule.onNodeWithTag("summary_retry").assertIsDisplayed()
     composeTestRule.onNodeWithTag("summary_save").assertDoesNotExist()
     composeTestRule.onNodeWithTag("summary_discard").performClick()
-    runBlocking { assertEquals(1, notesRepository().listActive().size) }
+    runBlocking { assertEquals(2, notesRepository().listActive().size) }
   }
 
   private fun openSummary(title: String) {
@@ -269,11 +308,11 @@ class TransformSelectionTest {
     waitForPrompt()
   }
 
-  private fun waitForSummaryComplete() {
+  private fun waitForSummaryComplete(expected: String = TEST_SUMMARY_MARKDOWN) {
     composeTestRule.waitUntil(5_000) {
       composeTestRule.onAllNodesWithTag("summary_save").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("summary_preview").assertTextContains(TEST_SUMMARY_MARKDOWN)
+    composeTestRule.onNodeWithTag("summary_preview").assertTextContains(expected)
   }
 
   private fun assertNoDeferredControls() {

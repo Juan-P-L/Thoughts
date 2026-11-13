@@ -3,6 +3,8 @@ package com.thoughts.app.ai.summarization
 import android.util.Log
 import com.thoughts.app.ai.prompting.PromptNote
 import com.thoughts.app.ai.prompting.SummaryPrompt
+import com.thoughts.app.ai.prompting.SourceSummaryMarkdown
+import com.thoughts.app.ai.prompting.SummaryBodyStream
 import com.thoughts.app.domain.ai.SelectionSummaryGenerator
 import com.thoughts.app.domain.ai.SummaryEvent
 import com.thoughts.app.domain.ai.SummaryFailure
@@ -15,6 +17,8 @@ import com.thoughts.app.domain.inference.LlmUnavailableException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
@@ -45,13 +49,10 @@ class AndroidSummaryMetricsLogger @Inject constructor() : SummaryMetricsLogger {
 }
 
 /**
- * Single-pass or map-reduce summarizer.
- *
- * Short selections stream one prompt. Long selections are packed into whole-note map groups (an
- * oversized note is split into paragraph/sentence segments), each group is summarized without
- * streaming, partial summaries are reduced while they still exceed the input budget (bounded to
- * [SummaryPrompt.MAX_MAP_LEVELS]), and only the final synthesis is streamed. A map failure aborts
- * with [SummaryFailure.GENERATION_FAILED]; no partial result is completed.
+ * Sequential source-isolated summarization. A request never contains distinct source notes.
+ * Oversized sources are mapped/reduced within themselves; only each final body is streamed.
+ * App-owned headings preserve ordered identity, including unrelated sources. Any later-source
+ * failure aborts the whole result through the existing failure event (the UI clears its draft).
  */
 @Singleton
 class LlmSummaryGenerator
@@ -64,54 +65,88 @@ constructor(
   override fun generate(request: SummaryRequest): Flow<SummaryEvent> = flow {
     val startedAt = System.nanoTime()
     emit(SummaryEvent.Stage(SummaryPhase.PREPARING))
-
-    val notes = request.sources.mapNotNull { it.toPromptNote() }
-    if (notes.isEmpty()) {
+    val sources = request.sources.filter { it.bodyMarkdown.isNotBlank() }
+    if (sources.isEmpty()) {
       emit(SummaryEvent.Failed(SummaryFailure.NO_CONTENT))
       return@flow
     }
-
+    var mapSteps = 0
+    var firstTokenMillis = -1L
+    val result = StringBuilder()
     try {
-      if (SummaryPrompt.fitsSinglePass(notes)) {
-        emit(SummaryEvent.Stage(SummaryPhase.WRITING_FINAL))
-        val final = streamFinal(startedAt, request, SummaryPrompt.singlePassPrompt(notes, request.language))
-        complete(startedAt, request.sources.size, mapSteps = 0, final = final)
-        return@flow
-      }
-
-      val groups = groupNotes(notes)
-      val summaries = mutableListOf<String>()
-      var mapSteps = 0
-      groups.forEachIndexed { index, group ->
-        emit(SummaryEvent.Stage(SummaryPhase.SUMMARIZING_PART, index + 1, groups.size))
-        val prompt = SummaryPrompt.mapPrompt(group, request.language)
-        summaries += collectText(
-          request.copyPrompt(prompt, SummaryPrompt.MAP_OUTPUT_TOKENS),
-        )
-        mapSteps++
-      }
-
-      var reduceLevel = 0
-      var current: List<String> = summaries
-      while (
-        SummaryPrompt.estimateNotesTokens(current.map { PromptNote("Part", it) }) >
-          SummaryPrompt.SINGLE_PASS_INPUT_TOKENS && reduceLevel < SummaryPrompt.MAX_MAP_LEVELS
-      ) {
-        val reduceGroups = groupSummaries(current)
-        if (reduceGroups.size >= current.size) break
-        current =
-          reduceGroups.map { group ->
-            val prompt = SummaryPrompt.reducePrompt(group, request.language)
-            val reduced = collectText(request.copyPrompt(prompt, SummaryPrompt.MAP_OUTPUT_TOKENS))
-            mapSteps++
-            reduced
+      val sectioned = sources.size > 1
+      for ((sourceIndex, source) in sources.withIndex()) {
+        currentCoroutineContext().ensureActive()
+        val note = PromptNote(source.title, source.bodyMarkdown)
+        val singlePrompt = SummaryPrompt.singlePassPrompt(listOf(note), request.language)
+        val finalPrompt =
+          if (SummaryPrompt.fitsSinglePass(listOf(note)) &&
+            SummaryPrompt.fitsRequest(singlePrompt, request.language, SummaryPrompt.OUTPUT_RESERVE_TOKENS)
+          ) {
+            singlePrompt
+          } else {
+            val bodyBudget = SummaryPrompt.mapBodyBudget(note.title, request.language)
+            check(bodyBudget > 0) { "No source input budget remains" }
+            val segments = SummaryPrompt.segmentBody(note.bodyMarkdown, bodyBudget)
+            var partials = buildList {
+              for ((index, segment) in segments.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                emit(SummaryEvent.Stage(SummaryPhase.SUMMARIZING_PART, index + 1, segments.size))
+                val prompt = SummaryPrompt.mapPrompt(listOf(PromptNote(note.title, segment)), request.language)
+                add(collectText(budgetedRequest(request, prompt, SummaryPrompt.MAP_OUTPUT_TOKENS)))
+                mapSteps++
+              }
+            }
+            var level = 0
+            while (!SummaryPrompt.fitsRequest(
+                SummaryPrompt.synthesisPrompt(partials, request.language),
+                request.language,
+                SummaryPrompt.OUTPUT_RESERVE_TOKENS,
+              )
+            ) {
+              check(level++ < SummaryPrompt.MAX_MAP_LEVELS) { "Source reduction budget exhausted" }
+              val groups = groupSummaries(partials, request.language)
+              check(groups.size < partials.size) { "Source reduction cannot make bounded progress" }
+              partials = buildList {
+                for (group in groups) {
+                  currentCoroutineContext().ensureActive()
+                  val prompt = SummaryPrompt.reducePrompt(group, request.language)
+                  add(collectText(budgetedRequest(request, prompt, SummaryPrompt.MAP_OUTPUT_TOKENS)))
+                  mapSteps++
+                }
+              }
+            }
+            SummaryPrompt.synthesisPrompt(partials, request.language)
           }
-        reduceLevel++
-      }
 
-      emit(SummaryEvent.Stage(SummaryPhase.WRITING_FINAL))
-      val final = streamFinal(startedAt, request, SummaryPrompt.synthesisPrompt(current, request.language))
-      complete(startedAt, request.sources.size, mapSteps, final)
+        emit(SummaryEvent.Stage(SummaryPhase.WRITING_FINAL))
+        val heading = if (sectioned) {
+          (if (result.isNotEmpty()) "\n\n" else "") +
+            SourceSummaryMarkdown.heading(sourceIndex + 1, source.title, request.language) + "\n\n"
+        } else ""
+        val formatter = SummaryBodyStream(heading, sectioned) { text ->
+          result.append(text)
+          emit(SummaryEvent.Delta(text))
+        }
+        var rawChars = 0
+        engine.generate(budgetedRequest(request, finalPrompt, SummaryPrompt.OUTPUT_RESERVE_TOKENS))
+          .collect { delta ->
+            if (delta.isEmpty()) return@collect
+            if (firstTokenMillis < 0 && delta.isNotBlank()) {
+              firstTokenMillis = (System.nanoTime() - startedAt) / 1_000_000
+            }
+            rawChars += delta.length
+            check(rawChars <= SummaryPrompt.maxCharsForTokens(SummaryPrompt.OUTPUT_RESERVE_TOKENS)) {
+              "Source output exceeded its request budget"
+            }
+            formatter.push(delta)
+          }
+        formatter.finish()
+      }
+      currentCoroutineContext().ensureActive()
+      val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
+      metrics.recordSummary(firstTokenMillis, elapsedMillis, sources.size, mapSteps)
+      emit(SummaryEvent.Completed(result.toString(), firstTokenMillis, elapsedMillis))
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (_: LlmUnavailableException) {
@@ -121,116 +156,56 @@ constructor(
     }
   }
 
-  private suspend fun kotlinx.coroutines.flow.FlowCollector<SummaryEvent>.streamFinal(
-    generationStart: Long,
-    request: SummaryRequest,
+  private fun budgetedRequest(
+    summary: SummaryRequest,
     prompt: String,
-  ): FinalStream {
-    val builder = StringBuilder()
-    var firstTokenMillis = -1L
-    engine
-      .generate(
-        LanguageModelRequest(
-          systemInstruction = SummaryPrompt.systemInstruction(request.language),
-          prompt = prompt,
-          maxOutputTokens = SummaryPrompt.OUTPUT_RESERVE_TOKENS,
-        ),
-      )
-      .collect { delta ->
-        if (delta.isEmpty()) return@collect
-        if (firstTokenMillis < 0) {
-          firstTokenMillis = (System.nanoTime() - generationStart) / 1_000_000
-        }
-        builder.append(delta)
-        emit(SummaryEvent.Delta(delta))
+    outputTokens: Int,
+  ): LanguageModelRequest {
+    check(SummaryPrompt.fitsRequest(prompt, summary.language, outputTokens)) {
+      "Rendered request exceeds the context budget"
+    }
+    if (outputTokens == SummaryPrompt.MAP_OUTPUT_TOKENS) {
+      check(SummaryPrompt.fitsIntermediate(prompt, summary.language)) {
+        "Rendered intermediate request exceeds its input budget"
       }
-    val markdown = builder.toString().trim()
-    if (markdown.isEmpty()) throw EmptyGenerationException()
-    return FinalStream(markdown, firstTokenMillis)
-  }
-
-  private suspend fun kotlinx.coroutines.flow.FlowCollector<SummaryEvent>.complete(
-    generationStart: Long,
-    sourceCount: Int,
-    mapSteps: Int,
-    final: FinalStream,
-  ) {
-    val elapsedMillis = (System.nanoTime() - generationStart) / 1_000_000
-    metrics.recordSummary(final.firstTokenMillis, elapsedMillis, sourceCount, mapSteps)
-    emit(SummaryEvent.Completed(final.markdown, final.firstTokenMillis, elapsedMillis))
+    }
+    return LanguageModelRequest(
+      systemInstruction = SummaryPrompt.systemInstruction(summary.language),
+      prompt = prompt,
+      maxOutputTokens = outputTokens,
+    )
   }
 
   private suspend fun collectText(request: LanguageModelRequest): String {
     val builder = StringBuilder()
-    engine.generate(request).collect { builder.append(it) }
-    val text = builder.toString().trim()
-    if (text.isEmpty()) throw EmptyGenerationException()
-    return text
-  }
-
-  private fun groupNotes(notes: List<PromptNote>): List<List<PromptNote>> {
-    val units =
-      notes.flatMap { note ->
-        if (SummaryPrompt.estimateNoteTokens(note) <= SummaryPrompt.MAP_INPUT_TOKENS) {
-          listOf(note)
-        } else {
-          val titleTokens =
-            SummaryPrompt.NOTE_OVERHEAD_TOKENS + SummaryPrompt.estimateTokens(note.title)
-          val bodyBudget = (SummaryPrompt.MAP_INPUT_TOKENS - titleTokens).coerceAtLeast(64)
-          SummaryPrompt.segmentBody(note.bodyMarkdown, bodyBudget).mapIndexed { index, segment ->
-            PromptNote("${note.title} (part ${index + 1})", segment)
-          }
-        }
+    engine.generate(request).collect { delta ->
+      builder.append(delta)
+      check(builder.length <= SummaryPrompt.maxCharsForTokens(request.maxOutputTokens)) {
+        "Intermediate output exceeded its request budget"
       }
-
-    val groups = mutableListOf<List<PromptNote>>()
-    var current = mutableListOf<PromptNote>()
-    for (unit in units) {
-      if (
-        current.isNotEmpty() &&
-          SummaryPrompt.estimateNotesTokens(current + unit) > SummaryPrompt.MAP_INPUT_TOKENS
-      ) {
-        groups.add(current)
-        current = mutableListOf()
-      }
-      current.add(unit)
     }
-    if (current.isNotEmpty()) groups.add(current)
-    return groups.ifEmpty { listOf(notes) }
+    return builder.toString().trim().also {
+      check(it.isNotEmpty()) { "The model returned an empty result" }
+    }
   }
 
-  private fun groupSummaries(summaries: List<String>): List<List<String>> {
+  /** Greedy, rendered-prompt bounded grouping of partials from ONE source only. */
+  private fun groupSummaries(partials: List<String>, language: String): List<List<String>> {
     val groups = mutableListOf<List<String>>()
     var current = mutableListOf<String>()
-    var currentTokens = 0
-    for (summary in summaries) {
-      val tokens = SummaryPrompt.NOTE_OVERHEAD_TOKENS + SummaryPrompt.estimateTokens(summary)
-      if (current.isNotEmpty() && currentTokens + tokens > SummaryPrompt.MAP_INPUT_TOKENS) {
+    for (partial in partials) {
+      val candidate = current + partial
+      if (!SummaryPrompt.fitsIntermediate(SummaryPrompt.reducePrompt(candidate, language), language)) {
+        check(current.isNotEmpty()) { "A source partial cannot fit a reduce request" }
         groups.add(current)
         current = mutableListOf()
-        currentTokens = 0
       }
-      current.add(summary)
-      currentTokens += tokens
+      check(SummaryPrompt.fitsIntermediate(SummaryPrompt.reducePrompt(listOf(partial), language), language)) {
+        "A source partial cannot fit a reduce request"
+      }
+      current.add(partial)
     }
     if (current.isNotEmpty()) groups.add(current)
     return groups
   }
-
-  private fun SummaryRequest.copyPrompt(prompt: String, maxOutputTokens: Int) =
-    LanguageModelRequest(
-      systemInstruction = SummaryPrompt.systemInstruction(language),
-      prompt = prompt,
-      maxOutputTokens = maxOutputTokens,
-    )
-
-  private fun SummarySource.toPromptNote(): PromptNote? {
-    if (bodyMarkdown.isBlank()) return null
-    val safeTitle = title.trim().ifBlank { "Untitled note" }
-    return PromptNote(safeTitle, bodyMarkdown)
-  }
-
-  private data class FinalStream(val markdown: String, val firstTokenMillis: Long)
-
-  private class EmptyGenerationException : Exception("The model returned an empty result")
 }

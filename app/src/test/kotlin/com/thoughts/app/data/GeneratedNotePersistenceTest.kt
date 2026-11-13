@@ -31,7 +31,7 @@ class GeneratedNotePersistenceTest : ObjectBoxTestBase() {
 
   @Test
   fun saveCreatesOneResultRankOrderedSourcesAndAnActiveAiNote() = runTest {
-    val first = noteRepository().create(note(title = "Alpha", bodyMarkdown = "Alpha body"))
+    val first = noteRepository().create(note(title = "# Alpha\n[detail]", bodyMarkdown = "Alpha body"))
     val second = noteRepository().create(note(title = "Beta", bodyMarkdown = "Beta body"))
     val job =
       aiRepository().createJob(
@@ -40,7 +40,7 @@ class GeneratedNotePersistenceTest : ObjectBoxTestBase() {
           scope = AiScope.SELECTION,
           sourceNoteIds = listOf(second.id, first.id),
           presetId = "summarize",
-          promptTemplateVersion = "summary-v1",
+          promptTemplateVersion = "summary-v2",
           createdAt = 4_000,
           state = AiJobState.COMPLETED,
         ),
@@ -51,18 +51,18 @@ class GeneratedNotePersistenceTest : ObjectBoxTestBase() {
         GeneratedNoteDraft(
           jobId = job.id,
           title = "Summary of 2 notes",
-          bodyMarkdown = "# Summary\n\nKey points",
+          bodyMarkdown = "## 1. Beta\n\n- 29\n\n## 2. \\# Alpha \\[detail\\]\n\n- 17",
           sources =
             listOf(
               AiSourceDraft(second.id, "Beta", "  Beta\n\nbody  "),
-              AiSourceDraft(first.id, "Alpha", "x".repeat(260)),
+              AiSourceDraft(first.id, first.title, "x".repeat(260)),
             ),
           createdAt = 5_000,
         ),
       )
 
     assertEquals("Summary of 2 notes", saved.title)
-    assertEquals("# Summary\n\nKey points", saved.bodyMarkdown)
+    assertEquals("## 1. Beta\n\n- 29\n\n## 2. \\# Alpha \\[detail\\]\n\n- 17", saved.bodyMarkdown)
     assertEquals(NoteOrigin.AI, saved.origin)
     assertEquals(IndexState.STALE, saved.indexState)
     assertNull(saved.deletedAt)
@@ -75,14 +75,14 @@ class GeneratedNotePersistenceTest : ObjectBoxTestBase() {
 
     val result = aiRepository().resultForJob(job.id)
     assertNotNull(result)
-    assertEquals("# Summary\n\nKey points", result!!.contentMarkdown)
+    assertEquals("## 1. Beta\n\n- 29\n\n## 2. \\# Alpha \\[detail\\]\n\n- 17", result!!.contentMarkdown)
     assertEquals(saved.id, result.savedNoteId)
     assertEquals(5_000L, result.completedAt)
 
     val sources = aiRepository().sourcesForResult(result.id)
     assertEquals(listOf(0, 1), sources.map { it.rank })
     assertEquals(listOf(second.id, first.id), sources.map { it.noteId })
-    assertEquals(listOf("Beta", "Alpha"), sources.map { it.noteTitleSnapshot })
+    assertEquals(listOf("Beta", "# Alpha\n[detail]"), sources.map { it.noteTitleSnapshot })
     assertTrue(sources.all { it.chunkId == null })
     assertEquals("Beta body", sources[0].excerpt)
     assertEquals(200, sources[1].excerpt.length)

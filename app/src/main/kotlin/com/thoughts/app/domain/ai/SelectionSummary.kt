@@ -3,7 +3,7 @@ package com.thoughts.app.domain.ai
 import kotlinx.coroutines.flow.Flow
 
 /** Version stamped on every AI job and result produced by the summary prompt templates. */
-const val SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v1"
+const val SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v2"
 
 /** One note snapshot handed to the generator. Blank bodies are filtered before generation. */
 data class SummarySource(
