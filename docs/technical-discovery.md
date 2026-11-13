@@ -235,14 +235,18 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - System instruction: answer in the UI language, use only the supplied notes, do not invent facts, and say when the notes do not contain enough information.
 - Ask AI: include note titles and IDs in the context so sources can be mapped back. Sources are hidden by default and expandable.
-- Revised summary contract: every multi-note selection produces separate sections per source, including related notes. Do not reject a selection for having unrelated topics or invent links between notes. Preserve source identity through intermediate long-input summaries and final output; this is not yet guaranteed by `summary-v1`.
-- Summarize as built: `SummaryPrompt` is the single versioned template object
-  (`SUMMARY_PROMPT_TEMPLATE_VERSION = "summary-v1"`). Its system instruction is
-  "You summarize user notes. Use only the supplied notes. Do not invent facts. Reply in <language>.
-  Return Markdown with no preamble." User prompts number each note title and body deterministically.
-  Long selections are packed into whole-note map groups (an oversized note becomes paragraph/sentence
-  segments), partial summaries are reduced up to three levels, and only the final synthesis streams.
-  A map failure aborts the job; no note is dropped silently from provenance.
+- Revised summary contract: every multi-note selection produces separate sections per source, including related notes. Do not reject a selection for having unrelated topics or invent links between notes. Preserve source identity through intermediate long-input summaries and final output. The v2 generator now enforces source isolation and application-owned labels.
+- Summarize as built: `SummaryPrompt` and the domain version constant are both
+  `summary-v2`. Each short source gets a separate request; long sources are segmented,
+  mapped and reduced only within themselves. There is no cross-source synthesis or topic gate.
+  App-owned ordinal headings normalize/escape titles (160-character display limit); prompt titles
+  are bounded to 128 characters. Original titles remain in source snapshots/provenance.
+  Final bodies stream with bounded prefix classification: ordinary no-newline prose is emitted
+  without waiting for the whole line. Model headings/fences/HTML/setext markers cannot impersonate
+  or hide source-level sections. Completed output exactly matches normalized deltas.
+  A failed later source aborts the job and clears the UI draft; intermediate overflow or reduction
+  exhaustion fails explicitly rather than sending oversized input or dropping partials.
+  Metrics record one overall successful result; first-token timing excludes synthetic labels.
 - Generated Note: keep the accepted summary save contract and the planned Ask AI answer save flow with provenance. The separate free-form Generate note action is deferred.
 - Keep prompts in code as versioned templates; snapshot the template version in each AI Job for debugging.
 
@@ -257,13 +261,15 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ### Context Budget
 
 - Start with a 2,048-token context budget for the 529 MB Gemma 3 1B INT4 QAT build. Reserve space for the system prompt, context, and output.
-- Summarize as built: 512 output reserve, 200 prompt reserve, so a single pass allows 1,336 input
-  tokens; map groups cap at 1,100 input tokens with 160 output tokens. The estimator is
-  `ceil(chars / 4)` plus 12 tokens per note. Constants live in `SummaryPrompt` and are covered by JVM
-  tests; bump the template version if they change.
+- Summarize retains 512 output reserve, 200 prompt reserve, 1,336 estimated single-note
+  input tokens, and 1,100/160 intermediate input/output limits. The estimator is `ceil(chars / 4)`;
+  request guards include rendered system/user instructions and output reserve. Segmentation
+  budgets subtract bounded title/instruction cost. Every intermediate output is bounded.
+  Reduction is limited to three levels; a final request that still cannot fit fails explicitly.
+  Constants/version equality and actual request bounds are covered by JVM tests.
 - Retrieve 5-8 chunks to fit the 2k budget. If a 4,096-token variant is selected, re-benchmark memory and latency before increasing the context.
 - Estimate tokens with a simple character/word heuristic during the MVP; replace it with the model tokenizer only if quality or truncation issues appear.
-- Cap output length per action (for example, 400-600 tokens for summaries, 300-500 for answers) to keep latency predictable. The summarize adapter uses the 512-token reserve as its cap.
+- Cap output length per action (for example, 400-600 tokens for summaries, 300-500 for answers) to keep latency predictable. Summarize uses the 512-token reserve per source request, not as a global cap that truncates later sources. Total latency/output grow with retained source count; Stop remains available.
 
 ## Data and Storage
 

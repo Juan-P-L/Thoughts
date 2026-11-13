@@ -156,7 +156,7 @@ fun SummaryPromptStreamingPreview() {
     state =
       promptState(
         phase = TransformPromptPhase.WRITING_FINAL,
-        draft = "## Weekend plan\n\n- Book a train to the coast",
+        draft = "## 1. Groceries\n\n- Buy milk, eggs and coffee.",
       ),
   )
 }
@@ -299,7 +299,8 @@ private fun promptState(
   )
 
 private const val SUMMARY_TEXT =
-  "## Weekly summary\n\n- Two notes mention the market trip\n- Finish the draft by Friday"
+  "## 1. Groceries\n\n- Buy milk, eggs and coffee.\n\n" +
+    "## 2. Weekend ideas\n\n- Take the train to the coast and bring the camera."
 
 @Composable
 private fun TransformPreview(darkTheme: Boolean, state: TransformSelectionUiState) {

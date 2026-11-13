@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.thoughts.app.ThoughtsApp
+import com.thoughts.app.ai.prompting.SourceSummaryMarkdown
 import com.thoughts.app.domain.ai.SelectionSummaryGenerator
 import com.thoughts.app.domain.ai.SummaryEvent
 import com.thoughts.app.domain.ai.SummaryPhase
@@ -28,9 +29,15 @@ class SummaryTestActivity : ComponentActivity() {
 
 private class DeviceSummaryGenerator : SelectionSummaryGenerator {
   override fun generate(request: SummaryRequest) = flow {
+    val markdown = if (request.sources.size == 1) TEST_SUMMARY_MARKDOWN else {
+      request.sources.mapIndexed { index, source ->
+        SourceSummaryMarkdown.heading(index + 1, source.title, request.language) +
+          "\n\n- Deterministic device-test source " + (index + 1) + "."
+      }.joinToString("\n\n")
+    }
     emit(SummaryEvent.Stage(SummaryPhase.WRITING_FINAL))
-    emit(SummaryEvent.Delta(TEST_SUMMARY_MARKDOWN))
+    emit(SummaryEvent.Delta(markdown))
     if (request.sources.any { it.title == "Slow summary" }) awaitCancellation()
-    emit(SummaryEvent.Completed(TEST_SUMMARY_MARKDOWN, firstTokenMillis = 0, elapsedMillis = 0))
+    emit(SummaryEvent.Completed(markdown, firstTokenMillis = 0, elapsedMillis = 0))
   }
 }

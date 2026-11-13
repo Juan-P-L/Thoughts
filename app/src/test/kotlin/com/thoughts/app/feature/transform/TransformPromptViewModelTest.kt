@@ -254,7 +254,7 @@ class TransformPromptViewModelTest {
     val job = ai.createdJobs.single()
     assertEquals(listOf(1L, 2L), job.sourceNoteIds)
     assertEquals("summarize", job.presetId)
-    assertEquals("summary-v1", job.promptTemplateVersion)
+    assertEquals("summary-v2", job.promptTemplateVersion)
     assertEquals("gemma3-1b-it-int4", job.llmModelVersion)
     assertEquals(AiJobState.GENERATING, job.state)
   }
@@ -289,5 +289,28 @@ class TransformPromptViewModelTest {
 
     assertEquals("", viewModel.uiState.value.draftMarkdown)
     assertNull(viewModel.uiState.value.savedNoteId)
+  }
+
+  @Test
+  fun laterSourceFailureClearsEarlierSectionAndCannotSavePartialResult() = runTest {
+    seed(note(1, "Alpha", "Alpha body"), note(2, "Beta", "Beta body"))
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    generator.send(SummaryEvent.Stage(SummaryPhase.WRITING_FINAL))
+    generator.send(SummaryEvent.Delta("## 1. Alpha\n\n- Supported fact"))
+    runCurrent()
+    advanceTimeBy(50)
+    runCurrent()
+    assertTrue(viewModel.uiState.value.draftMarkdown.isNotBlank())
+
+    generator.send(SummaryEvent.Failed(SummaryFailure.GENERATION_FAILED))
+    advanceUntilIdle()
+    assertEquals(TransformPromptPhase.FAILED, viewModel.uiState.value.phase)
+    assertEquals("", viewModel.uiState.value.draftMarkdown)
+    assertFalse(viewModel.uiState.value.canSave)
+    assertEquals(AiJobState.FAILED, ai.updatedJobs.last().state)
+    viewModel.save()
+    advanceUntilIdle()
+    assertTrue(generatedNotes.drafts.isEmpty())
   }
 }
