@@ -342,14 +342,14 @@
     "depends_on": [
       "summarize-selection"
     ],
-    "status": "not_started",
+    "status": "blocked",
     "verification": [
       "Trace effective locale, retained entry/ViewModel state, source/language snapshots, actual request prompts, generation invocation, and runtime lifecycle before assigning a root cause.",
       "Deterministic tests capture the language sent to generation for new sessions and Retry after EN-to-ES and ES-to-EN changes, while in-flight requests and existing drafts retain their initial language.",
       "Real-model quality review on the small bilingual set checks the requested language. Identical valid output alone is not a failed assertion; default tests remain model-free."
     ],
-    "evidence": [],
-    "notes": "Added from the agreed 2026-11-12 discovery. Constructor-captured ViewModel language is an investigation lead, not a reproduced diagnosis. Do not assume response caching or remove model reuse just to force different text. Keep source snapshot semantics and logs free of note bodies/questions. See docs/technical-discovery.md, Language Changes and Execution State."
+    "evidence": ["2026-11-14: Owner deferred the unresolved language-quality investigation in draft PR #28. The execution-state fix was independently validated in its isolated worktree, but physical synthetic QA still found mixed-language output after bounded prompt experiments. No PR code or experimental prompts are merged into main. Model capacity remains a hypothesis; independent validator blocked end-to-end acceptance."],
+    "notes": "Explicitly deferred by the owner on 2026-11-14: exclude from automatic selection until explicitly resumed. Continue with embedding-pipeline and its dependency chain. Revisit at the first real Ask AI generation review, or earlier if related failures block progress, and resolve before mvp-offline-acceptance. Preserve draft PR #28, branch feature/summary-language-per-execution and its worktree, including uncommitted experiments. Main still lacks the per-execution state fix. No acceptance criterion or dependency is waived. Added from the agreed 2026-11-12 discovery. Constructor-captured ViewModel language is an investigation lead, not a reproduced diagnosis. Do not assume response caching or remove model reuse just to force different text. Keep source snapshot semantics and logs free of note bodies/questions. See docs/technical-discovery.md, Language Changes and Execution State."
   },
   {
     "id": "embedding-pipeline",

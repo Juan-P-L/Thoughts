@@ -7,9 +7,9 @@
 - Post-change verification path: focused feature checks such as `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with a device; `./init.sh` is the startup baseline (`gradlew --version` + `assembleDebug`) and is not repeated when those checks already compile the changed variant.
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted features: `summary-source-sections` (independent validation, `2026-11-13`), `summarize-only-transform` (independent validation, `2026-11-12`), `summarize-selection` (independent validation, `2026-11-10`), `ai-readiness-states` (independent validation, `2026-11-10`), `model-pack-download` (original slice and real-artifact extension independently validated, `2026-11-09`), `transform-note-selection` (independent validation, `2026-11-09`), `note-chunking-and-index-state` (independent validation, `2026-11-09`), `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current implemented feature: none in progress. `summary-source-sections` independently accepted on `2026-11-13`, ready for orchestrator commit/publication. Per-execution language refresh remains separate unfinished work.
-- Current next step: plan `summary-language-per-execution` with feature-spec after this delivery; do not start it in this run.
-- Current blocker: none for structural feature validation. Real-model semantic QA is unrun because the discovered emulator has no provisioned model; final physical-device acceptance remains required. Product READY/Ask and language investigation remain future work.
+- Current implemented feature: none active on main. `summary-source-sections` is merged. `summary-language-per-execution` is explicitly deferred/blocked in draft PR #28 and its isolated worktree; its code and uncommitted prompt experiments remain outside main.
+- Current next step: plan `embedding-pipeline` from main. Exclude the explicitly deferred language feature from automatic selection until the owner resumes it; other dependencies remain unchanged.
+- Current blocker: end-to-end summary language quality remains unresolved in draft PR #28. Physical synthetic tests found mixed-language output despite correct request-state handling. This does not block independent embedding/retrieval work; the bilingual quality guarantee and final physical MVP acceptance remain mandatory. Model capacity is suspected, not established as the root cause.
 - Last self-verified at: `2026-11-13`, base `64c32e8` plus `summary-source-sections` working tree, canonical `app/src` SHA256 `b2682ef7e3f82805e6838f63e46062fc8692938c8ce1c457d13f5283020311d2` (291files); exact algorithm and evidence in its spec. Prior independent acceptance remains historical evidence.
 
 - Harness policy update (`2026-11-08`): `github-flow` now distinguishes worktree isolation from host-level Android resources. Parallel sessions may run isolated build/unit-test work, while device-backed tests must be serialized unless a session has an explicitly assigned device via `ANDROID_SERIAL`; no emulator name or serial is hardcoded as a repository requirement.
@@ -35,6 +35,15 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Language Investigation Deferral (2026-11-14)
+
+- Owner decision: park `summary-language-per-execution` and continue independent MVP work. Draft PR #28: https://github.com/Juan-P-L/Thoughts/pull/28; isolated branch/worktree `feature/summary-language-per-execution` / `../my_thoughts-worktrees/summary-language-per-execution`, committed HEAD `80c5bf6` plus uncommitted experiments. Do not merge, discard, or restart that work automatically.
+- Prior independent acceptance covers execution locale snapshots and Retry request propagation in that branch, not real-model language compliance. Main has neither that fix nor the experimental prompts. Physical v2/v3 QA failed; v4 short English retry completed in 3.415s and passed automated checks but failed human review for mixed body languages. Independent validator verdict: BLOCK. Remaining Spanish/long/reduce acceptance was not inferred.
+- Model capacity is a hypothesis. Revisit using the first real Ask AI generation review (earlier if a related blocker appears), separating retrieval/source correctness from generation fidelity and language. Resolve before final MVP acceptance; do not weaken quality criteria or assume that another similar failure proves the cause.
+- Next feature: `embedding-pipeline`; its prerequisites are accepted and it does not depend on this language feature. Keep all feature dependencies unchanged.
+- Phone: original backed-up APK restored after experiments; ObjectBox and DataStore hashes matched the original backup. Private notes/backups and synthetic full outputs stay outside Git. This main checkpoint changes documentation only; no implementation, model replacement, commit in the parked worktree, or push.
+
 
 ### Session 036
 
