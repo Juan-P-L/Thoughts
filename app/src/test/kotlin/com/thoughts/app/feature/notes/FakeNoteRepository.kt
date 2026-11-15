@@ -41,6 +41,12 @@ class FakeNoteRepository : NoteRepository {
 
   override suspend fun get(id: Long): Note? = notes.value.firstOrNull { it.id == id }
 
+  override suspend fun getByIds(ids: List<Long>): List<Note> {
+    if (ids.isEmpty()) return emptyList()
+    val wanted = ids.toSet()
+    return notes.value.filter { it.id in wanted }
+  }
+
   override suspend fun setIndexStateIfBodyUnchanged(
     id: Long,
     expectedBodyMarkdown: String,

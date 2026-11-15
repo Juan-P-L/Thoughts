@@ -10,6 +10,7 @@ import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.EmbeddingRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
+import com.thoughts.app.domain.retrieval.SemanticRetriever
 import com.thoughts.app.domain.setup.AiEngineWarmup
 import com.thoughts.app.domain.setup.LicenseAcceptanceStore
 import com.thoughts.app.domain.setup.ModelSetup
@@ -56,4 +57,10 @@ interface AiEntryPoint {
 
   /** Seeds a chunked note without going through the chunker. */
   fun chunkRepository(): ChunkRepository
+
+  /**
+   * Matches a question to stored chunk embeddings. Exposed so the opt-in device gate exercises the
+   * production retrieval graph.
+   */
+  fun semanticRetriever(): SemanticRetriever
 }

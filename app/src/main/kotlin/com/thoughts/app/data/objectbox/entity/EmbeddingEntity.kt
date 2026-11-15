@@ -8,7 +8,7 @@ import io.objectbox.annotation.VectorDistanceType
 
 /**
  * A 768-dimension EmbeddingGemma vector. The HNSW index is declared here so ObjectBox maintains it
- * from the first insert; querying it is a later feature.
+ * from the first insert; `EmbeddingRepository.nearestNeighbors` queries it with cosine distance.
  */
 @Entity
 data class EmbeddingEntity(
