@@ -2,7 +2,9 @@ package com.thoughts.app.ai.di
 
 import com.thoughts.app.ai.indexing.InProcessReindexScheduler
 import com.thoughts.app.ai.indexing.IndexNoteUseCase
+import com.thoughts.app.ai.indexing.IndexOutcome
 import com.thoughts.app.ai.indexing.NoteChunker
+import com.thoughts.app.domain.index.EmbeddingScheduler
 import com.thoughts.app.domain.index.ReindexScheduler
 import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
@@ -55,6 +57,13 @@ object IndexingModule {
   @Singleton
   fun provideReindexScheduler(
     useCase: IndexNoteUseCase,
+    embeddingScheduler: EmbeddingScheduler,
     @ApplicationScope scope: CoroutineScope,
-  ): ReindexScheduler = InProcessReindexScheduler(scope) { noteId -> useCase(noteId) }
+  ): ReindexScheduler =
+    InProcessReindexScheduler(scope) { noteId ->
+      // Chunking and embedding stay separate stages: only a note whose chunks are current is
+      // handed to the embedding worker, and a blank body never reaches it.
+      val result = useCase(noteId)
+      if (result.outcome == IndexOutcome.CHUNKED) embeddingScheduler.embedNote(noteId)
+    }
 }

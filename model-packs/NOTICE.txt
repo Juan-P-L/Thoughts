@@ -15,3 +15,9 @@ the use and distribution of these artifacts. A copy of the terms is provided in
 GEMMA_TERMS.md.
 
 Gemma and EmbeddingGemma are trademarks of Google LLC.
+
+Current app embedding pack (2026-11-15): official MediaPipe EmbeddingGemma 300M task,
+https://storage.googleapis.com/mediapipe-models/text_embedder/embedding_gemma/int4int8/1/embedding_gemma.task
+The task contains the same unmodified TFLite weights listed above plus the required
+SentencePiece tokenizer. The earlier raw TFLite release remains historical; the app
+now pins the complete official task bundle. Gemma Terms of Use continue to apply.

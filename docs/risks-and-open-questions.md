@@ -63,9 +63,9 @@ real semantic QA is unrun and remains in final physical-device MVP acceptance.
 
 Accepted summarize evidence includes an opt-in real-model run on an emulator, not completed physical-device acceptance. Spanish/English quality, responsiveness, cancellation, and coexistence of the LLM and embedder remain unproven on the selected acceptance phone. Record actual device/revision/model details and observed timings with the full offline loop. No particular Redmi, GPU path, numeric timing threshold, or exhaustive thermal/battery campaign is required.
 
-### Product READY Still Needs the Embedding Pipeline
+### Product READY and Partial Index Coverage
 
-No current writer seeds `embeddingModelId` and `hnswIndexVersion`; both model packs can be installed while the product remains `DEGRADED` and Ask is blocked by the index. Transform only needs the language pack. Keep the capability-aware contract and honest state until the embedding/index pipeline is complete.
+`EmbedNoteUseCase` publishes `embeddingModelId` and `hnswIndexVersion` after storing current vectors, making `READY` reachable with both installed packs. Marker presence establishes usability rather than full library coverage: later retrieval must tolerate `CHUNKED` notes. Transform still needs only the language pack. The backlog is bounded at 50 per installation trigger; larger libraries need the planned reindex/recovery feature.
 
 ### Engine Warm-Up Is Still a Metadata Handshake
 
@@ -87,8 +87,7 @@ retry, so those notes are only reindexed on their next edit. Mitigation for the 
 usable, state is honest, the editor schedules a pass after every successful changed save, and the
 body-guarded compare-and-set prevents an old pass from overwriting a newer save.
 `index-rebuild-and-resilience` must add the startup recovery sweep (or a WorkManager enqueue) before
-claiming automatic recovery; `embedding-pipeline` must consume `CHUNKED` notes and re-use the
-`ReindexScheduler` seam.
+claiming automatic recovery; `embedding-pipeline` consumes `CHUNKED` notes through the `ReindexScheduler` seam. Its WorkManager retries resume interrupted embedding `INDEXING`, but chunk-only interruptions and unscheduled notes still need the planned startup recovery sweep.
 
 ### Download and Storage Failures
 
@@ -122,3 +121,15 @@ These are evidence needs for the agreed product, not implementation tasks or a r
 - Review the agreed bilingual expected-output/source cases with real models, including unrelated and long-input summaries and insufficient-context Ask AI questions.
 - Verify embedding formatting, vector correctness, hybrid retrieval, and source support without an exhaustive parameter or algorithm benchmark campaign.
 - Run the complete offline loop on the chosen physical phone, including setup, notes, indexing, summarize, Ask AI, save/provenance, backup, accessibility, and the existing planned recovery paths. Record contextual timings and device/revision/model details.
+
+### Pinned MediaPipe Bytecode Coupling
+
+The excluded CCT telemetry backend exposed an initialization failure in tasks-core 1.2.2. A build-only, all-variant AGP transform now routes the exact public logger factory's sole Proto call to the library's existing Dummy logger. The build fails closed on method/call drift. AGP/ASM/tasks-core upgrades must rerun the real-AAR guard, inspect transformed pre-dex bytes and prove real pinned-model document/query inference. Default fake tests alone cannot prove packaged native behavior.
+
+### Embedding Residual Concurrency and Budget Limits
+
+The 512-token estimate is heuristic; MediaPipe exposes no tokenizer. Long chunks lose tail text at a word boundary, mitigated by chunk overlap. An unused same-body chunk replacement racing after the final chunk-set check could leave orphan vectors; current changed-body save paths invalidate chunks/embeddings transactionally. A native handle stays process-scoped. Pack removal after worker preflight still produces an honest guarded failure at first load. Physical LLM/embedder coexistence and the agreed bilingual offline acceptance remain required.
+
+### Raw Embedding Artifact Was Missing Its Tokenizer
+
+The mandatory native gate found that the previous raw `.tflite` cannot initialize SentencePiece preprocessing. The official versioned MediaPipe task bundle now pins the identical TFLite weights plus the required tokenizer/manifest; exact task and entry hashes are recorded in technical discovery and the feature spec. Old installed raw rows are stale under `matchesInstalled`; setup must download or verified-adopt the task. Old files are not automatically deleted. The source is the explicit official `/1/` artifact rather than `latest`; no remote update policy is introduced. Future pin changes must verify complete tokenizer/model compatibility with real inference. Historical accepted download evidence remains evidence of the original raw artifact, not a claim of native embedding compatibility.

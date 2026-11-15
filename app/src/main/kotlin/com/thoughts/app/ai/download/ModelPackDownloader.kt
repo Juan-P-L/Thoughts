@@ -9,6 +9,7 @@ import com.thoughts.app.domain.model.ModelPackDownloadStatus
 import com.thoughts.app.domain.model.ModelPackRole
 import com.thoughts.app.domain.model.ModelPackState
 import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.model.matchesInstalled
 import com.thoughts.app.domain.model.isConfigured
 import com.thoughts.app.domain.model.toModelPack
 import com.thoughts.app.domain.repository.ModelPackRepository
@@ -135,7 +136,7 @@ class ModelPackDownloader @Inject constructor(
   ): ModelPackDownloadStatus {
     val persisted = repository.getByRole(role)
     val finalSize = safeFinalSize(pinned.fileName)
-    if (persisted?.state == ModelPackState.INSTALLED && finalSize == pinned.sizeBytes) {
+    if (persisted?.state == ModelPackState.INSTALLED && pinned.matchesInstalled(persisted) && finalSize == pinned.sizeBytes) {
       return emitOnly(ModelPackDownloadStatus.AlreadyInstalled(role, persisted))
     }
     if (finalSize != null) {

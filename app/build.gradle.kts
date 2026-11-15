@@ -1,3 +1,10 @@
+import com.android.build.api.instrumentation.InstrumentationScope
+import com.thoughts.buildlogic.MediaPipeLoggerVisitor
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import org.objectweb.asm.ClassVisitor
 import com.android.build.api.variant.HasHostTestsBuilder
 import com.android.build.api.variant.HostTestBuilder
 
@@ -77,6 +84,13 @@ configurations.configureEach {
 // disabled by default, so enable them here. AGP 9 hides the old `enableUnitTest` property; the
 // supported replacement is the host-task builder entry.
 androidComponents {
+  // All app variants must avoid initializing the excluded telemetry upload backend.
+  onVariants(selector().all()) { variant ->
+    variant.instrumentation.transformClassesWith(
+      MediaPipeLoggerTransform::class.java,
+      InstrumentationScope.ALL,
+    ) {}
+  }
   beforeVariants(selector().withBuildType("release")) { variantBuilder ->
     val hostTests = (variantBuilder as HasHostTestsBuilder).hostTests
     hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
@@ -137,4 +151,15 @@ dependencies {
   // On-device AI runtimes (no engine code yet; packs are downloaded in a later feature)
   implementation(libs.litertlm.android)
   implementation(libs.mediapipe.tasks.text)
+}
+
+
+// The factory compiles against this project's AGP plugin classpath. The pinned ASM visitor remains
+// build-only Java in buildSrc, avoiding a second AGP/Kotlin plugin graph in the parent classloader.
+abstract class MediaPipeLoggerTransform : AsmClassVisitorFactory<InstrumentationParameters.None> {
+  override fun isInstrumentable(classData: ClassData): Boolean =
+    classData.className == MediaPipeLoggerVisitor.FACTORY
+
+  override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
+    MediaPipeLoggerVisitor(nextClassVisitor)
 }
