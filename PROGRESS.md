@@ -36,7 +36,10 @@
 
 ## Session Log
 
-### Language Investigation Deferral (2026-11-14)
+### Session 037
+
+- Date: `2026-11-14`
+- Goal/result: Defer the unresolved summary language quality investigation and continue independent MVP work.
 
 - Owner decision: park `summary-language-per-execution` and continue independent MVP work. Draft PR #28: https://github.com/Juan-P-L/Thoughts/pull/28; isolated branch/worktree `feature/summary-language-per-execution` / `../my_thoughts-worktrees/summary-language-per-execution`, committed HEAD `80c5bf6` plus uncommitted experiments. Do not merge, discard, or restart that work automatically.
 - Prior independent acceptance covers execution locale snapshots and Retry request propagation in that branch, not real-model language compliance. Main has neither that fix nor the experimental prompts. Physical v2/v3 QA failed; v4 short English retry completed in 3.415s and passed automated checks but failed human review for mixed body languages. Independent validator verdict: BLOCK. Remaining Spanish/long/reduce acceptance was not inferred.
