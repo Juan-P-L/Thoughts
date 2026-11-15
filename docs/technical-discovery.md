@@ -28,7 +28,7 @@ The 2026-11-12 product scope in `docs/build-brief.md` keeps Summarize, hybrid As
 | Preferences | DataStore | Onboarding, AI setup, theme, language override. |
 | Background work | WorkManager for embedding/reindex; in-process chunk stage | The chunk stage is cheap, model-free text processing and runs on an application coroutine scope so save-to-chunk behavior is deterministic and testable. Embedding model load, constraints, retries, and cancellation use WorkManager in `embedding-pipeline`. |
 | LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load `gemma3-1b-it-int4.litertlm` from an absolute device path. CPU default; GPU optional with CPU fallback. |
-| Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.tflite` file (`embeddinggemma-300M_seq512_mixed-precision.tflite`, 179,132,472 bytes). Use `TextFormatContext` for retrieval query/document formatting. |
+| Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.task` bundle (`embedding_gemma.task`, 183,816,181 bytes). Use `TextFormatContext` for retrieval query/document formatting. |
 | Micro-framework | Kotlin coroutines + Flow | Streaming tokens, cancellation, structured concurrency. |
 | Serialization | Kotlinx Serialization | Model pack manifest and export/import metadata. |
 | Export/import | Storage Access Framework | User-chosen ZIP location; no storage permission required. |
@@ -56,7 +56,7 @@ The selected stack remains Gemma 3 1B IT INT4 QAT and EmbeddingGemma 300M with t
 
 | Candidate | Approx. size | Dimensions | Max tokens | Notes |
 | --- | --- | --- | --- | --- |
-| EmbeddingGemma 300M `.tflite` | 179,132,472 bytes | 768 | 512 | Selected. Multilingual, supported by MediaPipe Text Embedder, good Spanish/English retrieval. The hosted `model-packs-v1` artifact is `embeddinggemma-300M_seq512_mixed-precision.tflite`. |
+| EmbeddingGemma 300M `.task` | 183,816,181 bytes | 768 | 512 | Selected. Multilingual, supported by MediaPipe Text Embedder, good Spanish/English retrieval. The official versioned MediaPipe bundle adds the required tokenizer to the unchanged raw weights. |
 | Universal Sentence Encoder | ~100 MB | 512 | 256 | English-centric; not suitable for the bilingual MVP. |
 
 ### Runtime Rules
@@ -180,10 +180,10 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   handled as `FAILED`. External app storage is preferred; `filesDir/models` is the fallback when it
   is unavailable.
 - Production pins are a single compile-time `PinnedModelPacks.PRODUCTION` constant with one entry
-  per role, fully configured from the public `model-packs-v1` release: the LLM
+  per role: the LLM stays on the public `model-packs-v1` release,
   `gemma3-1b-it-int4.litertlm` (`LITERTLM`, 584,417,280 bytes) and the embedding
-  `embeddinggemma-300M_seq512_mixed-precision.tflite` (`TFLITE`, 179,132,472 bytes), each with its
-  lowercase SHA-256. The artifacts are unmodified LiteRT Community Gemma builds; the notice and terms
+  `embedding_gemma.task` (`TASK`, 183,816,181 bytes), each with its
+  lowercase SHA-256. The embedding task comes from the official MediaPipe versioned source (see correction below); the notice and terms
   live in `model-packs/`. The release assets are immutable for these pins; changing one needs a new
   release tag plus re-verification. Validation still rejects partial pins, non-HTTPS URLs,
   non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file names. There is no
@@ -209,7 +209,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   treats `INSTALLED` as the only usable pack state, keeps the first row per role, and derives the
   ordered blockers. Transform needs the language pack; Ask needs both packs and a usable index
   (`embeddingModelId` non-blank, `hnswIndexVersion > 0`). Product `READY` requires both capabilities,
-  so it stays unreachable until `embedding-pipeline` writes the markers; seeded test data covers it.
+  and the embedding pipeline writes these markers after a successful note pass.
 - Observation is revision-counter based, not an ObjectBox reactive query:
   `ModelPackRepository.observeAll()` and `IndexManifestRepository.observe()` emit immediately and
   re-query after successful writes. No entity, column, index, or schema change is involved.
@@ -331,7 +331,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - The only network operation is the one-time model pack download. The MVP installs one pinned model version and does not check for updates; model updates are a later feature. Downloads use HTTPS with pinned manifest URLs and SHA-256 verification.
 - Model hosting: settled as the public GitHub Release `model-packs-v1` in
   `Juan-P-L/Thoughts-model-packs`, with a compile-time pinned manifest (one entry per role: HTTPS URL,
-  exact size, SHA-256, runtime, format, version, license). Both pins are verified against the hosted
+  exact size, SHA-256, runtime, format, version, license). The LLM stays on that release; embedding uses the official versioned MediaPipe task bundle. Both pins are verified against the hosted
   bytes. Treat the tag as immutable: a changed artifact requires a new release tag and updated pins.
   There is no remote manifest fetch and no model update check. Developer sideloading still requires
   `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for this project;
@@ -369,7 +369,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   manifests, already-installed/adoption, and `verifyInstalled`; `DownloadProtocolTest` covers header
   building, `Content-Range` parsing, and status classification; `FileModelPackFileStoreTest` covers
   file operations, SHA-256 vectors, atomic install, and traversal-unsafe names; `PinnedModelPacksTest`
-  asserts the exact fully-configured `model-packs-v1` pins and the fail-closed synthetic cases;
+  asserts the exact fully-configured LLM release and official embedding task pins and the fail-closed synthetic cases;
   `ModelPackDownloadPersistenceTest` uses a real temporary ObjectBox store and proves the row reaches
   `INSTALLED`/`CORRUPT` without a schema change.
 - AI readiness tests: `AiReadinessTest` covers the matrix, blocker order, index markers, duplicate and
@@ -460,9 +460,34 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
   `CHUNKER_VERSION` and rebuilding the index.
 - Prompt templates and output caps, tuned for Spanish and English.
-- Model hosting: resolved as the public `model-packs-v1` release with fully verified pins (see
+- Model hosting: the LLM uses public `model-packs-v1`, while embedding uses the official versioned MediaPipe task, with fully verified pins (see
   Integrations). Changing a pin is a release action: publish a new tag, re-download, and re-hash.
 - Single-module package boundaries and pinned Hilt/build versions are established in `ARCHITECTURE.md`; they are not open discovery decisions.
 - Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
   delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a
   documented process-death window.
+
+## Implemented Embedding Adapter and Scheduling
+
+MediaPipe tasks-text 1.2.2 wraps the pinned EmbeddingGemma artifact using `TextEmbedder.TextFormatContext`, `RETRIEVAL_DOCUMENT` with title/`DOCUMENT`, or `RETRIEVAL_QUERY` with `QUERY`. It returns 768 finite float values with `quantize=false` and `l2Normalize=false`; COSINE HNSW does not require a normalized stored vector. Native creation and calls run on one confined background executor. The 512-token budget uses a deterministic character heuristic, including bounded title/template; it is not the real tokenizer's measured count.
+
+WorkManager performs installed-row/exact-pin/local-file-size preflight before the state-writing use case. It preserves `CHUNKED` on unavailable packs and never downloads. Saves enqueue unique per-note `REPLACE`; an embedding install enqueues one unique backlog `KEEP`, whose background dispatch sorts `CHUNKED`/`INDEXING` by updatedAt/id and limits 50. Dispatch awaits independent per-note `KEEP` operations; a retry remains owned by its note with three total transient attempts. No aggregate failure can be overwritten by a later success. Startup recovery, manual rebuild and lexical metadata remain later features.
+
+The CCT backend remains excluded. Native initialization otherwise reaches `TasksStatsProtoLogger` and its missing `CCTDestination`. Public AGP 9.5.1 instrumentation (ALL scope, all app variants) substitutes only the existing factory call with `TasksStatsDummyLogger.create`; its invocation returns Dummy rather than Proto while the public factory continues returning `TasksStatsLogger`. Exact context/string/string method and invocation descriptors, public/static access, and exactly one replacement are fail-closed upgrade guards in `buildSrc` (ASM 9.9). Tests inspect the real pinned AAR; transformed bytes are recorded under `buildSrc/build/reports/mediapipe/`. This adds no app runtime dependency or upload backend.
+
+Default unit/device tests never load/download a model. The explicit `thoughtsRealEmbedding=1` device gate alone uses the already provisioned pinned file for document/query finite-dimension and repeated-input cosine checks. Model pins and real device/revision evidence accompany the run; compatible physical bilingual/offline final acceptance remains separate.
+
+
+The transformer factory is an abstract top-level class in `app/build.gradle.kts`, compiled against the already applied AGP classpath. Its Java visitor and real-AAR guard remain in `buildSrc`, which depends only on pinned ASM 9.9 and test-only JUnit/AAR. An AGP API dependency in `buildSrc` splits parent/child class identities (and can shadow the configured Kotlin API); do not introduce a second AGP plugin graph there. This location preserves public instrumentation integration while avoiding duplicate plugin loading.
+
+## Official Embedding Task Packaging Correction (2026-11-15)
+
+The original raw TFLite pin cannot initialize MediaPipe's SentencePiece preprocessor: it contains no associated tokenizer and fails with an empty `ExternalFile`. The official `embedding_gemma.task` ZIP provides the required `sentencepiece.model` and manifest alongside **byte-identical weights**. It is now pinned as `TASK`, version `embeddinggemma-300m-task-v1`, at the explicit versioned source:
+
+`https://storage.googleapis.com/mediapipe-models/text_embedder/embedding_gemma/int4int8/1/embedding_gemma.task`
+
+The task has 183,816,181 bytes and SHA-256 `913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad`. Its `gemma.tflite` entry has 179,132,472 bytes and SHA-256 `ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a`, exactly the historical raw model pin. `sentencepiece.model` has 4,683,319 bytes and SHA-256 `d6daa52d93d7aad10e8388bd526c4e501d914b47177398d1d9621f1fe48438c7`. The 50-byte `manifest.pb` hashes to `c476161445720a7eb8e418927ad668e0dc6aa8945d6cf559adbd0b609241fe85`. The versioned `/1/` artifact was downloaded and independently hashed, matching the discovery `latest` copy; `latest` is not the production URL. No weights, LLM pin, runtime dependency, backend or schema changed. The family vector model id stays `embeddinggemma-300m`; manifest version follows the new pinned task version.
+
+Existing raw-installed rows fail `matchesInstalled` and the worker preflight; setup downloads the new filename or hash-adopts an already provisioned task. The downloader's `AlreadyInstalled` fast path now requires matching full pin metadata, so old rows cannot bypass verified adoption of the new task file. Old raw files are left as historical local artifacts; no automatic destructive cleanup or schema migration occurs. Downgrading to the raw pin restores the tokenizer failure. The app continues enforcing local Gemma acceptance, HTTPS, exact size and SHA-256; the official tokenizer uses the same Gemma Terms of Use. No app inference download or remote manifest/update check is added.
+
+This is a supporting packaging correction discovered by the mandatory real-model gate, replacing the earlier claim that the raw TFLite artifact alone is loadable. Existing accepted-feature evidence describes its original revision and remains untouched. New default, real-model and packaging evidence must target this task pin.

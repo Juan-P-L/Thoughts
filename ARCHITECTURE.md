@@ -268,9 +268,9 @@ directly.
 - WorkManager is deliberately not used for chunking: this stage is cheap, bounded, model-free text
   processing, so deterministic in-process passes keep save-to-chunk behavior testable. The port is
   the seam for `embedding-pipeline`, which owns WorkManager (model loading, constraints, retries,
-  cancellation) and must consume `CHUNKED` notes, set `INDEXING`, add embeddings/lexical metadata,
-  and only then set `INDEXED`. `ReindexScheduler` lets that feature either enqueue a combined worker
-  or keep chunking in-process and enqueue the embedding pass.
+  cancellation) and consumes `CHUNKED` notes, sets `INDEXING`, and adds embeddings,
+  and only then sets `INDEXED`. The implemented composition keeps chunking in-process
+  and enqueues the embedding pass; lexical metadata remains future work.
 
 ## Model Pack Download
 
@@ -303,11 +303,11 @@ directly.
   housekeeping can still delete stale local files (an oversized partial or an unverified leftover
   final), and the models directory is created lazily. The persisted `ModelPack` row keeps the pinned
   metadata and state only.
-- `PinnedModelPacks.PRODUCTION` is the single production manifest constant, one entry per role. Both
-  entries are fully pinned to the public GitHub Release `model-packs-v1` in
+- `PinnedModelPacks.PRODUCTION` is the single production manifest constant, one entry per role. The LLM
+  entry remains pinned to the public GitHub Release `model-packs-v1` in
   `Juan-P-L/Thoughts-model-packs`: the LLM pack is `gemma3-1b-it-int4.litertlm` (`LITERTLM`,
-  584,417,280 bytes) and the embedding pack is `embeddinggemma-300M_seq512_mixed-precision.tflite`
-  (`TFLITE`, 179,132,472 bytes), each with its lowercase SHA-256. The release assets are immutable for
+  584,417,280 bytes) and the embedding pack is `embedding_gemma.task`
+  (`TASK`, 183,816,181 bytes), each with its lowercase SHA-256. The release assets are immutable for
   these pins; changing a pin requires a new release tag plus a fresh size/SHA-256 verification. Blank
   pins remain only a synthetic test shape. Validation is fail-closed and rejects partial pins,
   non-HTTPS URLs, non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file
@@ -336,7 +336,7 @@ directly.
   marker (`embeddingModelId` non-blank and `hnswIndexVersion > 0`). The product state is `READY` only
   when both capabilities are ready, `NOTES_ONLY` when no pack is usable, and `DEGRADED` otherwise.
   Because no writer seeds the index markers yet, a successful install produces `DEGRADED` with Ask
-  blocked by the index; `embedding-pipeline` must write those markers to make `READY` reachable in
+  blocked by the index; `embedding-pipeline` now writes those markers to make `READY` reachable in
   production. Tests seed them to cover `READY`.
 - `domain/setup/AiEngineWarmup.kt` is the transient, process-wide engine handshake port
   (`Cold -> Warming -> Warm | Failed(NOT_INSTALLED | STALE_PACK)`). `ai/setup/InstalledPackEngineWarmup`
@@ -440,7 +440,7 @@ directly.
   whose note or tag is missing, so stale snapshots never produce a visible card, chip or filter
   option; the next tag write re-queries and drops them. A crash between `getOrCreate()` and `add()`
   can leave an unused tag row, which stays hidden until the user types that name again. HNSW query
-  APIs and the embedding/indexing pipeline are still not implemented.
+  APIs and retrieval ranking remain future work; the embedding pipeline is implemented below.
 - Schema/source policy:
   - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
     `com.android.legacy-kapt`. The model file is committed and is the schema baseline; never
@@ -567,3 +567,28 @@ directly.
   must never start a long-running process. Post-change verification runs focused feature checks and
   does not repeat the baseline build when those checks already compile the changed variant's sources
   and resources.
+
+## Embedding Pipeline
+
+- `domain/embedding/TextEmbedder` is the runtime-independent 768-float port; `domain/index/EmbeddingScheduler` separates scheduling from note editing. `ai/embedding/MediaPipeTextEmbedder` lazily creates MediaPipe Text Embedder on one daemon executor and confines native calls to that thread, after installed-row/pin/path/size validation. `TextFormatContext` uses `RETRIEVAL_DOCUMENT` with a bounded title or `RETRIEVAL_QUERY` without one. Quantization and L2 normalization remain disabled for the existing COSINE HNSW index.
+- `EmbeddingInputFormatter` bounds the deterministic character-based token estimate, including template/title, to 512. It cuts text at a word boundary without splitting surrogate pairs; the estimate is a heuristic rather than an exposed tokenizer measurement.
+- `EmbedNoteUseCase` accepts `CHUNKED`, interrupted `INDEXING`, or `FAILED` retries; all state writes use the body-guarded CAS. It gathers and validates all vectors, rechecks note/chunks, persists embeddings and manifest markers, then writes `INDEXED`. Cancellation propagates and leaves `INDEXING`; other failures mark only the still-current body. Lexical version stays unchanged (initially 0).
+- `IndexingModule` composes in-process chunking followed by per-note WorkManager enqueue. A plain `CoroutineWorker` resolves a production Hilt entry point; there is no `hilt-work` dependency or custom worker factory. Worker metadata/file preflight runs before the use case, so absent/mismatched packs preserve `CHUNKED` without constructing a native engine. Saves use unique per-note `REPLACE`. An embedding-pack install triggers a unique backlog `KEEP`: discovery on `Dispatchers.IO` sorts active `CHUNKED`/`INDEXING` notes by `updatedAt`, then id, takes 50, and awaits per-note `KEEP` enqueue operations. Each note owns its retry chain (three total transient attempts); backlog dispatch cannot cancel it or overwrite its outcome with another note's success. This is one bounded pass, not a startup recovery sweep.
+- Build-only `buildSrc` pins ASM `9.9` for the Java visitor and real-AAR guard. The small abstract factory lives in `app/build.gradle.kts` and compiles against that script's existing AGP `9.5.1` classpath; `buildSrc` has no AGP/Kotlin plugin dependency, avoiding parent-classloader API identity conflicts. Public `transformClassesWith` with `InstrumentationScope.ALL` registers for every app variant. Only `com.google.mediapipe.tasks.core.logging.TasksStatsLoggerFactory` is selected. Its public `create(Context,String,String):TasksStatsLogger` ABI stays intact; the sole static `TasksStatsProtoLogger.create(Context,String,String):TasksStatsProtoLogger` invocation becomes the existing `TasksStatsDummyLogger.create(Context,String,String):TasksStatsDummyLogger`. This avoids MediaPipe initializing the excluded CCT telemetry backend. No shadow class, runtime dependency or model change is introduced. The visitor fails the build unless exactly one expected method/call is found; upgrades must recheck pinned bytecode and real inference. Build-logic tests transform the real tasks-core 1.2.2 AAR and write pre-dex output to `buildSrc/build/reports/mediapipe/TasksStatsLoggerFactory.class`.
+- Default tests use fakes/local small files and skip real embedding before model access. Only `RealEmbeddingDeviceTest` with `thoughtsRealEmbedding=1` loads the manually provisioned pinned model, verifies document/query vectors and repeated-input cosine. Its test data is disposable; final bilingual airplane-mode acceptance remains on a compatible physical phone.
+
+
+
+
+
+## Official Embedding Task Packaging Correction (2026-11-15)
+
+The original raw TFLite pin cannot initialize MediaPipe's SentencePiece preprocessor: it contains no associated tokenizer and fails with an empty `ExternalFile`. The official `embedding_gemma.task` ZIP provides the required `sentencepiece.model` and manifest alongside **byte-identical weights**. It is now pinned as `TASK`, version `embeddinggemma-300m-task-v1`, at the explicit versioned source:
+
+`https://storage.googleapis.com/mediapipe-models/text_embedder/embedding_gemma/int4int8/1/embedding_gemma.task`
+
+The task has 183,816,181 bytes and SHA-256 `913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad`. Its `gemma.tflite` entry has 179,132,472 bytes and SHA-256 `ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a`, exactly the historical raw model pin. `sentencepiece.model` has 4,683,319 bytes and SHA-256 `d6daa52d93d7aad10e8388bd526c4e501d914b47177398d1d9621f1fe48438c7`. The 50-byte `manifest.pb` hashes to `c476161445720a7eb8e418927ad668e0dc6aa8945d6cf559adbd0b609241fe85`. The versioned `/1/` artifact was downloaded and independently hashed, matching the discovery `latest` copy; `latest` is not the production URL. No weights, LLM pin, runtime dependency, backend or schema changed. The family vector model id stays `embeddinggemma-300m`; manifest version follows the new pinned task version.
+
+Existing raw-installed rows fail `matchesInstalled` and the worker preflight; setup downloads the new filename or hash-adopts an already provisioned task. The downloader's `AlreadyInstalled` fast path now requires matching full pin metadata, so old rows cannot bypass verified adoption of the new task file. Old raw files are left as historical local artifacts; no automatic destructive cleanup or schema migration occurs. Downgrading to the raw pin restores the tokenizer failure. The app continues enforcing local Gemma acceptance, HTTPS, exact size and SHA-256; the official tokenizer uses the same Gemma Terms of Use. No app inference download or remote manifest/update check is added.
+
+This is a supporting packaging correction discovered by the mandatory real-model gate, replacing the earlier claim that the raw TFLite artifact alone is loadable. Existing accepted-feature evidence describes its original revision and remains untouched. New default, real-model and packaging evidence must target this task pin.

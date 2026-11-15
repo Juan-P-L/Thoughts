@@ -400,6 +400,23 @@ class ModelPackDownloaderTest {
   }
 
   @Test
+  fun anOldInstalledRowDoesNotBypassHashAdoptionOfTheNewPinnedFile() = runTest {
+    val current = pinned(data = content)
+    repository.upsert(current.copy(version = "old-raw", fileName = "old.tflite", format = ModelPackFormat.TFLITE)
+      .toModelPack(ModelPackState.INSTALLED, installedAt = 1_234L))
+    finalFile("model.bin").writeBytes(content)
+
+    val result = downloader().download(ModelPackRole.LLM)
+
+    assertTrue(result is ModelPackDownloadStatus.AlreadyInstalled)
+    val adopted = (result as ModelPackDownloadStatus.AlreadyInstalled).pack
+    assertEquals(current.version, adopted.version)
+    assertEquals(current.fileName, adopted.fileName)
+    assertEquals(current.format, adopted.format)
+    assertTrue(http.requests.isEmpty())
+  }
+
+  @Test
   fun alreadyInstalledIsNotRedownloaded() = runTest {
     finalFile("model.bin").writeBytes(content)
     repository.upsert(pinned(data = content).toModelPack(ModelPackState.INSTALLED, installedAt = 1_234L))

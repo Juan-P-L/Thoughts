@@ -4,6 +4,9 @@ import com.thoughts.app.domain.model.ModelPackFormat
 import com.thoughts.app.domain.model.ModelPackRole
 import com.thoughts.app.domain.model.ModelPackRuntime
 import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.model.ModelPackState
+import com.thoughts.app.domain.model.matchesInstalled
+import com.thoughts.app.domain.model.toModelPack
 import com.thoughts.app.domain.model.hasBlankPin
 import com.thoughts.app.domain.model.isConfigured
 import com.thoughts.app.domain.model.isSafeModelPackFileName
@@ -32,7 +35,7 @@ class PinnedModelPacksTest {
       assertNull("${entry.role} must be valid", entry.validationError())
       assertFalse("${entry.role} must not ship a blank pin", entry.hasBlankPin())
       assertTrue("${entry.role} must be fully configured", entry.isConfigured())
-      assertTrue(entry.sourceUrl.startsWith(PRODUCTION_URL_PREFIX))
+      assertTrue(entry.sourceUrl.startsWith(if (entry.role == ModelPackRole.LLM) PRODUCTION_URL_PREFIX else OFFICIAL_EMBEDDING_URL_PREFIX))
       assertTrue(entry.sourceUrl.startsWith("https://"))
       assertTrue(isSafeModelPackFileName(entry.fileName))
       assertTrue(SHA256_PATTERN.matches(entry.sha256))
@@ -42,7 +45,7 @@ class PinnedModelPacksTest {
   }
 
   @Test
-  fun productionMatchesTheVerifiedModelPacksV1Release() {
+  fun productionMatchesTheVerifiedReleaseAndOfficialEmbeddingTask() {
     val llm = productionEntry(ModelPackRole.LLM)
     assertEquals(ModelPackRuntime.LITERT_LM, llm.runtime)
     assertEquals(ModelPackFormat.LITERTLM, llm.format)
@@ -57,30 +60,45 @@ class PinnedModelPacksTest {
 
     val embedding = productionEntry(ModelPackRole.EMBEDDING)
     assertEquals(ModelPackRuntime.MEDIAPIPE_TEXT, embedding.runtime)
-    assertEquals(ModelPackFormat.TFLITE, embedding.format)
-    assertEquals("embeddinggemma-300m", embedding.version)
-    assertEquals("embeddinggemma-300M_seq512_mixed-precision.tflite", embedding.fileName)
-    assertEquals(179_132_472L, embedding.sizeBytes)
+    assertEquals(ModelPackFormat.TASK, embedding.format)
+    assertEquals("embeddinggemma-300m-task-v1", embedding.version)
+    assertEquals("embedding_gemma.task", embedding.fileName)
+    assertEquals(183_816_181L, embedding.sizeBytes)
     assertEquals(
-      "ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a",
+      "913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad",
       embedding.sha256,
     )
-    assertEquals(PRODUCTION_URL_PREFIX + "embeddinggemma-300M_seq512_mixed-precision.tflite", embedding.sourceUrl)
+    assertEquals(OFFICIAL_EMBEDDING_URL_PREFIX + "embedding_gemma.task", embedding.sourceUrl)
   }
 
   @Test
-  fun productionEmbeddingUsesTheRealTfliteArtifactAndLlmKeepsLitertlm() {
+  fun productionEmbeddingIncludesTokenizerTaskAndLlmKeepsLitertlm() {
     val llm = productionEntry(ModelPackRole.LLM)
     val embedding = productionEntry(ModelPackRole.EMBEDDING)
 
     assertEquals(ModelPackFormat.LITERTLM, llm.format)
     assertTrue(llm.fileName.endsWith(".litertlm"))
-    assertEquals(ModelPackFormat.TFLITE, embedding.format)
-    assertTrue(embedding.fileName.endsWith(".tflite"))
-    assertFalse(embedding.fileName.endsWith(".task"))
+    assertEquals(ModelPackFormat.TASK, embedding.format)
+    assertFalse(embedding.fileName.endsWith(".tflite"))
+    assertTrue(embedding.fileName.endsWith(".task"))
     assertFalse(llm.sourceUrl == embedding.sourceUrl)
     assertFalse(llm.fileName == embedding.fileName)
     assertFalse(llm.sha256 == embedding.sha256)
+  }
+
+  @Test
+  fun officialTaskMatchesItsInstalledRowAndRejectsTheHistoricalRawPin() {
+    val current = productionEntry(ModelPackRole.EMBEDDING)
+    assertTrue(current.matchesInstalled(current.toModelPack(ModelPackState.INSTALLED)))
+    val raw = current.copy(
+      format = ModelPackFormat.TFLITE,
+      version = "embeddinggemma-300m",
+      fileName = "embeddinggemma-300M_seq512_mixed-precision.tflite",
+      sizeBytes = 179_132_472L,
+      sha256 = "ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a",
+      sourceUrl = PRODUCTION_URL_PREFIX + "embeddinggemma-300M_seq512_mixed-precision.tflite",
+    )
+    assertFalse(current.matchesInstalled(raw.toModelPack(ModelPackState.INSTALLED)))
   }
 
   @Test
@@ -157,6 +175,9 @@ class PinnedModelPacksTest {
   private companion object {
     const val PRODUCTION_URL_PREFIX =
       "https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/"
+
+    const val OFFICIAL_EMBEDDING_URL_PREFIX =
+      "https://storage.googleapis.com/mediapipe-models/text_embedder/embedding_gemma/int4int8/1/"
 
     val SHA256_PATTERN = Regex("[0-9a-f]{64}")
   }

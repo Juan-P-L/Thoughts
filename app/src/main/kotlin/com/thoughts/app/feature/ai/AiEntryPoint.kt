@@ -2,8 +2,12 @@ package com.thoughts.app.feature.ai
 
 import com.thoughts.app.domain.ai.GeneratedNoteRepository
 import com.thoughts.app.domain.ai.SelectionSummaryGenerator
+import com.thoughts.app.domain.embedding.TextEmbedder
+import com.thoughts.app.domain.index.EmbeddingScheduler
 import com.thoughts.app.domain.model.PinnedModelPack
 import com.thoughts.app.domain.repository.AiRepository
+import com.thoughts.app.domain.repository.ChunkRepository
+import com.thoughts.app.domain.repository.EmbeddingRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
 import com.thoughts.app.domain.setup.AiEngineWarmup
@@ -40,4 +44,16 @@ interface AiEntryPoint {
   fun generatedNoteRepository(): GeneratedNoteRepository
 
   fun selectionSummaryGenerator(): SelectionSummaryGenerator
+
+  /** The embedding stage, used by instrumented tests to drive a pass without the editor. */
+  fun textEmbedder(): TextEmbedder
+
+  /** Enqueues the same work the editor path enqueues, so tests assert the production seam. */
+  fun embeddingScheduler(): EmbeddingScheduler
+
+  /** Reads back the vectors the embedding stage wrote. */
+  fun embeddingRepository(): EmbeddingRepository
+
+  /** Seeds a chunked note without going through the chunker. */
+  fun chunkRepository(): ChunkRepository
 }

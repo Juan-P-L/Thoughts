@@ -141,7 +141,7 @@ Rules:
 
 ### AI Readiness
 - `NOTES_ONLY`: no usable model pack. Notes features work; AI entry points are disabled with a setup call to action.
-- `READY`: both capabilities are ready. All AI actions are enabled. This is unreachable in production until `embedding-pipeline` writes the index markers.
+- `READY`: both capabilities are ready. All AI actions are enabled. The embedding pipeline writes the index markers after a successful note pass, making this reachable in production.
 - `DEGRADED`: at least one pack is usable but some capability is blocked. Transform can be ready while Ask is blocked, or both can be blocked; notes remain usable and the blocked surface explains what is missing.
 
 Capability matrix:
@@ -232,3 +232,9 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 - The user switches the UI language: stored notes, existing drafts, and running generations retain their content/language; every new execution, including Retry, uses the current UI language. Repeated valid output is acceptable; stale-language output requires checking session state, snapshots, and the actual generation request before diagnosing caching.
 - The device has no network on first launch: Notes-Only Mode works; model setup explains that a one-time connection is required.
 - The device is in airplane mode after setup: all notes and AI actions work; the app never attempts a network call.
+
+## Embedding Stage (2026-11-15)
+
+After chunking, a unique per-note WorkManager request validates the installed embedding pack and local pinned-size file before mutating the note. Missing/mismatched packs leave `CHUNKED` available for the post-install backlog. A valid pass uses `CHUNKED | INDEXING | FAILED -> INDEXING -> INDEXED`, with body-guarded state writes and a chunk-set recheck before persistence. Each chunk gets one 768-dimensional finite float vector from document formatting with the note title. Query formatting omits the title. A deterministic estimate, including title/template, bounds input to 512 tokens; truncation preserves code points and word boundaries.
+
+`INDEXED` means current chunks and embeddings, not completed lexical indexing: `lexicalScorerVersion` remains unchanged until that feature. Only after vectors are stored does the pipeline publish the pinned `embeddingModelId` and positive `hnswIndexVersion`, making capability-aware `READY` reachable without changing the readiness rules. `lastFullIndexAt` stays reserved for rebuild. Cancellation leaves `INDEXING` and propagates; subsequent scheduled work accepts it. Transient per-note failures resume from `FAILED`, with three total attempts. The bounded install backlog dispatches up to 50 `CHUNKED`/`INDEXING` notes oldest-first and keeps existing per-note retries; it is not a full rebuild or startup sweep.
