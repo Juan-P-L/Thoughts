@@ -413,7 +413,8 @@ directly.
   back. Transactional invariants: note purge (note + note-tags + chunks + embeddings, AI provenance
   untouched), tag delete (tag + note-tags, notes kept), chunk replacement (old chunks and their
   embeddings removed), tag create/update uniqueness checks, and note-tag deduplication. Embedding
-  generation, HNSW queries and indexing state transitions are not implemented here.
+  generation and indexing state transitions belong to the embedding pipeline; the HNSW
+  nearest-neighbour read lives in `EmbeddingRepositoryImpl.nearestNeighbors`.
 - `data/di/DatabaseModule.kt` provides the single `BoxStore`
   (`MyObjectBox.builder().androidContext(context).build()`) and a `@Qualifier` `@IoDispatcher`
   (`Dispatchers.IO`). The provider is `@Singleton` and lazy: nothing injects it at startup, so the
@@ -439,8 +440,9 @@ directly.
   `NoteRepositoryImpl` without bumping the tag-link revision. The pure list builder ignores links
   whose note or tag is missing, so stale snapshots never produce a visible card, chip or filter
   option; the next tag write re-queries and drops them. A crash between `getOrCreate()` and `add()`
-  can leave an unused tag row, which stays hidden until the user types that name again. HNSW query
-  APIs and retrieval ranking remain future work; the embedding pipeline is implemented below.
+  can leave an unused tag row, which stays hidden until the user types that name again. HNSW querying
+  is implemented (see Semantic Retrieval); lexical scoring, ranking fusion and thresholds remain
+  future work.
 - Schema/source policy:
   - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
     `com.android.legacy-kapt`. The model file is committed and is the schema baseline; never
@@ -576,6 +578,39 @@ directly.
 - `IndexingModule` composes in-process chunking followed by per-note WorkManager enqueue. A plain `CoroutineWorker` resolves a production Hilt entry point; there is no `hilt-work` dependency or custom worker factory. Worker metadata/file preflight runs before the use case, so absent/mismatched packs preserve `CHUNKED` without constructing a native engine. Saves use unique per-note `REPLACE`. An embedding-pack install triggers a unique backlog `KEEP`: discovery on `Dispatchers.IO` sorts active `CHUNKED`/`INDEXING` notes by `updatedAt`, then id, takes 50, and awaits per-note `KEEP` enqueue operations. Each note owns its retry chain (three total transient attempts); backlog dispatch cannot cancel it or overwrite its outcome with another note's success. This is one bounded pass, not a startup recovery sweep.
 - Build-only `buildSrc` pins ASM `9.9` for the Java visitor and real-AAR guard. The small abstract factory lives in `app/build.gradle.kts` and compiles against that script's existing AGP `9.5.1` classpath; `buildSrc` has no AGP/Kotlin plugin dependency, avoiding parent-classloader API identity conflicts. Public `transformClassesWith` with `InstrumentationScope.ALL` registers for every app variant. Only `com.google.mediapipe.tasks.core.logging.TasksStatsLoggerFactory` is selected. Its public `create(Context,String,String):TasksStatsLogger` ABI stays intact; the sole static `TasksStatsProtoLogger.create(Context,String,String):TasksStatsProtoLogger` invocation becomes the existing `TasksStatsDummyLogger.create(Context,String,String):TasksStatsDummyLogger`. This avoids MediaPipe initializing the excluded CCT telemetry backend. No shadow class, runtime dependency or model change is introduced. The visitor fails the build unless exactly one expected method/call is found; upgrades must recheck pinned bytecode and real inference. Build-logic tests transform the real tasks-core 1.2.2 AAR and write pre-dex output to `buildSrc/build/reports/mediapipe/TasksStatsLoggerFactory.class`.
 - Default tests use fakes/local small files and skip real embedding before model access. Only `RealEmbeddingDeviceTest` with `thoughtsRealEmbedding=1` loads the manually provisioned pinned model, verifies document/query vectors and repeated-input cosine. Its test data is disposable; final bilingual airplane-mode acceptance remains on a compatible physical phone.
+
+## Semantic Retrieval
+
+- `domain/retrieval/SemanticRetrieval.kt` owns the `SemanticRetriever` port, `RetrievedChunk`
+  (chunk/note ids, note title, ordinal, text, offsets, raw cosine distance), `SemanticSearchResult`
+  (hits, `examinedCandidates`, `candidateLimitReached`), `EmbeddingNeighbor`, and the constants
+  `DEFAULT_RESULT_LIMIT = 8`, `MAX_RESULT_LIMIT = 20`, `CANDIDATE_FACTOR = 4`,
+  `MAX_CANDIDATES = 50` with `candidateBudget(limit) = min(limit * 4, 50)`.
+- `EmbeddingRepository.nearestNeighbors(queryVector, maxResults)` is the single HNSW read. It rejects a
+  non-positive limit, a vector that is not exactly 768 floats, and non-finite values before `read { }`,
+  then queries `vector.nearestNeighbors(vector, maxResults).and(modelId.equal(EMBEDDING_MODEL_ID))`
+  and runs `Query.findWithScores()`. That API requires no `order`/`filter`/`comparator`; results are
+  mapped through `ObjectWithScore.get()`/`score`, re-filtered by `modelId` in Kotlin, and sorted by
+  `(distance, chunkId)`. Scores are ObjectBox's raw cosine distance (lower = closer) and are never
+  converted to a similarity here.
+- `ChunkRepository.getByIds` and `NoteRepository.getByIds` answer one `id.oneOf(LongArray)` query each
+  and return an empty list for an empty id set, so candidate mapping is two bounded reads rather than
+  a scan.
+- `ai/retrieval/EmbeddingSemanticRetriever` (`@Singleton`, bound by `ai/di/RetrievalModule`, exposed to
+  `feature/` as `AiEntryPoint.semanticRetriever()`) embeds exactly one `QUERY` input without a title,
+  re-checks the 768/finite invariant (`EmbeddingUnavailableException`), reads the bounded neighbours,
+  keeps only candidates whose chunk and note exist, whose note is not soft-deleted and is
+  `IndexState.INDEXED`, deduplicates by chunk, sorts by `(distance, chunkId)`, and takes `limit`.
+  `examinedCandidates` counts the raw neighbours and `candidateLimitReached` reports that the whole
+  budget was consumed. Retrieval never reads `IndexManifest`, never retries with a larger budget,
+  never caches, and never writes; `CancellationException` and embedder failures propagate unchanged.
+- `HnswEmbeddingQueryTest` proves the query on a real temporary store against brute-force cosine over
+  the vectors read back from disk (24 rows, k = 5: exact ordering agreement, ~zero distance for an
+  identical vector, repeatability, foreign-model exclusion, delete visibility, store reopen).
+  `SemanticRetrieverTest` and `SemanticRetrievalPersistenceTest` cover the port contract and the real
+  store mapping/filtering. `RealSemanticRetrievalDeviceTest` (`thoughtsRealRetrieval=1`) is the only
+  opt-in real-model gate: it seeds the agreed six-note EN/ES fixture through the production
+  `EmbedNoteUseCase` and asserts each question retrieves its own note and chunk in the top 3.
 
 
 

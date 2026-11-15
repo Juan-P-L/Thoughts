@@ -238,3 +238,16 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 After chunking, a unique per-note WorkManager request validates the installed embedding pack and local pinned-size file before mutating the note. Missing/mismatched packs leave `CHUNKED` available for the post-install backlog. A valid pass uses `CHUNKED | INDEXING | FAILED -> INDEXING -> INDEXED`, with body-guarded state writes and a chunk-set recheck before persistence. Each chunk gets one 768-dimensional finite float vector from document formatting with the note title. Query formatting omits the title. A deterministic estimate, including title/template, bounds input to 512 tokens; truncation preserves code points and word boundaries.
 
 `INDEXED` means current chunks and embeddings, not completed lexical indexing: `lexicalScorerVersion` remains unchanged until that feature. Only after vectors are stored does the pipeline publish the pinned `embeddingModelId` and positive `hnswIndexVersion`, making capability-aware `READY` reachable without changing the readiness rules. `lastFullIndexAt` stays reserved for rebuild. Cancellation leaves `INDEXING` and propagates; subsequent scheduled work accepts it. Transient per-note failures resume from `FAILED`, with three total attempts. The bounded install backlog dispatches up to 50 `CHUNKED`/`INDEXING` notes oldest-first and keeps existing per-note retries; it is not a full rebuild or startup sweep.
+
+## Semantic Retrieval Stage (2026-11-15)
+
+Ask AI can now match a question to stored chunks, but nothing ranks, deduplicates by note, thresholds or answers yet. One search embeds the question once with query formatting (no title) and asks the HNSW index for a bounded candidate set: `min(limit * 4, 50)` neighbours for a validated `limit` in `1..20` (default 8). The port returns at most `limit` hits plus the number of candidates examined and whether the budget was reached.
+
+Result semantics:
+
+- A hit is one `RetrievedChunk`: chunk id, note id, the note's current title, `ordinal`, `text`, and `startOffset..endOffset`, plus the raw cosine distance from the index. Lower distance means closer; it is not a similarity and is not normalized or thresholded here.
+- Hits are ordered by `(distance, chunkId)`, so equal distances break deterministically by chunk id. Duplicate chunk ids collapse to one hit.
+- Only live sources count. A candidate is dropped when its chunk row is missing, its note row is missing, the note is soft-deleted, or the note is not `INDEXED`. A note that is being re-chunked or re-embedded (`STALE`/`INDEXING`/`CHUNKED`/`FAILED`) is hidden until the pipeline restores `INDEXED`: correctness wins over temporary availability.
+- Post-filtering can yield fewer than `limit` hits when the budget is consumed. `candidateLimitReached` reports that case; retrieval does not retry with a larger budget, cache results, or scan the table.
+- An empty index, or no rows for the current model family, is a normal empty result: zero hits, zero examined candidates, and exactly one query embedding. Retrieval never reads `IndexManifest`; readiness gating stays where it is.
+- The embedder is the only capability boundary. An unavailable embedder or an invalid (wrong-length or non-finite) vector fails the search before any note, chunk or embedding is read for mapping.

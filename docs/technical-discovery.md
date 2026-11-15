@@ -147,8 +147,9 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - `objectbox-domain-storage` declares the annotation and proves that 768-float vectors persist
   across a store reopen. Generated `MyObjectBox.java` contains
   `.hnswParams(768, ..., HnswDistanceType.Cosine, ...)`; the model JSON only records that `vector` is
-  indexed. The nearest-neighbor query API remains pending in `hnsw-semantic-retrieval`;
-  exhaustive insert/delete benchmarks and recall tuning are deferred.
+  indexed. `hnsw-semantic-retrieval` implements the query with the resolved 5.4.2 API
+  (`Property.nearestNeighbors`, `.and(modelId.equal(...))`, `Query.findWithScores()`); exhaustive
+  insert/delete benchmarks and recall tuning are deferred.
 - The existing starting guidance is `neighborsPerNode = 30` and `indexingSearchCount = 100`. Validate retrieval correctness on the small bilingual fixture set; broad parameter tuning is deferred.
 - Insert embeddings inside a transaction during note indexing.
 - Delete the old embedding object before inserting the new one when a chunk changes.
@@ -288,9 +289,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - ObjectBox 5.4.2 does not persist Kotlin enums directly; enums are stored as their `name` strings
   and mapped back with `valueOf`. `List<Long>` is stored as `LongArray` (`AiJob.sourceNoteIds`), and
   the embedding vector is an optional/nullable `FloatArray` property.
-- HNSW index on the chunk embedding property; ObjectBox handles persistence and reactive queries.
-  This slice declares and persists the index but does not query it; nearest-neighbor retrieval ships
-  with `hnsw-semantic-retrieval`.
+- HNSW index on the chunk embedding property; ObjectBox handles persistence, and
+  `EmbeddingRepositoryImpl.nearestNeighbors` now queries it with cosine distance.
 - Note list observation: `NoteRepositoryImpl.observeActive()` uses a `MutableStateFlow<Long>`
   revision counter bumped after every note write, mapped to `queryActive()` on the IO dispatcher.
   This keeps the single-writer repository deterministic without new ObjectBox reactive APIs or a
@@ -397,7 +397,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `ModelPackDownloader`, asserts monotonic progress ending at the pinned size, exact byte size,
   lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 764 MB, needs roughly
   1 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
-- ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. HNSW query correctness is still deferred to `hnsw-semantic-retrieval`.
+- ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. `hnsw-semantic-retrieval` adds `HnswEmbeddingQueryTest`, which compares the real HNSW query with brute-force cosine over the vectors read back from the same temporary store; exhaustive recall/latency benchmarks remain deferred.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
   `note-editor-crud` adds `NoteEditorCrudTest` (create/edit, activity relaunch, delete/undo/expiry) and
@@ -479,6 +479,17 @@ Default unit/device tests never load/download a model. The explicit `thoughtsRea
 
 
 The transformer factory is an abstract top-level class in `app/build.gradle.kts`, compiled against the already applied AGP classpath. Its Java visitor and real-AAR guard remain in `buildSrc`, which depends only on pinned ASM 9.9 and test-only JUnit/AAR. An AGP API dependency in `buildSrc` splits parent/child class identities (and can shadow the configured Kotlin API); do not introduce a second AGP plugin graph there. This location preserves public instrumentation integration while avoiding duplicate plugin loading.
+
+## Implemented Semantic Retrieval (2026-11-15)
+
+`hnsw-semantic-retrieval` turns the persisted index into the first real read path; no schema, annotation, dependency or model change was needed.
+
+- `EmbeddingRepositoryImpl.nearestNeighbors` runs `embeddings.query(EmbeddingEntity_.vector.nearestNeighbors(queryVector, maxResults).and(EmbeddingEntity_.modelId.equal(EMBEDDING_MODEL_ID)))` and reads it with `Query.findWithScores()`. The resolved ObjectBox 5.4.2 artifact exposes `Property.nearestNeighbors(FloatArray, Int): PropertyQueryCondition<T>`, `QueryCondition.and(...)`, and `Query.findWithScores(): List<ObjectWithScore<T>>` with `get()`/`score`. The combined HNSW + equality condition works in practice: `HnswEmbeddingQueryTest` returns only the current model family, and an exact-match row from another family is excluded. `findWithScores()` rejects a query that also sets `order`, `filter` or `comparator`, so determinism comes from an explicit `(distance, chunkId)` sort instead.
+- Scores are ObjectBox's raw COSINE distance: `0.0` for an identical vector and non-decreasing output. They are kept as `Double` distances rather than converted to similarities; normalization and thresholds belong to `hybrid-ranking`.
+- A malformed query never reaches ObjectBox: a non-positive limit, a vector that is not exactly 768 floats, or a non-finite value raises `IllegalArgumentException` inside the repository, and the same invariant in `EmbeddingSemanticRetriever` raises `EmbeddingUnavailableException` before any storage call.
+- The candidate budget is `min(limit * 4, 50)` for accepted limits `1..20`, so one question can never trigger a full-table scan. `examinedCandidates` reports the raw neighbour count and `candidateLimitReached` reports budget consumption; there is no retry loop and no cached result.
+- Post-filtering is deliberate: after the query, candidates whose chunk row is missing, whose note is missing, soft-deleted, or not `INDEXED` are dropped, so a search can return fewer than `limit` hits. `chunkId`-keyed deduplication and the `(distance, chunkId)` sort keep the output deterministic.
+- `RealSemanticRetrievalDeviceTest` (`thoughtsRealRetrieval=1`) embeds a six-note Spanish/English fixture through the production `EmbedNoteUseCase` and searches through the production `SemanticRetriever`. On the emulator run (API 37, `sdk_gphone16k_x86_64`), both the English and Spanish launch-review questions returned the expected note and chunk at rank 0, with 6 examined candidates of a 12 budget, in about 2.6 s per query. Timings are contextual; ANN recall tuning, HNSW parameter sweeps and scale benchmarks remain deferred.
 
 ## Official Embedding Task Packaging Correction (2026-11-15)
 

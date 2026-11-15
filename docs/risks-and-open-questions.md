@@ -73,7 +73,7 @@ Accepted summarize evidence includes an opt-in real-model run on an emulator, no
 
 ### Retrieval and Grounding
 
-Home search is a separate title/body matcher and proves no Ask AI ranking quality. Hybrid retrieval still needs embeddings, lexical ranking, HNSW, normalization, relevance thresholds, and source mapping. The small bilingual fixture set must cover names/dates and insufficient context. If no source is usable, return the existing insufficient-information response without calling the LLM. A SQLite FTS5 sidecar remains a later fallback, not a new MVP dependency.
+Home search is a separate title/body matcher and proves no Ask AI ranking quality. Hybrid retrieval now has a working HNSW nearest-neighbour read (`hnsw-semantic-retrieval`): 768-dimensional COSINE ANN with `min(limit * 4, 50)` bounded candidates, `modelId` filtering, `(distance, chunkId)` deterministic ordering, and `INDEXED`-only source mapping. It still needs lexical ranking, score normalization, relevance thresholds, deduplication, and Ask AI wiring. The small bilingual fixture set must cover names/dates and insufficient context. If no source is usable, return the existing insufficient-information response without calling the LLM. A SQLite FTS5 sidecar remains a later fallback, not a new MVP dependency. Residual risks: ANN recall on tiny libraries is expected but must be reported, not loosened; post-filtering can return fewer than `limit` hits when the candidate budget is consumed; combining the HNSW condition with `modelId` is supported in ObjectBox 5.4.2 but the Kotlin-side filter remains a guard; no caching or persistence of results.
 
 ### Index Drift and Corruption
 

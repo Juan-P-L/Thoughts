@@ -19,6 +19,14 @@ interface NoteRepository {
   suspend fun get(id: Long): Note?
 
   /**
+   * Notes whose ids are in [ids], in no particular order.
+   *
+   * Rows are returned regardless of [Note.deletedAt], so a caller can distinguish a missing note
+   * from a soft-deleted one. An empty [ids] returns an empty list without querying storage.
+   */
+  suspend fun getByIds(ids: List<Long>): List<Note>
+
+  /**
    * Atomically sets [indexState] only while the active note's body still equals
    * [expectedBodyMarkdown].
    *

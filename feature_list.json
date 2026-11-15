@@ -390,13 +390,23 @@
     "depends_on": [
       "embedding-pipeline"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "A small deterministic fixture compares nearest-neighbor results with brute-force cosine as a correctness check.",
       "Dimension mismatch, empty index, deleted or superseded chunks, and source-note mapping are handled.",
       "Expected source chunks are retrieved from the agreed bilingual cases; observed timings are contextual, with no mandatory 1k/5k/10k scale benchmark."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-15 (implementer): base 43271c4 (accepted embedding-pipeline merge) plus uncommitted worktree feature/hnsw-semantic-retrieval. ./init.sh -> 'Baseline verification passed.' (BUILD SUCCESSFUL).",
+      "Unit: bash scripts/gw.sh :app:testDebugUnitTest --rerun -> BUILD SUCCESSFUL; 48 suites / 0 failures / 0 errors, including SemanticRetrieverTest 12, HnswEmbeddingQueryTest 7, SemanticRetrievalPersistenceTest 6 (25 new tests, fake vectors only, no socket/native model).",
+      "Screenshot: bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite -> BUILD SUCCESSFUL; 38 previews / 0 failures / diffPercent 0.0 (no reference change).",
+      "Lint: bash scripts/gw.sh :app:lintDebug -> BUILD SUCCESSFUL; 0 errors (pre-existing warnings only).",
+      "Schema: git diff --exit-code -- app/objectbox-models/default.json -> exit 0; git diff --check -> exit 0; no dependency/permission/UI/string change.",
+      "Opt-in real gate: ANDROID_SERIAL=emulator-5554, provisioned embedding_gemma.task, -e thoughtsRealRetrieval 1 -> RealSemanticRetrievalDeviceTest 1 test / 0 failures / 0 skipped; both EN and ES questions retrieved their expected note in top-3 (logged timings/model version, no note text).",
+      "Connected: ANDROID_SERIAL=emulator-5554 full :app:connectedDebugAndroidTest -> BUILD SUCCESSFUL; 45 tests / 0 failures / 0 errors / 3 skipped (the three opt-in real tests).",
+      "Scope guards: feature/ has no ai/data import; nearestNeighbors only in repository + retriever; no manifest/dependency/permission/backup/init change.",
+      "2026-11-15 (independent validator): ACCEPT. All 8 scenarios pass; 0 Critical/High/Medium/Low findings. Validation record: docs/validations/hnsw-semantic-retrieval.md. Reran no checks (evidence fresh); inspected unit 48 suites / 25 new tests, screenshot 38/38, lint 0 errors, schema guard exit 0, git diff --check, opt-in real gate 1/0/0, connected 45/0/3 skipped, scope guards. Durable docs reviewed."
+    ],
     "notes": "Keep the existing 768-dimensional COSINE HNSW contract and bounded candidates. Exhaustive recall/latency studies and parameter sweeps are deferred by the 2026-11-12 discovery. See docs/technical-discovery.md."
   },
   {
