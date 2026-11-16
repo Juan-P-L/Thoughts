@@ -139,3 +139,11 @@ The mandatory native gate found that the previous raw `.tflite` cannot initializ
 The lexical scorer scans and hashes the complete eligible corpus inside a coherent read snapshot before background scoring, with no raw substring prefilter. This preserves accent-folded/title-only matches and complete IDF statistics, but its CPU, memory and read-transaction duration grow with the library. No capacity guarantee or exhaustive benchmark has been established. Later optimization must preserve corpus statistics and source validity; FTS5 remains a later fallback.
 
 Version-1 normalization folds ñ to n (`año`/`ano` collide), and proper names equal to conservative stopwords cannot match those tokens. There is no stemming, synonym, translation, prefix/phrase or date parser; dates split into numeric components without semantic date equivalence. Synthetic ES/EN name/date fixtures prove deterministic mechanics, not final agreed physical-device retrieval quality. The atomic manifest transform prevents the two existing index writers from erasing concurrent lexical markers; unrelated replacement upserts remain explicit whole-row operations.
+
+### Ask UI Is Not Yet Production Answering
+
+The Ask single-exchange UI and lifecycle are implemented behind a cancellable domain stream.
+Until `ask-ai-grounded-answer`, a ready production submission reports answering unavailable; no
+demonstration answer, ungrounded model call or invented source is substituted. Source mapping,
+disclosure, saving and physical bilingual grounded-quality acceptance remain pending. Automated
+UI evidence uses an explicit non-exported debug host and does not prove real-model quality.

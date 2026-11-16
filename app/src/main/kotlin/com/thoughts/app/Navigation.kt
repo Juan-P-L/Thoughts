@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -28,6 +29,9 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.thoughts.app.domain.ai.AskAnswerGenerator
+import com.thoughts.app.domain.ai.UnavailableAskAnswerGenerator
+import com.thoughts.app.feature.askai.AskAiViewModel
 import com.thoughts.app.domain.ai.GeneratedNoteRepository
 import com.thoughts.app.domain.ai.SelectionSummaryGenerator
 import com.thoughts.app.domain.model.ModelPackRole
@@ -48,7 +52,7 @@ import com.thoughts.app.feature.transform.TransformPromptViewModel
 import com.thoughts.app.feature.transform.TransformSelectionViewModel
 import com.thoughts.app.ui.TransformPromptRoute
 import com.thoughts.app.ui.ai.AiSetupRoute
-import com.thoughts.app.ui.askai.AskAiScreen
+import com.thoughts.app.ui.askai.AskAiRoute
 import com.thoughts.app.ui.notes.NoteEditorRoute
 import com.thoughts.app.ui.notes.NotesRoute
 import com.thoughts.app.ui.settings.BackupSettingsRoute
@@ -69,6 +73,7 @@ import dagger.hilt.android.EntryPointAccessors
 fun ThoughtsApp(
   modifier: Modifier = Modifier,
   summaryGenerator: SelectionSummaryGenerator? = null,
+  askGenerator: AskAnswerGenerator = UnavailableAskAnswerGenerator,
 ) {
   val navigationState = rememberAppNavigationState(startRoute = Notes, topLevelRoutes = TopLevelRoutes)
   val navigator = remember(navigationState) { AppNavigator(navigationState) }
@@ -172,7 +177,13 @@ fun ThoughtsApp(
               LaunchedEffect(aiState.readiness.ask.isReady) {
                 if (aiState.readiness.ask.isReady) aiViewModel.prepare(AiCapability.ASK)
               }
-              AskAiScreen(
+              val askViewModel: AskAiViewModel = viewModel(factory = AskAiViewModel.Factory(askGenerator))
+              DisposableEffect(navigator, askViewModel) {
+                navigator.onLeaveAsk = askViewModel::clearSession
+                onDispose { navigator.onLeaveAsk = null }
+              }
+              AskAiRoute(
+                viewModel = askViewModel,
                 state = aiState,
                 onOpenSetup = { navigator.push(AiSetup) },
                 onRetryEngine = { aiViewModel.prepare(AiCapability.ASK) },
@@ -362,17 +373,23 @@ fun rememberAppNavigationState(
  */
 class AppNavigator(private val state: AppNavigationState) {
 
+  // Called before explicit navigation mutates retained stacks; never on composition disposal.
+  internal var onLeaveAsk: (() -> Unit)? = null
+
   fun switchTo(route: NavKey) {
     require(route in state.topLevelRoutes) { "$route is not a top-level route" }
+    if (state.currentRoute == AskAi && route != AskAi) onLeaveAsk?.invoke()
     state.topLevelRoute = route
   }
 
   fun push(route: NavKey) {
     require(route !in state.topLevelRoutes) { "$route is a top-level route; use switchTo" }
+    if (state.currentRoute == AskAi) onLeaveAsk?.invoke()
     state.backStacks.getValue(state.topLevelRoute).add(route)
   }
 
   fun goBack() {
+    if (state.currentRoute == AskAi) onLeaveAsk?.invoke()
     val currentStack = state.backStacks.getValue(state.topLevelRoute)
     val currentRoute = currentStack.last()
     if (currentRoute == state.topLevelRoute) {

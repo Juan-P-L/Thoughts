@@ -204,4 +204,14 @@
 
     <!-- Shared actions -->
     <string name="action_back">Back</string>
+    <string name="ask_ai_scope">All notes</string>
+    <string name="ask_ai_clear">Clear session</string>
+    <string name="ask_ai_question_label">Question</string>
+    <string name="ask_ai_send">Ask</string>
+    <string name="ask_ai_retrieving">Finding context…</string>
+    <string name="ask_ai_generating">Writing answer…</string>
+    <string name="ask_ai_completed">Answer complete. Review this draft.</string>
+    <string name="ask_ai_stopped">Stopped. Partial answer discarded.</string>
+    <string name="ask_ai_failed">Could not finish the answer. Try a new question.</string>
+    <string name="ask_ai_unavailable">Answering is not available yet. You can edit or clear your question.</string>
 </resources>

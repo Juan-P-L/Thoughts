@@ -506,3 +506,12 @@ This is a supporting packaging correction discovered by the mandatory real-model
 ### Lexical Metadata Ownership
 
 Lexical token counts, title sets, body lengths and corpus statistics exist only during each search. A completed nonempty corpus pass publishes lexical algorithm version 1 (including no-match searches), while empty/stopword queries and empty corpora leave the marker unchanged. It signals successful algorithm processing, not persisted statistics, complete library coverage, or READY. Publication preserves other fields and never lowers a newer lexical version. Chunking, embedding and lexical publication now use `IndexManifestRepository.update`, which reads/transforms/writes inside one transaction; equal transforms do not write or emit, and observer invalidation follows commit. Existing whole-row `upsert` remains for explicit replacement/fixtures.
+
+## Implemented Ask UI Boundary (2026-11-16)
+
+`ask-ai-chat-ui` adds the single-exchange UI and domain stream port, not the retrieval/prompt/runtime
+integration. The production default returns a typed unavailable failure, localized by the UI,
+without loading a model, retrieving notes or writing data. Controlled debug-only streams verify
+streaming, Stop, replacement, clear, explicit navigation exits, recreation and language snapshots.
+The successor `ask-ai-grounded-answer` owns hybrid retrieval, strict prompts, insufficient-context
+judgment and source disclosure. Saving still belongs to `save-answer-as-note`.
