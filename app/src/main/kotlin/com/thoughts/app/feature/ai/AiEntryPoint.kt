@@ -10,6 +10,7 @@ import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.EmbeddingRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
+import com.thoughts.app.domain.retrieval.HybridRetriever
 import com.thoughts.app.domain.retrieval.SemanticRetriever
 import com.thoughts.app.domain.retrieval.LexicalRetriever
 import com.thoughts.app.domain.setup.AiEngineWarmup
@@ -67,4 +68,7 @@ interface AiEntryPoint {
 
   /** Model-free lexical scores for the later hybrid ranking stage. */
   fun lexicalRetriever(): LexicalRetriever
+
+  /** The ranked, thresholded, note-capped context for one Ask AI question. */
+  fun hybridRetriever(): HybridRetriever
 }

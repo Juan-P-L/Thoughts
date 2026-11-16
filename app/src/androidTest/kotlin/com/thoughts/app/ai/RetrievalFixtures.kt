@@ -8,6 +8,7 @@ import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.NoteRepository
+import java.security.MessageDigest
 
 /**
  * The agreed small bilingual fixture for the opt-in retrieval gate.
@@ -18,11 +19,12 @@ import com.thoughts.app.domain.repository.NoteRepository
  */
 data class RetrievalFixtureNote(val title: String, val body: String)
 
-/** One agreed question and the fixture note it must retrieve. */
+/** One agreed question, the fixture note it must retrieve, and a fact that must survive retrieval. */
 data class RetrievalFixtureQuestion(
   val language: String,
   val question: String,
   val expectedTitle: String,
+  val expectedFact: String,
 )
 
 val retrievalFixtureNotes =
@@ -59,11 +61,13 @@ val retrievalFixtureQuestions =
       language = "en",
       question = "When is the launch review?",
       expectedTitle = "Launch plan",
+      expectedFact = "Friday",
     ),
     RetrievalFixtureQuestion(
       language = "es",
       question = "¿Cuándo es la revisión del lanzamiento?",
       expectedTitle = "Plan de lanzamiento",
+      expectedFact = "viernes",
     ),
   )
 
@@ -102,7 +106,9 @@ suspend fun seedRetrievalFixture(
               text = fixture.body,
               startOffset = 0,
               endOffset = fixture.body.length,
-              contentHash = "fixture-hash",
+              // A real lowercase SHA-256: the lexical snapshot validates the hash before scoring, so a
+              // placeholder would make these notes invisible to hybrid retrieval.
+              contentHash = sha256Hex(fixture.body),
               indexVersion = 1,
             ),
           ),
@@ -116,3 +122,9 @@ suspend fun seedRetrievalFixture(
   }
 
 private const val FIXTURE_TIMESTAMP = 1_700_000_000_000L
+
+/** Lowercase hex SHA-256 of the UTF-8 text, matching what the chunker writes. */
+private fun sha256Hex(text: String): String =
+  MessageDigest.getInstance("SHA-256")
+    .digest(text.toByteArray(Charsets.UTF_8))
+    .joinToString("") { byte -> "%02x".format(byte) }

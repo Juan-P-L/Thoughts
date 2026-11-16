@@ -2,8 +2,10 @@ package com.thoughts.app.ai.di
 
 import com.thoughts.app.ai.retrieval.EmbeddingSemanticRetriever
 import com.thoughts.app.ai.retrieval.ChunkLexicalRetriever
+import com.thoughts.app.ai.retrieval.WeightedHybridRetriever
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.LexicalCorpusRepository
+import com.thoughts.app.domain.retrieval.HybridRetriever
 import com.thoughts.app.domain.retrieval.LexicalRetriever
 import com.thoughts.app.domain.retrieval.SemanticRetriever
 import dagger.Binds
@@ -36,4 +38,10 @@ abstract class RetrievalModule {
   abstract fun bindSemanticRetriever(
     retriever: EmbeddingSemanticRetriever,
   ): SemanticRetriever
+
+  @Binds
+  @Singleton
+  abstract fun bindHybridRetriever(
+    retriever: WeightedHybridRetriever,
+  ): HybridRetriever
 }
