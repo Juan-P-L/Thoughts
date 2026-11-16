@@ -441,8 +441,7 @@ directly.
   whose note or tag is missing, so stale snapshots never produce a visible card, chip or filter
   option; the next tag write re-queries and drops them. A crash between `getOrCreate()` and `add()`
   can leave an unused tag row, which stays hidden until the user types that name again. HNSW querying
-  is implemented (see Semantic Retrieval); lexical scoring is implemented (see Lexical Retrieval); ranking fusion and thresholds remain
-  future work.
+  is implemented (see Semantic Retrieval); lexical scoring is implemented (see Lexical Retrieval); ranking fusion, thresholds and the bounded context are implemented (see Hybrid Ranking). Ask AI screens, grounded prompts and physical acceptance remain future work.
 - Schema/source policy:
   - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
     `com.android.legacy-kapt`. The model file is committed and is the schema baseline; never
@@ -636,4 +635,41 @@ This is a supporting packaging correction discovered by the mandatory real-model
 - `Bm25LexicalScorer` uses the complete eligible corpus (including empty filtered fields), per-chunk body-or-title document frequency, body length average clamped to 1, and `idf=ln(1+(N-df+0.5)/(df+0.5))`. Per term, body contribution is `tf*2.2/(tf+1.2*(0.25+0.75*L/avgL))`, plus binary title contribution 2, multiplied by IDF. Positive finite hits sort by descending score then chunk id; duplicate chunk ids collapse but distinct chunks from one note remain. Only result count is bounded (default 8, maximum 20), not corpus statistics.
 - `ChunkLexicalRetriever` validates limits before storage, bypasses storage for zero-token queries, checks cancellation throughout tokenization/scoring and before publication, and propagates failures without partial results. No model/network fallback is present. A successful nonempty corpus pass (even no match) atomically publishes lexical version 1, never lowering a newer version; empty queries/corpora do not publish it.
 - Lexical metadata is transient. The manifest marker means successful on-demand algorithm processing, not persistent statistics, complete index coverage or a readiness change. `IndexManifestRepository.update` transforms the latest row within one write transaction, reuses the sole row, avoids equal writes/events, and notifies after commit. The chunk and embedding writers use the same atomic transform with existing field ownership; `upsert` remains explicit whole-row replacement for fixtures/replacement callers.
-- JVM tokenizer/scorer/retriever tests and real temporary ObjectBox integration cover arithmetic, tokenization, bilingual names/dates, source validity/mapping, current-title/body/delete/reopen visibility, read isolation, cancellation/failure and concurrent manifest fields. Hybrid fusion, relevance thresholds, note deduplication, Ask AI screens and physical acceptance remain separate work.
+- JVM tokenizer/scorer/retriever tests and real temporary ObjectBox integration cover arithmetic, tokenization, bilingual names/dates, source validity/mapping, current-title/body/delete/reopen visibility, read isolation, cancellation/failure and concurrent manifest fields. Fusion, thresholding, note deduplication and the context budget are implemented in Hybrid Ranking; Ask AI screens and physical acceptance remain separate work.
+
+## Hybrid Ranking
+
+- `domain/retrieval/HybridRetrieval.kt` owns the `HybridRetriever` port, `HybridChunk` (chunk/note identity,
+  note title, ordinal, text, offsets, fused score, optional normalized lexical score and optional semantic
+  similarity), `HybridSearchResult` (hits plus both raw pool sizes), and the constants
+  `HYBRID_LEXICAL_WEIGHT = 0.4`, `HYBRID_SEMANTIC_WEIGHT = 0.6`, `MIN_HYBRID_SCORE = 0.4`,
+  `DEFAULT_CONTEXT_CHUNKS = 6`, `MAX_CONTEXT_CHUNKS = 8`, `HYBRID_CANDIDATE_LIMIT = MAX_RESULT_LIMIT` (20),
+  `MAX_CHUNKS_PER_NOTE = 3`, `CONTEXT_ESTIMATED_TOKEN_BUDGET = 1_336` and `CONTEXT_CHUNK_OVERHEAD_TOKENS = 16`.
+  `estimatedContextTokens(title, text)` is `16 + ceil(title chars / 4) + ceil(text chars / 4)`, mirroring the
+  accepted summary budget arithmetic (`2,048 - 512 - 200`).
+- `ai/retrieval/HybridScoreFusion` is a pure object with no coroutines, storage, logging or cache. Lexical scores
+  are `raw / maxRaw` over the fixed 20-candidate pool; semantic scores are `(1 - distance)` clamped to
+  `0.0..1.0`, an absolute cosine similarity; the fused score is exactly `0.4 * lexical + 0.6 * semantic`, with
+  an absent component contributing `0.0` and no renormalization, so a lexical-only chunk tops out at `0.4`.
+  Duplicate chunk ids collapse to the best raw lexical score and the closest distance, and source fields come
+  from the lexical hit when both pools contain the chunk. Non-finite values and scores below the inclusive `0.4`
+  floor are dropped; ties break by fused descending, then semantic similarity descending (`null` as `0.0`), then
+  lexical score descending (`null` as `0.0`), then ascending `chunkId`; at most 3 chunks survive per note; and
+  chunks are added in fused-rank order while they fit the 1,336-token estimate. An oversized chunk is skipped
+  without truncation and the scan continues, so long chunks can under-fill rather than shrink the context.
+- `ai/retrieval/WeightedHybridRetriever` (`@Singleton`, bound in `RetrievalModule`, exposed to `feature/` as
+  `AiEntryPoint.hybridRetriever()`) validates `limit in 1..8` before any retriever call, returns
+  `HybridSearchResult(emptyList(), 0, 0)` for a blank question without calling either retriever, then runs the
+  semantic retriever before the lexical one, each with `limit = 20`. That order lets an unavailable embedder fail
+  before the full-corpus lexical scan and keeps one heavy stage active at a time. `EmbeddingUnavailableException`,
+  storage failures and `CancellationException` propagate unchanged; an exhausted semantic candidate budget never
+  triggers a retry; and fusion caches, persists and logs nothing. The only write in the path remains the lexical
+  retriever's existing manifest marker.
+- Tests: `HybridScoreFusionTest` checks hand-calculated normalization, weights, the inclusive threshold, clamping,
+  non-finite drops, ties, chunk union, the per-note cap and the token budget; `HybridRetrieverTest` covers
+  defaults, limits, blank queries, call order, propagation and the absence of retries or caching;
+  `HybridRankingPersistenceTest` runs both production retrievers over a real temporary ObjectBox store with a
+  scripted embedder. `RealHybridRetrievalDeviceTest` (`thoughtsRealRetrieval=1`) is the only hybrid real-model
+  gate: it seeds the agreed six-note EN/ES fixture through the production `EmbedNoteUseCase` and asserts the
+  expected source is in the top 3 with its supporting fact. That shared fixture writes real lowercase SHA-256
+  chunk hashes, because the lexical snapshot validates them before scoring.
