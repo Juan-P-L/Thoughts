@@ -673,3 +673,19 @@ This is a supporting packaging correction discovered by the mandatory real-model
   gate: it seeds the agreed six-note EN/ES fixture through the production `EmbedNoteUseCase` and asserts the
   expected source is in the top 3 with its supporting fact. That shared fixture writes real lowercase SHA-256
   chunk hashes, because the lexical snapshot validates them before scoring.
+
+## Ask AI Session UI
+
+`domain/ai/AskAnswer.kt` defines one question/language snapshot and a cancellable event stream.
+`feature/askai/AskAiViewModel` owns one exchange in memory, coalesces streamed text every 50 ms,
+flushes completion immediately, and invalidates old executions before cancelling them. It has no
+repository or saved-state dependency. `AskAiRoute` captures `LocalConfiguration` language on each
+submission and enforces the existing Ask capability/warm-up gate.
+
+`AppNavigator` invokes the registered Ask exit hook before switching away, pushing a covering
+route or navigating Back. Composition disposal unregisters that hook without clearing the session;
+Nav3 entry ViewModel retention therefore preserves configuration recreation. Explicit exits clear
+question, draft, error and active work. The production composition root currently supplies
+`UnavailableAskAnswerGenerator`: UI readiness is distinct from implemented grounded answering.
+`ask-ai-grounded-answer` will replace that seam with retrieval and the strict grounded generator.
+Only the non-exported debug `AskTestActivity` injects a deterministic test stream.

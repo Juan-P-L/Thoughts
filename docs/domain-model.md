@@ -272,3 +272,13 @@ Result semantics:
 - A chunk id found by both retrievers is one entry: the best raw lexical score, the closest distance, and the lexical hit's metadata. At most 3 chunks of one note are returned; other notes' chunks move up rather than the note being collapsed to a single chunk.
 - The context is 6 chunks by default and never more than 8. Each candidate costs 16 estimated tokens of overhead plus title and text at `ceil(chars / 4)`, and chunks are added in fused rank until the 1,336-token estimate of the 2,048-token window (`2,048 - 512` output reserve `- 200` prompt reserve) would be exceeded. An oversized chunk is skipped rather than truncated and the scan continues, so long chunks can return fewer than the 5-chunk working target.
 - No candidates, or no candidate above the floor, returns an empty result with the raw pool sizes still reported. No placeholder chunk, fixed "no context" note or generated text is created, and no note, chunk, embedding, job or result row is written; the only write in the path remains the lexical retriever's existing manifest marker.
+
+## Implemented Ask Session UI (2026-11-16)
+
+The `ask-ai-chat-ui` slice stores one question/answer exchange only in its entry ViewModel. Stop
+discards the entire partial answer while retaining the question; clear and explicit navigation
+exits reset all session state. Activity recreation retains the exchange; process death restores
+none of its content. Each submit captures the current UI language without earlier messages.
+No AI Job, AI Result, AI Source or Note is written by this UI slice. Production displays an honest
+unavailable response until `ask-ai-grounded-answer` supplies the grounded stream; source disclosure
+and saving remain in their successor features.

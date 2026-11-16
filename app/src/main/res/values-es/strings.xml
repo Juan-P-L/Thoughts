@@ -210,4 +210,14 @@
 
     <!-- Acciones compartidas -->
     <string name="action_back">Atrás</string>
+    <string name="ask_ai_scope">Todas las notas</string>
+    <string name="ask_ai_clear">Limpiar sesión</string>
+    <string name="ask_ai_question_label">Pregunta</string>
+    <string name="ask_ai_send">Preguntar</string>
+    <string name="ask_ai_retrieving">Buscando contexto…</string>
+    <string name="ask_ai_generating">Escribiendo respuesta…</string>
+    <string name="ask_ai_completed">Respuesta completa. Revisa este borrador.</string>
+    <string name="ask_ai_stopped">Detenido. Se ha descartado la respuesta parcial.</string>
+    <string name="ask_ai_failed">No se pudo completar la respuesta. Prueba otra pregunta.</string>
+    <string name="ask_ai_unavailable">Las respuestas aún no están disponibles. Puedes editar o borrar tu pregunta.</string>
 </resources>
