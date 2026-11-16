@@ -11,6 +11,7 @@ import com.thoughts.app.domain.repository.EmbeddingRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
 import com.thoughts.app.domain.retrieval.SemanticRetriever
+import com.thoughts.app.domain.retrieval.LexicalRetriever
 import com.thoughts.app.domain.setup.AiEngineWarmup
 import com.thoughts.app.domain.setup.LicenseAcceptanceStore
 import com.thoughts.app.domain.setup.ModelSetup
@@ -63,4 +64,7 @@ interface AiEntryPoint {
    * production retrieval graph.
    */
   fun semanticRetriever(): SemanticRetriever
+
+  /** Model-free lexical scores for the later hybrid ranking stage. */
+  fun lexicalRetriever(): LexicalRetriever
 }

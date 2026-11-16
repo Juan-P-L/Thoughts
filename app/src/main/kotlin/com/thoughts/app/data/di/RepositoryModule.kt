@@ -6,6 +6,7 @@ import com.thoughts.app.data.repository.ChunkRepositoryImpl
 import com.thoughts.app.data.repository.EmbeddingRepositoryImpl
 import com.thoughts.app.data.repository.GeneratedNoteRepositoryImpl
 import com.thoughts.app.data.repository.IndexManifestRepositoryImpl
+import com.thoughts.app.data.repository.ObjectBoxLexicalCorpusRepository
 import com.thoughts.app.data.repository.ModelPackRepositoryImpl
 import com.thoughts.app.data.repository.NoteRepositoryImpl
 import com.thoughts.app.data.repository.NoteTagRepositoryImpl
@@ -16,6 +17,7 @@ import com.thoughts.app.domain.backup.BackupRepository
 import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.EmbeddingRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
+import com.thoughts.app.domain.repository.LexicalCorpusRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
 import com.thoughts.app.domain.repository.NoteRepository
 import com.thoughts.app.domain.repository.NoteTagRepository
@@ -29,6 +31,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+  @Binds
+  @Singleton
+  abstract fun bindLexicalCorpusRepository(impl: ObjectBoxLexicalCorpusRepository): LexicalCorpusRepository
+
   @Binds
   @Singleton
   abstract fun bindBackupRepository(impl: ObjectBoxBackupRepository): BackupRepository

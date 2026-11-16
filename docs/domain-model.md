@@ -79,8 +79,8 @@ Rules:
 - `NOT_INDEXED`: no current chunks for the note. A blank body, a new note, or an imported note starts here.
 - `STALE`: the note content changed after indexing; stored chunks may be old. The editor writes this on a non-blank save.
 - `INDEXING`: an indexing pass is in progress. The chunk stage writes it before chunking; the later embedding stage reuses it.
-- `CHUNKED`: chunks, character offsets, content hashes, and the chunking version are current. Embeddings and lexical metadata are **not** built, so the note is not ready for Ask AI.
-- `INDEXED`: chunks, embeddings, and lexical metadata are current. Only the embedding pipeline may write it.
+- `CHUNKED`: chunks, character offsets, content hashes, and the chunking version are current. Embeddings are pending; valid chunks are already eligible for model-free lexical retrieval. Semantic retrieval still requires `INDEXED`.
+- `INDEXED`: chunks and embeddings are current; lexical metadata is computed on demand. Only the embedding pipeline may write it.
 - `FAILED`: the last indexing attempt failed; retry is available later.
 
 Rules:
@@ -91,7 +91,7 @@ Rules:
 - Index-state writes use a body-guarded compare-and-set. If the user saves a different body during a pass, the pass cannot mark the snapshot `CHUNKED`; the editor's `STALE` state wins and the editor-scheduled pass handles the new body.
 - A failed pass sets `FAILED` only while the body is still current. There is no automatic retry or startup sweep in this slice; the next edit schedules a new pass.
 - Importing notes marks them `NOT_INDEXED` and does not schedule indexing; they are processed on the next edit until an import/recovery sweep is added.
-- The Index Manifest records `chunkingVersion = 1` and `lastIndexedNoteAt` after a successful chunk write. Preserved `embeddingModelId = ""`, `lexicalScorerVersion = 0`, and `hnswIndexVersion = 0` explicitly mean embeddings and lexical metadata are pending. Changing the embedding model or chunking version forces a full rebuild.
+- The Index Manifest records `chunkingVersion = 1` and `lastIndexedNoteAt` after a successful chunk write. Preserved `embeddingModelId = ""`, `lexicalScorerVersion = 0`, and `hnswIndexVersion = 0` explicitly mean embeddings or successful lexical algorithm processing are pending. Changing the embedding model or chunking version forces a full rebuild.
 - The index is disposable: deleting it never deletes notes.
 
 ### Model Pack State
@@ -237,7 +237,7 @@ The user imports a versioned ZIP bundle through the Storage Access Framework. Th
 
 After chunking, a unique per-note WorkManager request validates the installed embedding pack and local pinned-size file before mutating the note. Missing/mismatched packs leave `CHUNKED` available for the post-install backlog. A valid pass uses `CHUNKED | INDEXING | FAILED -> INDEXING -> INDEXED`, with body-guarded state writes and a chunk-set recheck before persistence. Each chunk gets one 768-dimensional finite float vector from document formatting with the note title. Query formatting omits the title. A deterministic estimate, including title/template, bounds input to 512 tokens; truncation preserves code points and word boundaries.
 
-`INDEXED` means current chunks and embeddings, not completed lexical indexing: `lexicalScorerVersion` remains unchanged until that feature. Only after vectors are stored does the pipeline publish the pinned `embeddingModelId` and positive `hnswIndexVersion`, making capability-aware `READY` reachable without changing the readiness rules. `lastFullIndexAt` stays reserved for rebuild. Cancellation leaves `INDEXING` and propagates; subsequent scheduled work accepts it. Transient per-note failures resume from `FAILED`, with three total attempts. The bounded install backlog dispatches up to 50 `CHUNKED`/`INDEXING` notes oldest-first and keeps existing per-note retries; it is not a full rebuild or startup sweep.
+`INDEXED` means current chunks and embeddings, not completed lexical indexing: `lexicalScorerVersion` is preserved because lexical retrieval owns its on-demand marker. Only after vectors are stored does the pipeline publish the pinned `embeddingModelId` and positive `hnswIndexVersion`, making capability-aware `READY` reachable without changing the readiness rules. `lastFullIndexAt` stays reserved for rebuild. Cancellation leaves `INDEXING` and propagates; subsequent scheduled work accepts it. Transient per-note failures resume from `FAILED`, with three total attempts. The bounded install backlog dispatches up to 50 `CHUNKED`/`INDEXING` notes oldest-first and keeps existing per-note retries; it is not a full rebuild or startup sweep.
 
 ## Semantic Retrieval Stage (2026-11-15)
 
@@ -251,3 +251,11 @@ Result semantics:
 - Post-filtering can yield fewer than `limit` hits when the budget is consumed. `candidateLimitReached` reports that case; retrieval does not retry with a larger budget, cache results, or scan the table.
 - An empty index, or no rows for the current model family, is a normal empty result: zero hits, zero examined candidates, and exactly one query embedding. Retrieval never reads `IndexManifest`; readiness gating stays where it is.
 - The embedder is the only capability boundary. An unavailable embedder or an invalid (wrong-length or non-finite) vector fails the search before any note, chunk or embedding is read for mapping.
+
+## Lexical Retrieval Stage (2026-11-16)
+
+Valid active CHUNKED and INDEXED source chunks are eligible without embeddings. Each query reads one coherent committed corpus snapshot, validates version/hash/original UTF-16 text offsets, and computes transient bilingual BM25-lite statistics over that entire corpus and current note titles. A source changed after the snapshot can be visible in that call; the next call reads fresh committed data. No cache, persistent token table, job, note state transition, or generated result is introduced.
+
+Hits contain chunk/note identity, current title, ordinal, original text/offsets and a raw positive score. Exact normalized token matches include accents and numeric date components; distinct chunks from the same note remain available. Default limit is 8, range 1..20; ties use ascending chunk id. Normalization, fusion, thresholds and note-level deduplication belong to hybrid-ranking.
+
+`lexicalScorerVersion=1` records a successful complete pass over a nonempty eligible corpus, even with no hits. It does not certify full-library coverage or stored metadata. Empty/stopword-only queries and empty corpora do not publish it. Chunking and embedding writers preserve it through an atomic partial manifest transform; lexical publication preserves their versions and timestamps and never downgrades a newer lexical marker. Readiness remains unchanged.

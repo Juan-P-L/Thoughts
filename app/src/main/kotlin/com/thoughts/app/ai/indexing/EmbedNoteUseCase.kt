@@ -167,8 +167,7 @@ class EmbedNoteUseCase(
    * `lexicalScorerVersion` above 0.
    */
   private suspend fun recordEmbeddingManifest() {
-    val existing = indexManifestRepository.get()
-    indexManifestRepository.upsert(
+    indexManifestRepository.update { existing ->
       IndexManifest(
         embeddingModelId = embeddingModelVersion,
         chunkingVersion =
@@ -177,8 +176,8 @@ class EmbedNoteUseCase(
         hnswIndexVersion = HNSW_INDEX_VERSION,
         lastFullIndexAt = existing?.lastFullIndexAt,
         lastIndexedNoteAt = clock(),
-      ),
-    )
+      )
+    }
   }
 
   companion object {

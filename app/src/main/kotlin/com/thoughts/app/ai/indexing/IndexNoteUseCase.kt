@@ -94,8 +94,7 @@ class IndexNoteUseCase(
    * empty string and version 0 explicitly mean "not built yet".
    */
   private suspend fun recordChunkManifest() {
-    val existing = indexManifestRepository.get()
-    indexManifestRepository.upsert(
+    indexManifestRepository.update { existing ->
       IndexManifest(
         embeddingModelId = existing?.embeddingModelId ?: "",
         chunkingVersion = NoteChunker.CHUNKER_VERSION,
@@ -103,7 +102,7 @@ class IndexNoteUseCase(
         hnswIndexVersion = existing?.hnswIndexVersion ?: 0,
         lastFullIndexAt = existing?.lastFullIndexAt,
         lastIndexedNoteAt = clock(),
-      ),
-    )
+      )
+    }
   }
 }

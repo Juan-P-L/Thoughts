@@ -49,6 +49,24 @@ class IndexManifestRepositoryImpl @Inject constructor(
     return saved
   }
 
+  override suspend fun update(transform: (IndexManifest?) -> IndexManifest): IndexManifest {
+    val (saved, changed) = transaction {
+      val existing = manifests.query().build().use { it.findFirst() }
+      val current = existing?.toDomain()
+      val updated = transform(current)
+      if (updated == current) {
+        updated to false
+      } else {
+        val entity = updated.toEntity()
+        entity.id = existing?.id ?: 0
+        entity.id = manifests.put(entity)
+        entity.toDomain() to true
+      }
+    }
+    if (changed) invalidate()
+    return saved
+  }
+
   private suspend fun queryManifest(): IndexManifest? = read {
     manifests.query().build().use { it.findFirst() }?.toDomain()
   }

@@ -417,13 +417,22 @@
     "depends_on": [
       "note-chunking-and-index-state"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Unit tests cover bilingual tokenization, stopwords, title boost, and length normalization.",
       "Exact names and dates are found in the small agreed bilingual fixture set.",
       "Empty/no-match queries and source mapping have deterministic checks without requiring an FTS5 prototype or algorithm benchmark campaign."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-16 (Codex planner only): docs/specs/lexical-scorer.md prepared on feature/lexical-scorer from main 8933f78e9b450b75380e90bd18fa4a7b2a0b59dd, issue #33. Defines bilingual BM25-lite, source-valid corpus snapshots, title/length scoring, atomic manifest preservation and focused verification. ./init.sh passed on main (19s) and isolated worktree (21s); raw logs /tmp/lexical-scorer-base-init.log and /tmp/lexical-scorer-worktree-init.log. No implementation or independent validation; status remains not_started. Await owner instruction before implementer.",
+      "2026-11-16 (Codex implementer): implemented docs/specs/lexical-scorer.md in the uncommitted feature/lexical-scorer worktree based on 8933f78e9b450b75380e90bd18fa4a7b2a0b59dd, issue #33. Model-free bilingual BM25-lite, coherent valid CHUNKED/INDEXED corpus snapshots, raw-score/source mapping, cancellation and atomic lexical/chunk/embedding manifest preservation. No UI/schema/dependency/permission/model changes. Shared domain chunk version preserves the existing NoteChunker alias at 1.",
+      "Startup: timeout 600 ./init.sh -> BUILD SUCCESSFUL in 14s; 46 tasks up-to-date; Baseline verification passed. Raw /tmp/lexical-scorer-implementer-init.log.",
+      "Final required checks: timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug -> BUILD SUCCESSFUL in 43s; 53 tasks (9 executed, 44 up-to-date). Raw C:/Users/JP/AppData/Local/Temp/lexical-scorer-implementer-checks-final.log. Unit XML app/build/test-results/testDebugUnitTest: 52 suites / 381 tests / 0 failures / 0 errors / 1 intentional RealModelPackDownloadTest opt-in skip. New suites LexicalTokenizerTest 6, Bm25LexicalScorerTest 9, LexicalRetrieverTest 10, LexicalRetrievalPersistenceTest 7; five additional manifest/writer regressions.",
+      "Lint raw app/build/reports/lint-results-debug.xml: 0 errors / 4 existing warnings (ModifierParameter, DataExtractionRules, ObsoleteSdkInt, UsableSpace), all outside changed files. Initial run: 381 tests / 2 assertion failures / 1 skip; fixed only test assertions to require exact type/message and original cause identity across coroutine stack-trace recovery, plus an explicit test API opt-in. Production behavior was unchanged; final full rerun passed.",
+      "Freshness: all 331 app/src files SHA256 1c5caac4e0a1160380ec7cb1fbc999e3f5fc9c4a3a2d97b223ad683452afd9e8. Canonical algorithm: repo-relative paths with / sorted StringComparer.Ordinal; each line path + TAB + lowercase SHA256(file bytes) + LF; hash the UTF-8 no-BOM concatenation. No source/test changes after the final run. git diff --check and ObjectBox schema guard exited 0; generated schema-only line-ending rewrite/.bak were cleaned without changing schema. No connected/screenshots/real-model checks required by backend-only spec.",
+      "State: passing means implementer self-verification only, not accepted. Durable architecture/domain/technical/glossary/risks and PROGRESS updated. User explicitly requires approval before validator; no validator, commit, push, or PR. Full-scan cost and documented accent/stopword/date limitations remain; final physical bilingual acceptance remains separate.",
+      "2026-11-16 (independent validator): ACCEPT. All 8 scenarios and all 6 Validator Checklist items pass; 0 Critical/High/blocking findings. Validator reran focused suites (9 suites / 82 tests / 0 failures), reproduced the 331-file fingerprint 1c5caac..., inspected the full 381-test XML, lint 0 errors / 4 pre-existing warnings, schema guard exit 0, git diff --check, scope guards, atomic manifest merge and writer regressions. Medium delivery-hygiene finding only: untracked generated gradle/gradle-daemon-jvm.properties (toolchainVersion=25) must not be committed; orchestrator deleted it. Low findings: PROGRESS wording, missing trailing newlines in four docs, dispatcher wording, one test name/observation gap. Record: docs/validations/lexical-scorer.md."
+    ],
     "notes": "ObjectBox has no FTS or BM25; keep the planned Kotlin BM25-lite scorer. A SQLite FTS5 sidecar is a later fallback, not an MVP dependency. See docs/risks-and-open-questions.md."
   },
   {
