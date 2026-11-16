@@ -202,7 +202,7 @@ Then completion/error/stopped feedback has polite accessibility semantics; token
 ## Implementer Evidence (2026-11-16)
 
 Implemented and self-verified to `passing`; independent acceptance remains separate. Final gate and
-raw evidence are in PROGRESS.md Session 043 and this feature record. All required checks passed:
+raw evidence are in PROGRESS.md Session 044 and this feature record. All required checks passed:
 420 JVM tests (1 intentional skip), 53 device tests (4 intentional skips), 46 screenshot comparisons,
 0 lint errors / 6 warnings (two new Low warnings disclosed). Device: emulator-5556, Pixel_9 AVD,
 Android17/API37. Final source fingerprint (355 app/src files):
