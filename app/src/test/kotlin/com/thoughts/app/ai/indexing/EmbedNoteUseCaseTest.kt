@@ -289,6 +289,21 @@ class EmbedNoteUseCaseTest {
     assertEquals("embeddinggemma-300m-task-v1", manifests.upserts.single().embeddingModelId)
   }
 
+  @Test
+  fun embeddingWriterUsesTheLatestManifestInsideTheAtomicTransform() = runTest {
+    manifests.beforeUpdate = {
+      manifests.manifest = IndexManifest("old-version", 4, 5, 0, 42, 1)
+    }
+    val stored = seedChunkedNote(chunkCount = 1)
+    useCase(embeddingModelVersion = "new-version").invoke(stored.id)
+    val written = manifests.manifest!!
+    assertEquals("new-version", written.embeddingModelId)
+    assertEquals(4, written.chunkingVersion)
+    assertEquals(5, written.lexicalScorerVersion)
+    assertEquals(1, written.hnswIndexVersion)
+    assertEquals(42L, written.lastFullIndexAt)
+  }
+
   private suspend fun seedChunkedNote(
     title: String = "Launch",
     body: String = "The launch review is on Friday.",

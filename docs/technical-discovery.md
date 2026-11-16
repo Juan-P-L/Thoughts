@@ -133,7 +133,7 @@ The picker now offers Summarize only, without a preset chooser; its selection, c
 
 ObjectBox provides HNSW vector search but not full-text search or BM25. The hybrid is built from two independent scores:
 
-1. **Lexical score.** Tokenize the question and chunk text (lowercase, Spanish/English stopwords, simple stemming not required for the MVP). Use ObjectBox string conditions (`contains` with case-insensitive matching) to gather candidate chunks for the query terms, then compute a BM25-lite score in Kotlin using term frequency, title boost, and length normalization. If the candidate set is too small, fall back to scoring all chunks; 10,000 chunks is still small enough for an on-device scan.
+1. **Lexical score.** Version-1 Kotlin BM25-lite scans a coherent full corpus of valid active CHUNKED/INDEXED chunks and current titles. The ObjectBox adapter uses a read transaction and validates chunk version, source text/UTF-16 offsets and SHA-256 before computing corpus statistics. It deliberately does not prefilter with raw `contains`: that loses accent-folded/title-only matches and changes IDF. Tokenization lowercases with ROOT, folds NFD marks (including ñ), splits Unicode letters/digits, and removes fixed conservative ES/EN stopwords. It uses exact tokens, k1=1.2, b=0.75 and binary title boost=2.0, orders by descending raw score then chunk id, and caps returned hits at 1..20 (default 8). Transient metadata is rebuilt each call on a background dispatcher; no model, cache, sidecar, or persistent token index is used. Full scans have unmeasured cost; the historical 10k estimate is not a capacity guarantee.
 2. **Semantic score.** Embed the question with MediaPipe Text Embedder and call ObjectBox `nearestNeighbors(queryVector, k)` on the HNSW index. Use cosine distance and retrieve more candidates than the final context needs.
 3. Normalize both score sets and combine them with configurable weights (start with 0.4 lexical / 0.6 semantic).
 4. Apply a minimum relevance threshold, deduplicate by note, and keep the top 5-8 chunks, with at most 3 chunks per note.
@@ -361,7 +361,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 ## Testing and Verification
 
-- Tests: `chunking` and chunk offsets/hashes are covered by JVM `NoteChunkerTest`; `IndexNoteUseCaseTest` covers the chunk-stage transitions, CAS supersession, failure and manifest markers on fakes; `InProcessReindexSchedulerTest` covers coalescing and serialization; `NoteRepositoryIndexStateTest` uses a real temporary ObjectBox store. BM25-lite lexical scoring, hybrid normalization, source mapping and prompt construction remain later coverage.
+- Tests: `chunking` and chunk offsets/hashes are covered by JVM `NoteChunkerTest`; `IndexNoteUseCaseTest` covers the chunk-stage transitions, CAS supersession, failure and manifest markers on fakes; `InProcessReindexSchedulerTest` covers coalescing and serialization; `NoteRepositoryIndexStateTest` uses a real temporary ObjectBox store. Lexical tokenizer/scorer/retriever and real-store suites cover BM25-lite arithmetic, bilingual source mapping, source validity, cancellation, mutation/reopen and atomic manifest preservation. Hybrid normalization and grounded prompt construction remain later coverage.
 - Model-pack download tests: the default JVM suite never opens a socket or loads a model.
   `ModelPackDownloaderTest` covers progress ordering, Range resume, `200`-ignores-Range,
   checksum mismatch, overshoot and server-total disagreement, retry/backoff success and exhaustion,
@@ -454,7 +454,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ## Open Technical Decisions
 
 - Selected baseline: Gemma 3 1B IT INT4 QAT, EmbeddingGemma 300M, and the 2,048-token generation context remain in place. Alternative models, larger contexts, and CPU/GPU benchmark comparisons are later investigations unless a reproducible functional or quality blocker requires revisiting them.
-- Lexical scorer design and whether a SQLite FTS5 sidecar is needed later for retrieval quality.
+- Whether a SQLite FTS5 sidecar is needed later for lexical scale or retrieval quality; the current full-corpus BM25-lite contract is explicit.
 - HNSW parameters (`neighborsPerNode`, `indexingSearchCount`) and vector cache size.
 - Chunking parameters (150-250 words, about 15% overlap) are fixed at version 1 by
   `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
@@ -502,3 +502,7 @@ The task has 183,816,181 bytes and SHA-256 `913b7a1edc7c7c3d1da3979ec1d0648ed9e0
 Existing raw-installed rows fail `matchesInstalled` and the worker preflight; setup downloads the new filename or hash-adopts an already provisioned task. The downloader's `AlreadyInstalled` fast path now requires matching full pin metadata, so old rows cannot bypass verified adoption of the new task file. Old raw files are left as historical local artifacts; no automatic destructive cleanup or schema migration occurs. Downgrading to the raw pin restores the tokenizer failure. The app continues enforcing local Gemma acceptance, HTTPS, exact size and SHA-256; the official tokenizer uses the same Gemma Terms of Use. No app inference download or remote manifest/update check is added.
 
 This is a supporting packaging correction discovered by the mandatory real-model gate, replacing the earlier claim that the raw TFLite artifact alone is loadable. Existing accepted-feature evidence describes its original revision and remains untouched. New default, real-model and packaging evidence must target this task pin.
+
+### Lexical Metadata Ownership
+
+Lexical token counts, title sets, body lengths and corpus statistics exist only during each search. A completed nonempty corpus pass publishes lexical algorithm version 1 (including no-match searches), while empty/stopword queries and empty corpora leave the marker unchanged. It signals successful algorithm processing, not persisted statistics, complete library coverage, or READY. Publication preserves other fields and never lowers a newer lexical version. Chunking, embedding and lexical publication now use `IndexManifestRepository.update`, which reads/transforms/writes inside one transaction; equal transforms do not write or emit, and observer invalidation follows commit. Existing whole-row `upsert` remains for explicit replacement/fixtures.

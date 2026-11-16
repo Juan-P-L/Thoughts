@@ -248,7 +248,7 @@ directly.
   `contentHash`, ordinals from 0, and `indexVersion = 1`. Markdown is not stripped or normalized.
 - `ai/indexing/IndexNoteUseCase` owns the state machine `STALE -> INDEXING -> CHUNKED`; a blank body
   becomes `NOT_INDEXED` and deletes the note's chunks/embeddings; a failure becomes `FAILED`.
-  `INDEXED` is never written here because embeddings and lexical metadata do not exist yet. Chunk
+  `INDEXED` is never written here because embeddings do not exist yet. Chunk
   writes go through `ChunkRepository.replaceForNote`, so old chunks and embeddings are removed and
   the replacement set is stored in one transaction.
 - Every index-state write uses
@@ -261,7 +261,7 @@ directly.
 - The single `IndexManifest` row records `chunkingVersion = 1` and `lastIndexedNoteAt = clock()` on
   a successful chunk write. Existing `embeddingModelId`, `lexicalScorerVersion`,
   `hnswIndexVersion`, and `lastFullIndexAt` are preserved; the defaults `""`, `0`, `0`, and `null`
-  explicitly mean embeddings/lexical metadata are not built yet.
+  explicitly mean embeddings or successful lexical algorithm processing are pending.
 - The editor calls `ReindexScheduler.schedule(noteId)` once after each successful changed save,
   including a blank-body save; no-op flushes and failed saves do not schedule. Nothing starts
   indexing at app startup, and there is no recovery sweep yet.
@@ -270,7 +270,7 @@ directly.
   the seam for `embedding-pipeline`, which owns WorkManager (model loading, constraints, retries,
   cancellation) and consumes `CHUNKED` notes, sets `INDEXING`, and adds embeddings,
   and only then sets `INDEXED`. The implemented composition keeps chunking in-process
-  and enqueues the embedding pass; lexical metadata remains future work.
+  and enqueues the embedding pass; lexical retrieval computes transient metadata on demand.
 
 ## Model Pack Download
 
@@ -441,7 +441,7 @@ directly.
   whose note or tag is missing, so stale snapshots never produce a visible card, chip or filter
   option; the next tag write re-queries and drops them. A crash between `getOrCreate()` and `add()`
   can leave an unused tag row, which stays hidden until the user types that name again. HNSW querying
-  is implemented (see Semantic Retrieval); lexical scoring, ranking fusion and thresholds remain
+  is implemented (see Semantic Retrieval); lexical scoring is implemented (see Lexical Retrieval); ranking fusion and thresholds remain
   future work.
 - Schema/source policy:
   - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
@@ -627,3 +627,13 @@ The task has 183,816,181 bytes and SHA-256 `913b7a1edc7c7c3d1da3979ec1d0648ed9e0
 Existing raw-installed rows fail `matchesInstalled` and the worker preflight; setup downloads the new filename or hash-adopts an already provisioned task. The downloader's `AlreadyInstalled` fast path now requires matching full pin metadata, so old rows cannot bypass verified adoption of the new task file. Old raw files are left as historical local artifacts; no automatic destructive cleanup or schema migration occurs. Downgrading to the raw pin restores the tokenizer failure. The app continues enforcing local Gemma acceptance, HTTPS, exact size and SHA-256; the official tokenizer uses the same Gemma Terms of Use. No app inference download or remote manifest/update check is added.
 
 This is a supporting packaging correction discovered by the mandatory real-model gate, replacing the earlier claim that the raw TFLite artifact alone is loadable. Existing accepted-feature evidence describes its original revision and remains untouched. New default, real-model and packaging evidence must target this task pin.
+
+## Lexical Retrieval
+
+- `domain/retrieval/LexicalRetrieval.kt` exposes model-free `LexicalRetriever`, raw-positive `LexicallyScoredChunk`, `LexicalSearchResult` (eligible corpus count and scorer version), and `LEXICAL_SCORER_VERSION = 1`. `AiEntryPoint.lexicalRetriever()` exposes only domain types. `RetrievalModule` composes the retriever with an injectable background dispatcher (production `Dispatchers.Default`); database work remains on IO.
+- `LexicalCorpusRepository.snapshot()` materializes notes/chunks from a single ObjectBox read transaction. `ObjectBoxLexicalCorpusRepository` retains only active CHUNKED/INDEXED sources with positive ids, nonnegative ordinals, current chunk version, valid original UTF-16 offsets/text and lowercase UTF-8 SHA-256. It does not require vectors. `CURRENT_CHUNK_VERSION` lives in the domain chunk model; `NoteChunker.CHUNKER_VERSION` aliases it so storage never imports `ai`.
+- `LexicalTokenizer` applies ROOT lowercase, NFD mark removal and Unicode letter/digit runs plus fixed conservative ES/EN stopwords. Query tokens are distinct/sorted. No stemming, prefix/date/phrase interpretation, translation or caching occurs. Accents including ñ fold; numeric date components and month names survive.
+- `Bm25LexicalScorer` uses the complete eligible corpus (including empty filtered fields), per-chunk body-or-title document frequency, body length average clamped to 1, and `idf=ln(1+(N-df+0.5)/(df+0.5))`. Per term, body contribution is `tf*2.2/(tf+1.2*(0.25+0.75*L/avgL))`, plus binary title contribution 2, multiplied by IDF. Positive finite hits sort by descending score then chunk id; duplicate chunk ids collapse but distinct chunks from one note remain. Only result count is bounded (default 8, maximum 20), not corpus statistics.
+- `ChunkLexicalRetriever` validates limits before storage, bypasses storage for zero-token queries, checks cancellation throughout tokenization/scoring and before publication, and propagates failures without partial results. No model/network fallback is present. A successful nonempty corpus pass (even no match) atomically publishes lexical version 1, never lowering a newer version; empty queries/corpora do not publish it.
+- Lexical metadata is transient. The manifest marker means successful on-demand algorithm processing, not persistent statistics, complete index coverage or a readiness change. `IndexManifestRepository.update` transforms the latest row within one write transaction, reuses the sole row, avoids equal writes/events, and notifies after commit. The chunk and embedding writers use the same atomic transform with existing field ownership; `upsert` remains explicit whole-row replacement for fixtures/replacement callers.
+- JVM tokenizer/scorer/retriever tests and real temporary ObjectBox integration cover arithmetic, tokenization, bilingual names/dates, source validity/mapping, current-title/body/delete/reopen visibility, read isolation, cancellation/failure and concurrent manifest fields. Hybrid fusion, relevance thresholds, note deduplication, Ask AI screens and physical acceptance remain separate work.

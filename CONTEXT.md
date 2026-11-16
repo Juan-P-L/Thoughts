@@ -72,7 +72,7 @@ The capability-aware application state derived from the model-pack rows and the 
 The local search structures derived from notes: chunks, embeddings, lexical metadata, and the HNSW vector index. The index is disposable and can be rebuilt from notes.
 
 ### Index State
-The per-note or global state of the search index: not indexed, stale, indexing, chunked, indexed, or failed. `Chunked` means chunks, offsets, hashes, and the chunking version are current but embeddings and lexical metadata are not built yet; `Indexed` means chunks and embeddings are current; only the embedding pipeline writes it. Lexical metadata is current when the manifest lexical version is positive; it remains 0 until the lexical feature.
+The per-note or global state of the search index: not indexed, stale, indexing, chunked, indexed, or failed. `Chunked` means chunks, offsets, hashes, and the chunking version are current while embeddings are pending; `Indexed` means chunks and embeddings are current; only the embedding pipeline writes it. Model-free lexical retrieval accepts valid chunks in either state and computes transient token/statistical metadata on demand. A positive manifest lexical version records successful algorithm processing, not persistent statistics or full-library coverage.
 
 ### Reference Device
 A compatible physical Android phone used for functional and quality acceptance with the pinned models. Its identity and Android version are recorded with the evidence; no specific model, including Xiaomi Redmi Note 8 Pro, is mandatory. Development and automated tests can run on an emulator.
