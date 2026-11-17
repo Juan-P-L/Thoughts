@@ -558,3 +558,21 @@ retaining the original opt-in real semantic assertions and actual native-boundar
 observer bytecode has no callback/content field. Archived synthetic diagnostics remain evidence of
 failed quality. Competing source-open requests now use a dedicated lookup token; JVM regression
 covers a cancelled earlier lookup completing before the later selection and otherwise navigating wrong.
+
+## Settings index controls implemented (2026-11-17)
+
+Normal manual rebuilding now executes the existing chunk and embedding stages directly in an
+application-owned, single-flight finite batch. A shared stage mutex coordinates that sequence
+with automatic editor chunks and WorkManager embeddings, releasing between notes without
+locking note saves. This manual operation covers libraries larger than the backlog discovery
+cap. It uses embedding-only installed-pin/file-size preflight; it neither loads an LLM nor
+downloads models. Settings observation exposes aggregate note states, both pinned pack rows,
+activity/full-rebuild times, progress and localized retry/setup/cancel controls without inference.
+SAF backup launch and result delivery guard against a concurrent manual run.
+
+Snapshot revision checks and existing CAS/chunk identity safeguards preserve edits/deletions;
+title-only edits remain STALE because embedding input includes the title. No lexical marker
+is manufactured. Only complete unchanged nonempty success updates lastFullIndexAt atomically
+while retaining all other fields. The run is process-local: startup/process-kill resume and
+corruption/storage-full recovery are still owned by index-rebuild-and-resilience. This engineering
+operation makes no claim about grounded answer or output-language quality.

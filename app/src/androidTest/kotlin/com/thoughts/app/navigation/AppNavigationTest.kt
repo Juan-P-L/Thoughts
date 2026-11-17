@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -110,7 +111,9 @@ class AppNavigationTest {
   fun settingsDataSectionOffersBackupActions() {
     composeTestRule.onNodeWithContentDescription(string(R.string.notes_open_settings)).performClick()
 
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasText(string(R.string.backup_export)))
     composeTestRule.onNodeWithText(string(R.string.backup_export)).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasText(string(R.string.backup_import)))
     composeTestRule.onNodeWithText(string(R.string.backup_import)).assertIsDisplayed()
   }
 

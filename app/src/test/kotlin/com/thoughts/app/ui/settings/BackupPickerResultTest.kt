@@ -21,4 +21,14 @@ class BackupPickerResultTest {
 
     assertEquals("content://backup.zip", selected)
   }
+  @org.junit.Test
+  fun deliveredUriRechecksCurrentIndexOwnershipBeforeOpeningStream() {
+    var opened = false
+    var blocked = false
+    runIfBackupUriSelected("selected", indexRunning = true, onBlocked = { blocked = true }) { opened = true }
+    org.junit.Assert.assertFalse(opened)
+    org.junit.Assert.assertTrue(blocked)
+    runIfBackupUriSelected("selected", indexRunning = false) { opened = true }
+    org.junit.Assert.assertTrue(opened)
+  }
 }

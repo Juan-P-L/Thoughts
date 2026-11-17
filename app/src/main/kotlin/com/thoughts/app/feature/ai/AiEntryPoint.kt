@@ -31,6 +31,7 @@ import dagger.hilt.components.SingletonComponent
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface AiEntryPoint {
+  fun libraryReindexer(): com.thoughts.app.domain.index.LibraryReindexer
   fun modelPackRepository(): ModelPackRepository
 
   fun indexManifestRepository(): IndexManifestRepository

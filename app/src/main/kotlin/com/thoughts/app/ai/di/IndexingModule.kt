@@ -1,6 +1,11 @@
 package com.thoughts.app.ai.di
 
 import com.thoughts.app.ai.indexing.InProcessReindexScheduler
+import com.thoughts.app.ai.indexing.IndexStageRunner
+import com.thoughts.app.ai.indexing.EmbedNoteUseCase
+import com.thoughts.app.ai.indexing.LibraryReindexCoordinator
+import com.thoughts.app.ai.work.EmbeddingPackPreflight
+import com.thoughts.app.domain.index.LibraryReindexer
 import com.thoughts.app.ai.indexing.IndexNoteUseCase
 import com.thoughts.app.ai.indexing.IndexOutcome
 import com.thoughts.app.ai.indexing.NoteChunker
@@ -57,13 +62,27 @@ object IndexingModule {
   @Singleton
   fun provideReindexScheduler(
     useCase: IndexNoteUseCase,
+    stages: IndexStageRunner,
     embeddingScheduler: EmbeddingScheduler,
     @ApplicationScope scope: CoroutineScope,
   ): ReindexScheduler =
     InProcessReindexScheduler(scope) { noteId ->
       // Chunking and embedding stay separate stages: only a note whose chunks are current is
       // handed to the embedding worker, and a blank body never reaches it.
-      val result = useCase(noteId)
+      val result = stages.run { useCase(noteId) }
       if (result.outcome == IndexOutcome.CHUNKED) embeddingScheduler.embedNote(noteId)
     }
+  @Provides
+  @Singleton
+  fun provideLibraryReindexer(
+    @ApplicationScope scope: CoroutineScope,
+    notes: NoteRepository,
+    manifest: IndexManifestRepository,
+    stages: IndexStageRunner,
+    preflight: EmbeddingPackPreflight,
+    chunk: IndexNoteUseCase,
+    embed: EmbedNoteUseCase,
+  ): LibraryReindexer = LibraryReindexCoordinator(
+    scope, notes, manifest, stages, preflight::isAvailable, chunk::invoke, embed::invoke,
+  )
 }

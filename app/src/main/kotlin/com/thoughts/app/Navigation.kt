@@ -42,6 +42,7 @@ import com.thoughts.app.domain.setup.AiCapability
 import com.thoughts.app.domain.setup.AiEngineWarmup
 import com.thoughts.app.domain.setup.LicenseAcceptanceStore
 import com.thoughts.app.domain.setup.ModelSetup
+import com.thoughts.app.feature.settings.IndexSettingsViewModel
 import com.thoughts.app.feature.ai.AiEntryPoint
 import com.thoughts.app.feature.ai.AiSetupViewModel
 import com.thoughts.app.feature.notes.NoteEditorViewModel
@@ -73,6 +74,7 @@ fun ThoughtsApp(
   modifier: Modifier = Modifier,
   summaryGenerator: SelectionSummaryGenerator? = null,
   askGenerator: AskAnswerGenerator? = null,
+  libraryReindexer: com.thoughts.app.domain.index.LibraryReindexer? = null,
 ) {
   val navigationState = rememberAppNavigationState(startRoute = Notes, topLevelRoutes = TopLevelRoutes)
   val navigator = remember(navigationState) { AppNavigator(navigationState) }
@@ -101,6 +103,7 @@ fun ThoughtsApp(
           AiEntryPoint::class.java,
         )
       AiRepositories(
+        reindexer = entryPoint.libraryReindexer(),
         modelPacks = entryPoint.modelPackRepository(),
         indexManifest = entryPoint.indexManifestRepository(),
         licenseAcceptance = entryPoint.licenseAcceptanceStore(),
@@ -192,7 +195,11 @@ fun ThoughtsApp(
             }
             entry<Settings> {
               val aiViewModel: AiSetupViewModel = viewModel(factory = aiRepositories.factory())
+              val indexViewModel: IndexSettingsViewModel = viewModel(
+                factory = IndexSettingsViewModel.Factory(repositories.notes, aiRepositories.indexManifest, libraryReindexer ?: aiRepositories.reindexer),
+              )
               BackupSettingsRoute(
+                indexViewModel = indexViewModel,
                 onBack = navigator::goBack,
                 aiSetupViewModel = aiViewModel,
                 onOpenAiSetup = { navigator.push(AiSetup) },
@@ -256,6 +263,7 @@ fun ThoughtsApp(
 
 /** The AI setup ports, resolved once per application and shared by the entry ViewModel factories. */
 private data class AiRepositories(
+  val reindexer: com.thoughts.app.domain.index.LibraryReindexer,
   val modelPacks: ModelPackRepository,
   val indexManifest: IndexManifestRepository,
   val licenseAcceptance: LicenseAcceptanceStore,

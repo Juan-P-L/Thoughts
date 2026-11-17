@@ -227,4 +227,24 @@
     <string name="ask_source_unavailable">Esta nota fuente ya no está disponible.</string>
     <string name="ask_request_too_long">La pregunta es demasiado larga. Acórtala e inténtalo de nuevo.</string>
     <string name="ask_retrieval_failed">No se pudieron leer las notas relevantes. Inténtalo de nuevo.</string>
+    <string name="settings_backup_index_busy">Espera a que termine la indexación para usar una copia de seguridad.</string>
+    <string name="settings_index_counts">Notas con contenido: %1$d · Pendientes: %2$d · Indexando: %3$d · Indexadas: %4$d · Fallidas: %5$d</string>
+    <string name="settings_index_last_full">Última reconstrucción completa: %1$s</string>
+    <string name="settings_index_last_activity">Última actividad del índice: %1$s</string>
+    <string name="settings_index_never">Todavía no</string>
+    <string name="settings_index_loading">Cargando estado del índice…</string>
+    <string name="settings_index_observation_error">No se pudo leer el estado del índice. Reintenta para actualizarlo.</string>
+    <string name="settings_index_idle">Reconstruye el índice de las notas actuales. Puedes seguir editando mientras se ejecuta.</string>
+    <string name="settings_index_preparing">Comprobando el modelo de búsqueda y preparando notas…</string>
+    <string name="settings_index_running">Reconstruyendo el índice…</string>
+    <string name="settings_index_cancelling">Cancelando de forma segura…</string>
+    <string name="settings_index_cancelled">Reconstrucción cancelada. Se conserva el trabajo completado; puedes reintentar.</string>
+    <string name="settings_index_completed">Lote procesado. Las notas modificadas o eliminadas se omiten; las nuevas se indexan de forma habitual.</string>
+    <string name="settings_index_no_work">No hay notas con contenido para indexar.</string>
+    <string name="settings_index_setup_required">El modelo de búsqueda necesita configuración. Abre la configuración de IA y reintenta.</string>
+    <string name="settings_index_failed">La reconstrucción no pudo completar todas las notas. Reintenta cuando quieras.</string>
+    <string name="settings_index_progress">Procesadas: %1$d / %2$d · Indexadas: %3$d · Fallidas: %4$d · Modificadas/eliminadas: %5$d</string>
+    <string name="settings_index_start">Reindexar biblioteca</string>
+    <string name="settings_index_cancel">Cancelar reconstrucción</string>
+    <string name="settings_index_retry">Reintentar</string>
 </resources>

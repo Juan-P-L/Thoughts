@@ -725,3 +725,36 @@ review, then test-only phone caches removed. This test seam is not product diagn
 Source-open requests have their own monotonically increasing token as well as the execution token.
 Selecting a second source invalidates a prior lookup before cancellation, so even a non-cooperative
 older read cannot navigate first or cancel the newer selection by clearing the exchange.
+
+## Normal manual library indexing (2026-11-17)
+
+`domain/index/LibraryReindexer` is the Settings-facing port. Its singleton
+`ai/indexing/LibraryReindexCoordinator` owns a transient application-scope job and immutable
+phase/fixed-snapshot outcome counters. Settings uses an entry-scoped `IndexSettingsViewModel`
+that exposes only aggregate counts/timestamps; observing it does not initialize a native model.
+Both model rows reuse `AiSetupViewModel` state and the existing setup route.
+
+`IndexStageRunner` serializes automatic editor chunk work, WorkManager embedding execution,
+and each manual chunk+embedding sequence with one singleton mutex. Saves do not acquire it.
+Manual indexing awaits the existing production use cases, releases the mutex between notes,
+and covers the entire captured library rather than the backlog worker's 50-note discovery cap.
+Worker REPLACE/KEEP/preflight/retry policies are preserved. No WorkManager work is globally cancelled.
+
+Admission and cancellation are single flight. Explicit Cancel cancels only that job, waits for
+cooperative stage cleanup, and leaves an unfinished current revision STALE/retryable. Changed or
+deleted snapshot revisions are superseded; a title-only edit is also detected because embeddings
+include titles. New notes belong to normal automatic indexing. The manual preflight checks only
+the pinned embedding row/local file, so missing LLM/index readiness cannot block rebuilding itself.
+A successful unchanged nonempty snapshot updates only `lastFullIndexAt` through manifest.update;
+all other markers retain their stage ownership. Empty/partial/cancelled/changed work does not
+advance that timestamp. It records past snapshot completion, never permanent full coverage.
+
+Settings prevents overlapping backup/rebuild starts and rechecks rebuild ownership on SAF result
+delivery. Expanded content retains root inset ownership and a single scrollable LazyColumn.
+Process death discards transient run progress. Durable resume/startup sweep and damaged/storage
+recovery remain the separate `index-rebuild-and-resilience` contract. No schema/model change.
+
+Manual rebuild finalization and Cancel share an atomic admission boundary after final snapshot
+validation. A prior Cancel preserves the previous full marker. Once completion wins, its manifest
+commit runs non-cancellably without holding the admission monitor across IO; later Cancel cannot
+relabel committed work CANCELLED. Commit exceptions still produce a typed FAILED run.
