@@ -137,7 +137,7 @@ ObjectBox provides HNSW vector search but not full-text search or BM25. The hybr
 2. **Semantic score.** Embed the question with MediaPipe Text Embedder and call ObjectBox `nearestNeighbors(queryVector, k)` on the HNSW index. Use cosine distance and retrieve more candidates than the final context needs.
 3. **Normalize and fuse.** The as-built stage asks both retrievers for the same fixed pool of 20 raw candidates and makes the scales comparable without renormalizing weights: lexical is `raw / maxRaw` over that pool (the strongest lexical hit becomes `1.0`), semantic is `(1 - distance)` clamped to `0.0..1.0`, and the fused score is exactly `0.4 * lexical + 0.6 * semantic`. An absent modality contributes `0.0`, so a lexical-only chunk tops out at `0.4` and a semantic-only chunk at `0.6`; being present with zero similarity is therefore never worse than being absent. Weights and threshold are starting values from discovery, not a sweep result.
 4. **Threshold, deduplicate and bound.** Keep scores `>= 0.4` (inclusive) and drop non-finite values, union duplicate chunk ids (best raw lexical score, closest distance, lexical metadata when both pools contain the chunk), keep at most 3 chunks per note, and return 6 chunks by default with a hard maximum of 8. Ties break by fused descending, then semantic similarity, then lexical score, then ascending chunk id. Chunks are added in fused-rank order while they fit the 1,336 estimated-token context budget (`2,048 - 512 - 200`), each costing 16 overhead tokens plus title and text at `ceil(chars / 4)`; an oversized chunk is skipped without truncation and the scan continues, so the budget may legitimately return fewer than 5 chunks. No candidates or no candidate above the floor is an empty retrieval result, never a placeholder chunk. The semantic retriever runs before the lexical one, so a missing embedder fails fast before the full-corpus scan.
-5. Build a context block with note titles, note IDs, and chunk text. The model must answer only from this block. Prompt assembly, grounded answers and the insufficient-context response remain later work (`ask-ai-grounded-answer`); the ranking slice calls the on-device embedding model for the question but no generation model.
+5. Build a context block with note titles, note IDs, and chunk text. The model must answer only from this block. The grounded-answer stage below assembles the request and refusal path; ranking itself calls the on-device embedding model for the question but no generation model.
 
 If the Kotlin lexical scorer does not reach the retrieval-quality target, add a SQLite FTS5 sidecar for lexical candidates in a later iteration. The MVP does not carry a second database.
 
@@ -515,3 +515,46 @@ without loading a model, retrieving notes or writing data. Controlled debug-only
 streaming, Stop, replacement, clear, explicit navigation exits, recreation and language snapshots.
 The successor `ask-ai-grounded-answer` owns hybrid retrieval, strict prompts, insufficient-context
 judgment and source disclosure. Saving still belongs to `save-answer-as-note`.
+
+## Implemented Grounded Ask Boundary
+
+Production resolves `LlmAskAnswerGenerator` through `InferenceModule` and the domain-only
+`AiEntryPoint`. The existing `LlmEngine` retains its single executor/CPU lifecycle, fresh conversation,
+pack guards and cancellation. No runtime dependency, model pin, manifest, schema or retrieval weight changes.
+
+Before model invocation, the generator batch-reads candidate notes/chunks, validates current active
+CHUNKED/INDEXED state and chunk identity/version/text/offset/hash, then freezes text/title/id snapshots.
+The `ask-v1` prompt JSON-escapes untrusted note titles/text/questions and requires only explicit supplied
+facts, the captured language and exact localized refusal when the fact is absent. Every rendered
+instruction, question and context field counts against `ceil(chars/4)` within 2,048 estimated tokens
+including 512 reserved output tokens. Skip whole non-fitting chunks; never truncate the question.
+An oversized base question fails before retrieval. No usable context bypasses the LLM entirely.
+
+Completed sources identify context actually supplied to the model, grouped by first retained note rank;
+they do not prove every model sentence is supported. A matching exact refusal removes claimed sources.
+The existing Ask exchange publishes sources collapsed, supports safe current-note opening, and clears
+all metadata on stop/error/clear/replacement/navigation. No saved note or persisted Ask history is added.
+Real bilingual quality and final physical-phone airplane-mode acceptance remain evidence requirements.
+
+## Authorized Pipeline and Generation Qualification Boundary (2026-11-17)
+
+The owner split engineering integration into `ask-ai-answer-pipeline`. Its current real DI/engine,
+validated bounded context, deterministic no-context path and source/request-language lifecycle can
+be independently reviewed while actual output quality remains blocked. Supplied context sources
+are not verified model citations. Save depends on accepted pipeline; Offline checks real local
+execution and zero AI network requests, not semantic fidelity.
+
+A later `generation-model-qualification` task uses the same app/runtime interfaces and agreed
+bilingual fixtures, current pins as control, and a small bounded evaluation if another configuration
+is needed. It must integrate and verify one production choice, including artifact/license/template,
+setup/download/runtime implications; no multi-model product UI or embedding/index swap is assumed.
+It depends on engineering slices, not the semantic blockers it resolves, avoiding a dependency
+cycle. Original grounding and summary-language features remain independently gated; final physical
+MVP acceptance explicitly includes grounding and qualification. Existing failures are not reclassified
+as successful real output. See the new pipeline spec and feature_list dependency graph.
+
+Pipeline cleanup removes the exploratory protocol matrix and debug direct-engine entrypoint while
+retaining the original opt-in real semantic assertions and actual native-boundary observer. Release
+observer bytecode has no callback/content field. Archived synthetic diagnostics remain evidence of
+failed quality. Competing source-open requests now use a dedicated lookup token; JVM regression
+covers a cancelled earlier lookup completing before the later selection and otherwise navigating wrong.

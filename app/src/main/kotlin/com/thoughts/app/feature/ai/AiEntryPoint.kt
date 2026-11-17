@@ -1,5 +1,6 @@
 package com.thoughts.app.feature.ai
 
+import com.thoughts.app.domain.ai.AskAnswerGenerator
 import com.thoughts.app.domain.ai.GeneratedNoteRepository
 import com.thoughts.app.domain.ai.SelectionSummaryGenerator
 import com.thoughts.app.domain.embedding.TextEmbedder
@@ -47,6 +48,8 @@ interface AiEntryPoint {
   fun generatedNoteRepository(): GeneratedNoteRepository
 
   fun selectionSummaryGenerator(): SelectionSummaryGenerator
+
+  fun askAnswerGenerator(): AskAnswerGenerator
 
   /** The embedding stage, used by instrumented tests to drive a pass without the editor. */
   fun textEmbedder(): TextEmbedder

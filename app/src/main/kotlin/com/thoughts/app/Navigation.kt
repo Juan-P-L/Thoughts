@@ -30,7 +30,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.thoughts.app.domain.ai.AskAnswerGenerator
-import com.thoughts.app.domain.ai.UnavailableAskAnswerGenerator
 import com.thoughts.app.feature.askai.AskAiViewModel
 import com.thoughts.app.domain.ai.GeneratedNoteRepository
 import com.thoughts.app.domain.ai.SelectionSummaryGenerator
@@ -73,7 +72,7 @@ import dagger.hilt.android.EntryPointAccessors
 fun ThoughtsApp(
   modifier: Modifier = Modifier,
   summaryGenerator: SelectionSummaryGenerator? = null,
-  askGenerator: AskAnswerGenerator = UnavailableAskAnswerGenerator,
+  askGenerator: AskAnswerGenerator? = null,
 ) {
   val navigationState = rememberAppNavigationState(startRoute = Notes, topLevelRoutes = TopLevelRoutes)
   val navigator = remember(navigationState) { AppNavigator(navigationState) }
@@ -111,6 +110,7 @@ fun ThoughtsApp(
         aiRepository = entryPoint.aiRepository(),
         generatedNoteRepository = entryPoint.generatedNoteRepository(),
         summaryGenerator = entryPoint.selectionSummaryGenerator(),
+        askGenerator = entryPoint.askAnswerGenerator(),
         llmModelVersion =
           entryPoint.pinnedModelPacks().firstOrNull { it.role == ModelPackRole.LLM }?.version,
       )
@@ -177,7 +177,7 @@ fun ThoughtsApp(
               LaunchedEffect(aiState.readiness.ask.isReady) {
                 if (aiState.readiness.ask.isReady) aiViewModel.prepare(AiCapability.ASK)
               }
-              val askViewModel: AskAiViewModel = viewModel(factory = AskAiViewModel.Factory(askGenerator))
+              val askViewModel: AskAiViewModel = viewModel(factory = AskAiViewModel.Factory(askGenerator ?: aiRepositories.askGenerator, repositories.notes))
               DisposableEffect(navigator, askViewModel) {
                 navigator.onLeaveAsk = askViewModel::clearSession
                 onDispose { navigator.onLeaveAsk = null }
@@ -187,6 +187,7 @@ fun ThoughtsApp(
                 state = aiState,
                 onOpenSetup = { navigator.push(AiSetup) },
                 onRetryEngine = { aiViewModel.prepare(AiCapability.ASK) },
+                onOpenSource = { navigator.push(NoteEditor(it)) },
               )
             }
             entry<Settings> {
@@ -264,6 +265,7 @@ private data class AiRepositories(
   val aiRepository: AiRepository,
   val generatedNoteRepository: GeneratedNoteRepository,
   val summaryGenerator: SelectionSummaryGenerator,
+  val askGenerator: AskAnswerGenerator,
   val llmModelVersion: String?,
 ) {
   fun factory(): AiSetupViewModel.Factory =

@@ -15,6 +15,7 @@ fun AskAiRoute(
   state: AiSetupUiState,
   onOpenSetup: () -> Unit,
   onRetryEngine: () -> Unit,
+  onOpenSource: (Long) -> Unit = {},
 ) {
   val session by viewModel.uiState.collectAsStateWithLifecycle()
   val language = LocalConfiguration.current.locales[0].language
@@ -33,5 +34,7 @@ fun AskAiRoute(
     },
     onStop = viewModel::stop,
     onClear = viewModel::clearSession,
+    onToggleSources = viewModel::toggleSources,
+    onOpenSource = { viewModel.openSource(it, onOpenSource) },
   )
 }

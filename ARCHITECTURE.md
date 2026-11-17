@@ -441,7 +441,7 @@ directly.
   whose note or tag is missing, so stale snapshots never produce a visible card, chip or filter
   option; the next tag write re-queries and drops them. A crash between `getOrCreate()` and `add()`
   can leave an unused tag row, which stays hidden until the user types that name again. HNSW querying
-  is implemented (see Semantic Retrieval); lexical scoring is implemented (see Lexical Retrieval); ranking fusion, thresholds and the bounded context are implemented (see Hybrid Ranking). Ask AI screens, grounded prompts and physical acceptance remain future work.
+  is implemented (see Semantic Retrieval); lexical scoring is implemented (see Lexical Retrieval); ranking fusion, thresholds and the bounded context are implemented (see Hybrid Ranking). Ask UI and grounded prompting are described below; physical acceptance remains future work.
 - Schema/source policy:
   - ObjectBox generates `MyObjectBox` and `app/objectbox-models/default.json` through
     `com.android.legacy-kapt`. The model file is committed and is the schema baseline; never
@@ -635,7 +635,7 @@ This is a supporting packaging correction discovered by the mandatory real-model
 - `Bm25LexicalScorer` uses the complete eligible corpus (including empty filtered fields), per-chunk body-or-title document frequency, body length average clamped to 1, and `idf=ln(1+(N-df+0.5)/(df+0.5))`. Per term, body contribution is `tf*2.2/(tf+1.2*(0.25+0.75*L/avgL))`, plus binary title contribution 2, multiplied by IDF. Positive finite hits sort by descending score then chunk id; duplicate chunk ids collapse but distinct chunks from one note remain. Only result count is bounded (default 8, maximum 20), not corpus statistics.
 - `ChunkLexicalRetriever` validates limits before storage, bypasses storage for zero-token queries, checks cancellation throughout tokenization/scoring and before publication, and propagates failures without partial results. No model/network fallback is present. A successful nonempty corpus pass (even no match) atomically publishes lexical version 1, never lowering a newer version; empty queries/corpora do not publish it.
 - Lexical metadata is transient. The manifest marker means successful on-demand algorithm processing, not persistent statistics, complete index coverage or a readiness change. `IndexManifestRepository.update` transforms the latest row within one write transaction, reuses the sole row, avoids equal writes/events, and notifies after commit. The chunk and embedding writers use the same atomic transform with existing field ownership; `upsert` remains explicit whole-row replacement for fixtures/replacement callers.
-- JVM tokenizer/scorer/retriever tests and real temporary ObjectBox integration cover arithmetic, tokenization, bilingual names/dates, source validity/mapping, current-title/body/delete/reopen visibility, read isolation, cancellation/failure and concurrent manifest fields. Fusion, thresholding, note deduplication and the context budget are implemented in Hybrid Ranking; Ask AI screens and physical acceptance remain separate work.
+- JVM tokenizer/scorer/retriever tests and real temporary ObjectBox integration cover arithmetic, tokenization, bilingual names/dates, source validity/mapping, current-title/body/delete/reopen visibility, read isolation, cancellation/failure and concurrent manifest fields. Fusion, thresholding, note deduplication and the context budget are implemented in Hybrid Ranking; Ask UI and grounding are described below; physical acceptance remains separate work.
 
 ## Hybrid Ranking
 
@@ -678,14 +678,50 @@ This is a supporting packaging correction discovered by the mandatory real-model
 
 `domain/ai/AskAnswer.kt` defines one question/language snapshot and a cancellable event stream.
 `feature/askai/AskAiViewModel` owns one exchange in memory, coalesces streamed text every 50 ms,
-flushes completion immediately, and invalidates old executions before cancelling them. It has no
-repository or saved-state dependency. `AskAiRoute` captures `LocalConfiguration` language on each
+flushes completion immediately, and invalidates old executions before cancelling them. Its sole repository dependency checks current source-note availability; it has no saved-state dependency. `AskAiRoute` captures `LocalConfiguration` language on each
 submission and enforces the existing Ask capability/warm-up gate.
 
 `AppNavigator` invokes the registered Ask exit hook before switching away, pushing a covering
 route or navigating Back. Composition disposal unregisters that hook without clearing the session;
 Nav3 entry ViewModel retention therefore preserves configuration recreation. Explicit exits clear
-question, draft, error and active work. The production composition root currently supplies
-`UnavailableAskAnswerGenerator`: UI readiness is distinct from implemented grounded answering.
-`ask-ai-grounded-answer` will replace that seam with retrieval and the strict grounded generator.
+question, draft, sources, error and active work. The production composition root resolves the Hilt
+`AskAnswerGenerator`; an explicit nullable test override remains available.
 Only the non-exported debug `AskTestActivity` injects a deterministic test stream.
+
+## Ask Answer Pipeline
+
+`LlmAskAnswerGenerator` is a stateless AI adapter over the domain `HybridRetriever`, note/chunk
+repositories and existing singleton `LlmEngine`. It runs upstream processing off main and uses a
+fresh native conversation per request through the existing adapter. It revalidates retrieved chunk
+identity/version/hash/offsets against active CHUNKED or INDEXED notes before freezing context.
+No question, job, result, source or note is persisted by answering; lexical manifest publication
+remains the retrieval layer's existing write.
+
+`AskPrompt` version `ask-v1` serializes notes and the current question as JSON data. It requires
+context-only facts, the execution language and exact localized refusal for absent facts. The entire
+system/user text plus a 512-token output reserve must fit the existing 2,048-token character estimate;
+whole chunks are skipped in rank order rather than truncated. An overlong question fails before
+retrieval; no usable context completes with an app-owned refusal and zero LLM calls. A nonempty but
+nonanswering context still calls the LLM: relevance is not a semantic proof of answerability.
+
+Completion includes application-owned distinct source snapshots (note ids, titles, retained chunk ids
+and excerpts), never model-parsed navigation ids. Exact model refusals claim no supporting sources.
+Sources are collapsed until requested, frozen with the draft, and cleared with the session. Source
+opening checks current active-note existence and enters the existing typed editor route; explicit
+navigation clears Ask before the editor opens. Deleted/missing sources show localized feedback.
+
+### Native invocation test observation
+
+The debug source set supplies NativeLlmTestObserver with an opt-in callback immediately before
+createConversation/sendMessageAsync; it receives the actual SDK configuration/prompt on the engine
+owner thread. Ordinary debug has no observer. Release has a no-op with no callback or retained content.
+Only the explicit synthetic instrumented test installs it after authorized fixture setup and clears it
+in cleanup. Exploratory protocol probes and their direct-engine debug entrypoint were removed for the
+pipeline deliverable; production resolves the unchanged domain generator/engine graph. Physical tests preserve downloaded model
+metadata/files, license and tags, use notes-only purge, restore the original manifest, and never use
+pm-clear/uninstall or a physical connected Gradle task. Private synthetic artifacts are pulled for
+review, then test-only phone caches removed. This test seam is not product diagnostics or logging.
+
+Source-open requests have their own monotonically increasing token as well as the execution token.
+Selecting a second source invalidates a prior lookup before cancellation, so even a non-cooperative
+older read cannot navigate first or cancel the newer selection by clearing the exchange.

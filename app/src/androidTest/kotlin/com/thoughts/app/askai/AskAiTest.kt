@@ -17,11 +17,14 @@ class AskAiTest {
   @get:Rule val rule = createAndroidComposeRule<AskTestActivity>()
   @Before fun before() {
     clearAiSetup(); DeviceAskGenerator.requests.clear(); DeviceAskGenerator.cancellations = 0
+    DeviceAskGenerator.sources = emptyList()
     rule.runOnIdle { DeviceAskGenerator.language = null }
     seedInstalledModelPacks(indexUsable = true)
   }
   @After fun after() {
     rule.runOnIdle { DeviceAskGenerator.language = null }
+    DeviceAskGenerator.sources = emptyList()
+    com.thoughts.app.notes.clearLibrary()
     clearAiSetup()
   }
   private fun open() {
@@ -100,4 +103,39 @@ class AskAiTest {
     rule.onNodeWithTag("ask_input").performTextReplacement("Blocked")
     rule.onNodeWithTag("ask_send").assertIsNotEnabled(); assertTrue(DeviceAskGenerator.requests.isEmpty())
   }
+  private fun seedSource(): com.thoughts.app.domain.model.Note = kotlinx.coroutines.runBlocking {
+    com.thoughts.app.notes.notesRepository().create(com.thoughts.app.domain.model.Note(
+      title = "Launch source", bodyMarkdown = "The launch review is on Friday.",
+      origin = com.thoughts.app.domain.model.NoteOrigin.USER, createdAt = 1, updatedAt = 1,
+      indexState = com.thoughts.app.domain.model.IndexState.NOT_INDEXED))
+  }
+  private fun withSource(note: com.thoughts.app.domain.model.Note) {
+    DeviceAskGenerator.sources = listOf(com.thoughts.app.domain.ai.AskSource(note.id, note.title, listOf(17), note.bodyMarkdown))
+  }
+  @Test fun sourcesStartCollapsedExpandSurviveRecreationAndOpenCurrentNote() {
+    val note = seedSource(); withSource(note); open(); ask("Source question"); waitAnswer()
+    rule.onNodeWithTag("ask_sources").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithTag("ask_source_${note.id}").assertDoesNotExist()
+    rule.onNodeWithTag("ask_sources").performClick()
+    rule.onNodeWithTag("ask_source_${note.id}").performScrollTo().assertIsDisplayed()
+    rule.activityRule.scenario.recreate()
+    rule.onNodeWithTag("ask_source_${note.id}").performScrollTo().assertIsDisplayed().performClick()
+    rule.onNodeWithTag("note_editor_screen").assertIsDisplayed()
+    Espresso.pressBack()
+    // Back dispatch/route transitions are asynchronous; negative message assertions alone can
+    // pass while the editor is still visible. Wait for the actual Ask destination first.
+    rule.waitUntil(10_000) { rule.onAllNodesWithTag("ask_send").fetchSemanticsNodes().isNotEmpty() }
+    empty(); rule.onNodeWithTag("ask_sources").assertDoesNotExist()
+  }
+  @Test fun deletedSourceShowsUnavailableWithoutNavigatingOrCreatingANote() {
+    val note = seedSource(); withSource(note); open(); ask("Source question"); waitAnswer()
+    kotlinx.coroutines.runBlocking { com.thoughts.app.notes.notesRepository().softDelete(note.id, 2) }
+    rule.onNodeWithTag("ask_sources").performScrollTo().performClick()
+    rule.onNodeWithTag("ask_source_${note.id}").performScrollTo().performClick()
+    rule.onNodeWithTag("ask_source_unavailable").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithTag("ask_ai_screen").assertIsDisplayed()
+    assertTrue(kotlinx.coroutines.runBlocking { com.thoughts.app.notes.notesRepository().listActive().isEmpty() })
+    rule.onNodeWithTag("ask_clear").performClick(); rule.onNodeWithTag("ask_source_unavailable").assertDoesNotExist()
+  }
+
 }
