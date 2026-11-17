@@ -613,31 +613,13 @@
     "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md. Owner-authorized split 2026-11-17: engineering integration is tracked separately as ask-ai-answer-pipeline; this original feature keeps its supported-fact, source, generated-language and semantic-refusal acceptance and all recorded failures. It remains blocked pending generation-model-qualification and independent real-output revalidation."
   },
   {
-    "id": "generated-note-provenance",
-    "area": "notes",
-    "title": "Show generated-note provenance",
-    "user_visible_behavior": "Generated notes show an AI badge and source count; opening provenance lists source notes, and deleted sources are marked unavailable.",
-    "depends_on": [
-      "summarize-selection"
-    ],
-    "status": "not_started",
-    "verification": [
-      "UI tests show the AI badge and source count.",
-      "Deleting a source note marks the provenance entry unavailable.",
-      "Editing a generated note keeps origin AI."
-    ],
-    "evidence": [],
-    "notes": "Use AI Sources with a title snapshot. See docs/domain-model.md. Re-scoped on 2026-11-09: the provenance UI is shared by Transform and Ask, but it must not wait for the Ask answer flow. Transform-generated notes ship the badge, source count and source-unavailable state; Ask answers reuse the same model when save-answer-as-note arrives. 2026-11-12 discovery: dedicated Generate note is deferred, so it is no longer a prerequisite. Accepted summaries already supply Generated Notes and AI Sources; Ask answers reuse this UI when their save flow arrives. Preserve source-unavailable snapshots and origin after edits."
-  },
-  {
     "id": "ai-settings-and-diagnostics",
     "area": "settings",
     "title": "Show basic AI index controls in Settings",
     "user_visible_behavior": "Settings keeps AI readiness and model versions, shows index state and actionable failures, and exposes reindex with progress while notes stay usable.",
     "depends_on": [
       "ai-readiness-states",
-      "hnsw-semantic-retrieval",
-      "generated-note-provenance"
+      "hnsw-semantic-retrieval"
     ],
     "status": "not_started",
     "verification": [
@@ -714,7 +696,6 @@
     "user_visible_behavior": "The selected on-device production generation configuration produces supported Spanish/English summaries and Ask AI answers, and refuses questions whose facts are absent. Final app acceptance remains a separate physical offline run.",
     "depends_on": [
       "ask-ai-answer-pipeline",
-      "generated-note-provenance",
       "ai-settings-and-diagnostics",
       "offline-and-no-network-guard",
       "index-rebuild-and-resilience",
@@ -735,7 +716,7 @@
     "id": "mvp-offline-acceptance",
     "area": "quality",
     "title": "Validate the reduced offline MVP on a physical phone",
-    "user_visible_behavior": "The complete loop works in airplane mode on a compatible physical Android phone: create/index notes, summarize with per-source sections, ask a grounded question with sources, save summaries as Generated Notes with provenance, and export/import a backup.",
+    "user_visible_behavior": "The complete loop works in airplane mode on a compatible physical Android phone: create/index notes, summarize with per-source sections, ask a grounded question with sources, save summaries as Generated Notes, and export/import a backup.",
     "depends_on": [
       "offline-and-no-network-guard",
       "index-rebuild-and-resilience",
@@ -743,7 +724,6 @@
       "summarize-only-transform",
       "summary-source-sections",
       "summary-language-per-execution",
-      "generated-note-provenance",
       "ask-ai-grounded-answer",
       "generation-model-qualification"
     ],
@@ -751,9 +731,9 @@
     "verification": [
       "A manual acceptance run passes on a compatible physical phone in airplane mode; evidence identifies the device, Android version, tested app revision, and pinned model versions.",
       "The small agreed Spanish/English set passes expected-fact/source review for single, related/unrelated multi-note, and long-input summaries plus grounded and insufficient-context Ask AI cases; new executions and Retry honor language changes.",
-      "The retained flows demonstrate responsive UI, usable cancellation, no crashes/OOM/ANR, provenance, accessibility, and the previously planned recovery; observed timings are informative, without former numeric acceptance gates."
+      "The retained flows demonstrate responsive UI, usable cancellation, no crashes/OOM/ANR, accessibility, and the previously planned recovery; observed timings are informative, without former numeric acceptance gates."
     ],
     "evidence": [],
-    "notes": "This is the final functional/quality acceptance session over implemented slices, not a new implementation epic. Do not mark passing without real physical-device evidence. Redmi Note 8 Pro, exhaustive stress/thermal/battery/scale benchmarks, mandatory 20-30-question algorithm comparisons, and the former numeric thresholds are not required. Deferred Transform controls must be absent. See docs/build-brief.md. Owner-authorized dependency split 2026-11-17: explicit grounded-answer and generation-model-qualification prerequisites retain the semantic gates after Save and Offline depend on the engineering pipeline. All original final criteria and summary-language prerequisite remain mandatory."
+    "notes": "This is the final functional/quality acceptance session over implemented slices, not a new implementation epic. Do not mark passing without real physical-device evidence. Redmi Note 8 Pro, exhaustive stress/thermal/battery/scale benchmarks, mandatory 20-30-question algorithm comparisons, and the former numeric thresholds are not required. Deferred Transform controls must be absent. See docs/build-brief.md. Owner-authorized dependency split 2026-11-17: explicit grounded-answer and generation-model-qualification prerequisites retain the semantic gates after Save and Offline depend on the engineering pipeline. All retained final criteria and summary-language prerequisite remain mandatory. Owner scope reductions 2026-11-17 defer saving Ask answers and the saved-note provenance UI; summary saving, existing provenance metadata and on-demand Ask sources remain included."
   }
 ]
