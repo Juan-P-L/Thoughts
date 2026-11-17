@@ -613,23 +613,6 @@
     "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md. Owner-authorized split 2026-11-17: engineering integration is tracked separately as ask-ai-answer-pipeline; this original feature keeps its supported-fact, source, generated-language and semantic-refusal acceptance and all recorded failures. It remains blocked pending generation-model-qualification and independent real-output revalidation."
   },
   {
-    "id": "save-answer-as-note",
-    "area": "ask-ai",
-    "title": "Save an Ask AI answer as a note",
-    "user_visible_behavior": "The user saves an Ask AI answer as a Generated Note with provenance, or discards it without changing the library.",
-    "depends_on": [
-      "ask-ai-answer-pipeline"
-    ],
-    "status": "not_started",
-    "verification": [
-      "UI test saves and discards an answer.",
-      "Saved notes have origin AI and AI Sources.",
-      "The answer text is editable before saving."
-    ],
-    "evidence": [],
-    "notes": "Only an answer can be saved; the Ask Session itself is not persisted. Owner-authorized dependency split 2026-11-17: persistence/edit/discard/provenance can be implemented and independently validated against the accepted pipeline and deterministic drafts before model quality passes. Acceptance does not certify the saved draft as factually grounded."
-  },
-  {
     "id": "generated-note-provenance",
     "area": "notes",
     "title": "Show generated-note provenance",
@@ -731,7 +714,6 @@
     "user_visible_behavior": "The selected on-device production generation configuration produces supported Spanish/English summaries and Ask AI answers, and refuses questions whose facts are absent. Final app acceptance remains a separate physical offline run.",
     "depends_on": [
       "ask-ai-answer-pipeline",
-      "save-answer-as-note",
       "generated-note-provenance",
       "ai-settings-and-diagnostics",
       "offline-and-no-network-guard",
@@ -753,7 +735,7 @@
     "id": "mvp-offline-acceptance",
     "area": "quality",
     "title": "Validate the reduced offline MVP on a physical phone",
-    "user_visible_behavior": "The complete loop works in airplane mode on a compatible physical Android phone: create/index notes, summarize with per-source sections, ask a grounded question with sources, save Generated Notes with provenance, and export/import a backup.",
+    "user_visible_behavior": "The complete loop works in airplane mode on a compatible physical Android phone: create/index notes, summarize with per-source sections, ask a grounded question with sources, save summaries as Generated Notes with provenance, and export/import a backup.",
     "depends_on": [
       "offline-and-no-network-guard",
       "index-rebuild-and-resilience",
@@ -761,7 +743,6 @@
       "summarize-only-transform",
       "summary-source-sections",
       "summary-language-per-execution",
-      "save-answer-as-note",
       "generated-note-provenance",
       "ask-ai-grounded-answer",
       "generation-model-qualification"
