@@ -279,6 +279,36 @@ The `ask-ai-chat-ui` slice stores one question/answer exchange only in its entry
 discards the entire partial answer while retaining the question; clear and explicit navigation
 exits reset all session state. Activity recreation retains the exchange; process death restores
 none of its content. Each submit captures the current UI language without earlier messages.
-No AI Job, AI Result, AI Source or Note is written by this UI slice. Production displays an honest
-unavailable response until `ask-ai-grounded-answer` supplies the grounded stream; source disclosure
-and saving remain in their successor features.
+No AI Job, AI Result, AI Source or Note is written by this UI slice. Production now uses the grounded stream described below; saving remains a successor feature.
+
+## Grounded Ask Execution
+
+One `AskRequest` captures the question and supported UI language. The production stream retrieves,
+revalidates and budgets current chunks, then freezes exactly the retained evidence. A completed
+`AskSource` is an in-memory context snapshot with note id, title, retained chunk ids and excerpt;
+it is not a persisted AI Source or a model-authenticated citation. Several chunks of one note share
+one disclosure entry, preserving first retained rank. Sources appear only after completion.
+
+No valid context completes with the fixed English/Spanish insufficient-information answer and no
+LLM invocation. With related context that lacks the fact, the strict model prompt requires the same
+refusal; relevance alone cannot establish answerability. An exact refusal has no claimed sources.
+Too-long questions, retrieval failure and unavailable/generation failure remain distinct errors.
+
+Source expansion is session state. Opening an existing source reads its current note, while a
+missing/soft-deleted source shows unavailable feedback. Snapshots remain unchanged after edits.
+Stop/errors clear partial output and sources; clear, navigation and replacement reset all metadata.
+Configuration recreation retains the current exchange; no session or generated answer is saved.
+
+## Engineering Pipeline and Semantic Acceptance Boundary (2026-11-17)
+
+Owner-authorized `ask-ai-answer-pipeline` implements the existing memory-only Ask Session and
+app-owned context sources. A request language snapshot says which language was requested; it does
+not prove that generated output obeys it. Context references say which notes/chunks were supplied;
+they do not certify factual support for every sentence. Pipeline acceptance enables separately
+reviewed Save and local/no-network execution work, with no new entity/schema or persistence rule.
+Original grounded-answer/output-language requirements and their blocked evidence remain mandatory
+through generation qualification and final physical offline acceptance.
+
+Within one completed exchange, only the latest source-open request may navigate. A newer source
+selection invalidates earlier lookups even if cancellation is non-cooperative; clear/new execution
+also invalidates them. This is a mechanical lifecycle guarantee, not semantic model qualification.

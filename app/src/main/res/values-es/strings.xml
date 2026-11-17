@@ -220,4 +220,11 @@
     <string name="ask_ai_stopped">Detenido. Se ha descartado la respuesta parcial.</string>
     <string name="ask_ai_failed">No se pudo completar la respuesta. Prueba otra pregunta.</string>
     <string name="ask_ai_unavailable">Las respuestas aún no están disponibles. Puedes editar o borrar tu pregunta.</string>
+    <string name="ask_sources">Fuentes (%1$d)</string>
+    <string name="ask_sources_expanded">Expandido</string>
+    <string name="ask_sources_collapsed">Contraído</string>
+    <string name="ask_source_untitled">Nota sin título</string>
+    <string name="ask_source_unavailable">Esta nota fuente ya no está disponible.</string>
+    <string name="ask_request_too_long">La pregunta es demasiado larga. Acórtala e inténtalo de nuevo.</string>
+    <string name="ask_retrieval_failed">No se pudieron leer las notas relevantes. Inténtalo de nuevo.</string>
 </resources>

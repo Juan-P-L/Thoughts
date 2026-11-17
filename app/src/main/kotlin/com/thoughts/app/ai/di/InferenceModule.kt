@@ -1,5 +1,7 @@
 package com.thoughts.app.ai.di
 
+import com.thoughts.app.ai.answering.LlmAskAnswerGenerator
+import com.thoughts.app.domain.ai.AskAnswerGenerator
 import com.thoughts.app.ai.inference.LiteRtLmEngine
 import com.thoughts.app.ai.summarization.AndroidSummaryMetricsLogger
 import com.thoughts.app.ai.summarization.LlmSummaryGenerator
@@ -21,6 +23,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class InferenceModule {
+  @Binds
+  @Singleton
+  abstract fun bindAskAnswerGenerator(impl: LlmAskAnswerGenerator): AskAnswerGenerator
+
   @Binds
   @Singleton
   abstract fun bindLlmEngine(impl: LiteRtLmEngine): LlmEngine

@@ -103,4 +103,62 @@ class AskAiViewModelTest {
     assertEquals(1, staleEmissions); assertNotEquals("stale Old", vm.uiState.value.answer); vm.clearSession(); advanceUntilIdle()
     assertEquals(AskAiUiState(), vm.uiState.value)
   }
+  @Test fun completionPublishesSourcesCollapsedAndReplacementClearsMetadata() = runTest {
+    val vm = model(); vm.ask(); runCurrent()
+    val source = AskSource(7, "Launch", listOf(4), "Friday")
+    events.send(AskEvent.Completed("Friday", listOf(source))); runCurrent()
+    assertEquals(listOf(source), vm.uiState.value.sources); assertFalse(vm.uiState.value.sourcesExpanded)
+    vm.toggleSources(); assertTrue(vm.uiState.value.sourcesExpanded)
+    vm.ask("New"); runCurrent(); assertTrue(vm.uiState.value.sources.isEmpty()); assertFalse(vm.uiState.value.sourcesExpanded)
+    vm.stop(); assertTrue(vm.uiState.value.sources.isEmpty()); vm.clearSession(); runCurrent()
+  }
+
+  @Test fun sourceOpeningChecksCurrentExistenceAndRejectsUnmappedIds() = runTest {
+    val notes = com.thoughts.app.feature.notes.FakeNoteRepository()
+    val note = notes.create(com.thoughts.app.domain.model.Note(title = "Launch", bodyMarkdown = "Friday",
+      origin = com.thoughts.app.domain.model.NoteOrigin.USER, createdAt = 1, updatedAt = 1,
+      indexState = com.thoughts.app.domain.model.IndexState.INDEXED))
+    val vm = AskAiViewModel(AskAnswerGenerator { flowOf(AskEvent.Completed("Friday", listOf(AskSource(note.id, "Launch", listOf(1), "Friday")))) }, notes)
+    val opened = mutableListOf<Long>()
+    vm.ask(); advanceUntilIdle(); vm.openSource(999, opened::add); advanceUntilIdle(); assertTrue(opened.isEmpty())
+    vm.openSource(note.id, opened::add); advanceUntilIdle(); assertEquals(listOf(note.id), opened)
+    notes.softDelete(note.id, 2); vm.openSource(note.id, opened::add); advanceUntilIdle()
+    assertEquals(1, opened.size); assertTrue(vm.uiState.value.sourceUnavailable)
+    vm.clearSession(); assertFalse(vm.uiState.value.sourceUnavailable)
+  }
+
+  @Test fun noncooperativeLateSourceCheckCannotNavigateAfterClear() = runTest {
+    val delegate = com.thoughts.app.feature.notes.FakeNoteRepository()
+    val note = delegate.create(com.thoughts.app.domain.model.Note(title = "Launch", bodyMarkdown = "Friday",
+      origin = com.thoughts.app.domain.model.NoteOrigin.USER, createdAt = 1, updatedAt = 1,
+      indexState = com.thoughts.app.domain.model.IndexState.INDEXED))
+    val slow = object : com.thoughts.app.domain.repository.NoteRepository by delegate {
+      override suspend fun get(id: Long) = withContext(NonCancellable) { delay(100); note }
+    }
+    val vm = AskAiViewModel(AskAnswerGenerator { flowOf(AskEvent.Completed("Friday", listOf(AskSource(note.id, "Launch", listOf(1), "Friday")))) }, slow)
+    val opened = mutableListOf<Long>(); vm.ask(); advanceUntilIdle(); vm.openSource(note.id, opened::add); runCurrent()
+    vm.clearSession(); advanceUntilIdle(); assertTrue(opened.isEmpty()); assertEquals(AskAiUiState(), vm.uiState.value)
+  }
+
+  @Test fun newerSourceSelectionInvalidatesAnEarlierNoncooperativeLookup() = runTest {
+    val delegate = com.thoughts.app.feature.notes.FakeNoteRepository()
+    suspend fun source(title: String) = delegate.create(com.thoughts.app.domain.model.Note(
+      title = title, bodyMarkdown = "Source text", origin = com.thoughts.app.domain.model.NoteOrigin.USER,
+      createdAt = 1, updatedAt = 1, indexState = com.thoughts.app.domain.model.IndexState.INDEXED))
+    val first = source("First"); val second = source("Second")
+    val delayed = object : com.thoughts.app.domain.repository.NoteRepository by delegate {
+      override suspend fun get(id: Long) = withContext(NonCancellable) {
+        delay(if (id == first.id) 100 else 200); delegate.get(id)
+      }
+    }
+    val generator = AskAnswerGenerator { flowOf(AskEvent.Completed("Answer", listOf(
+      AskSource(first.id, first.title, listOf(1), "Source text"), AskSource(second.id, second.title, listOf(2), "Source text")))) }
+    val vm = AskAiViewModel(generator, delayed); val opened = mutableListOf<Long>()
+    val navigate: (Long) -> Unit = { opened += it; vm.clearSession() }
+    vm.ask(); advanceUntilIdle(); vm.openSource(first.id, navigate); runCurrent()
+    vm.openSource(second.id, navigate); runCurrent(); advanceUntilIdle()
+    assertEquals(listOf(second.id), opened)
+    assertEquals(AskAiUiState(), vm.uiState.value)
+  }
+
 }

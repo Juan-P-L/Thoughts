@@ -551,22 +551,66 @@
     "notes": "Keep the existing ephemeral Ask Session and its exit/stop behavior; sources remain hidden by default. Each new execution takes the current UI language while running work/drafts retain their initial language. This revision adds no follow-up capability, conversation memory, or persisted history. The stable feature id is retained. See DESIGN.md and docs/domain-model.md."
   },
   {
+    "id": "ask-ai-answer-pipeline",
+    "area": "ask-ai",
+    "title": "Run the Ask AI answer pipeline and disclose context sources",
+    "user_visible_behavior": "Ask AI executes local hybrid retrieval and generation, streams a temporary draft, returns an app-owned refusal without generation when no usable context exists, and exposes retained context sources on demand. This engineering slice does not certify model factual accuracy, semantic refusal, or generated output language.",
+    "depends_on": [
+      "hybrid-ranking",
+      "ask-ai-chat-ui"
+    ],
+    "status": "accepted",
+    "verification": [
+      "Deterministic prompt, retrieval, persistence, ViewModel and UI tests cover bounded context, source mapping/opening, empty-context zero-generation refusal, failures, cancellation and frozen per-execution language requests.",
+      "Production DI reaches the actual pinned runtime; native-boundary evidence verifies source/question/language/configuration and fresh conversations without claiming generated output quality.",
+      "Debug observation is opt-in and synthetic-only, release contains no callback/content storage, and no diagnostic protocol or few-shot probe is adopted as product behavior."
+    ],
+    "evidence": [
+      "2026-11-17 independent native validator: ACCEPT under authorized engineering-only contract; docs/validations/ask-ai-answer-pipeline.md. Reproduced369-file SHA25661e59c49f54e5b4039c627c27dde5ca580f549e12079c5471ac58c9772d73c62; raw441JVM/2affectedE2E green, lint0errors6existingwarnings; prior56device/53screens reused for unchanged UI; actual4native request pairs equal reconstructed requests; release no callback/content capture. DAG30acyclic,19accepted records preserved; original grounding/language BLOCK and final qualification gates retained. No Critical/High/Medium engineering findings. Parent persists acceptance and local commit; no push/PR.",
+      "2026-11-17 implementer self-verification for NEW owner-authorized mechanical contract docs/specs/ask-ai-answer-pipeline.md, issue40. Continues inherited feature/ask-ai-grounded-answer worktree on base1a3eae61a4f4f167cdea75757d882cf456580452 without reset/copy. passing means engineering only, ready for independent validator; no acceptance/commit/push/PR. Original ask-ai-grounded-answer stays blocked and generation-model-qualification not_started; semantic fixture gates unchanged.",
+      "Reviewed inherited generator/prompt/source/DI/runtime/language/lifecycle against new explicit contract. Found narrow competing source-open race: an earlier cancelled non-cooperative lookup could navigate before a newer selection within same exchange. Added per-open sequence invalidation and observable navigation regression newerSourceSelectionInvalidatesAnEarlierNoncooperativeLookup. No prompt/model/retrieval change. Removed exploratory protocol matrix and unused debug InferenceTestEntryPoint; archived source in host Temp thoughts-grounded-probe-source-before-pipeline.kt, preserving diagnostic output history and all original real fact/refusal/native-boundary assertions.",
+      "Generated untracked updateDaemonJvm criteria explicitly pinned machine toolchain25; preserved in C:/Users/JP/AppData/Local/Temp/thoughts-pipeline-generated-daemon-9e89425166fb42569a7ddab3462098f5.properties, excluded from repo. Standard timeout 600 bash ./init.sh WITHOUT it passed BUILD SUCCESSFUL in 10s; raw thoughts-pipeline-no-daemon-criteria-baseline.log in same host Temp. Parent split startup had passed12s separately (thoughts-pipeline-split-baseline.log). ObjectBox JSON normalized equal to HEAD; generated backup removed; init/pins/dependencies/main manifest unchanged.",
+      "Fresh affected gate: timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest -> exit0 BUILD SUCCESSFUL in 1m40s; C:/Users/JP/AppData/Local/Temp/thoughts-pipeline-focused-checks.log. Raw app/build/test-results/testDebugUnitTest:58 suites/441 tests/0 failures/errors/1 intentional opt-in skip. Includes15 AskAiViewModel tests, prompt/generator real-store/budget/no-write/cancellation tests. Lint XML app/build/reports/lint-results-debug.xml:0 errors/6 existing warnings; test APK compiled. Later only instrumented Back synchronization changed; main/JVM inputs unchanged, so these results remain fresh.",
+      "Focused affected UI gate: ANDROID_SERIAL=emulator-5556 timeout 600 bash scripts/gw.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.thoughts.app.askai.AskAiTest#sourcesStartCollapsedExpandSurviveRecreationAndOpenCurrentNote,com.thoughts.app.askai.AskAiTest#deletedSourceShowsUnavailableWithoutNavigatingOrCreatingANote -> exit0 BUILD SUCCESSFUL in 49s,2 tests/0 failures/errors/skips. Raw thoughts-pipeline-source-open-device-final.log in host Temp; current connected XML app/build/outputs/androidTest-results/connected/debug/TEST-Pixel_9(AVD) - 17.xml. First attempt failed because negative message checks ran before async Back returned to Ask; retained thoughts-pipeline-source-open-device.log. Added bounded wait for actual ask_send destination, preserving all assertions, with no extra Back/keyboard action or product-navigation workaround. Only emulator5556 was used; phone not touched in this phase.",
+      "Prior unaffected evidence explicitly reused: full56 default-device tests (all9 Ask/all9 navigation) and53 screenshot comparisons, zero failures; full device XML preserved C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/full-device, screenshot XML app/build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results, raw thoughts-grounded-device.log. Source-open behavior changed and was freshly covered by two focus cases; all other UI/navigation/screenshot inputs remain unchanged. All7 source/refusal PNG references were visually inspected, including dark and320dp1.3x/2x. No redundant broad suite/assemble rerun.",
+      "Actual native artifacts reviewed and equality checked all4 synthetic requests: physical-final-grounded-native-boundary.jsonl matches corresponding reconstructed system/prompt exactly; thread litert-lm-engine, initial_messages0/tools0, output512, topK10/topP.95/temp0/seed0. Artifact SHA2564b84f769727eef9abbdec0d64602454e16d5e792b40f56d776bab1816840ae9a; baseline native artifact SHA2568fe84392aadffb822c4eaa2c35430116fd2a9cb8772a6d1fb7d0a07a494181a3, under host Temp thoughts-grounded-evidence. Existing actual phone24129PN74G Android16/API36 and exact pinned model/version evidence retained. Failed native text remains FAILED semantic evidence, not certified by pipeline passing. Native adapter/debug/release observer files unchanged since physical capture and successful release packaging; javap release class independently confirms no callback/content field. Ordinary debug callback null; opt-in real teardown clears it even on failure. No production content logging.",
+      "Final freshness: 369 files app/src canonical SHA256 61e59c49f54e5b4039c627c27dde5ca580f549e12079c5471ac58c9772d73c62; ordinal repo-relative / paths, each path+TAB+lowercase fileSHA256+LF, UTF8 noBOM concatenation hashed. No relevant source changed after final checks. All19 accepted feature objects equal HEAD exactly;30-node DAG acyclic, Save/Offline require pipeline, final retains original grounding+qualification+summary-language gates. No new model/network/schema/configuration-cache rule. Ready for independent mechanical/privacy/DAG review only."
+    ],
+    "notes": "Owner-authorized contract split on 2026-11-17. Existing uncommitted engineering work and raw evidence originate in ask-ai-grounded-answer, which remains blocked with its original semantic gates/history intact. This feature requires implementer review and independent validator acceptance; no status is inherited from prior tests. Spec: docs/specs/ask-ai-answer-pipeline.md. Save remains separate; final MVP requires grounding, generation qualification and summary language acceptance."
+  },
+  {
     "id": "ask-ai-grounded-answer",
     "area": "ask-ai",
     "title": "Answer questions from retrieved notes",
     "user_visible_behavior": "Ask AI retrieves top chunks, answers only from that context, and shows sources on demand; when no context is relevant it refuses instead of inventing.",
     "depends_on": [
       "hybrid-ranking",
-      "ask-ai-chat-ui"
+      "ask-ai-chat-ui",
+      "ask-ai-answer-pipeline",
+      "generation-model-qualification"
     ],
-    "status": "not_started",
+    "status": "blocked",
     "verification": [
       "Fake retrieval and LLM tests cover grounded answers and source mapping; insufficient context returns the fixed response without invoking generation.",
       "The small agreed Spanish/English fixture set checks supported facts, expected source notes, and questions with no usable answer.",
       "Sources expand and open the source note; new executions follow the current UI language without changing running output or existing drafts."
     ],
-    "evidence": [],
-    "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md."
+    "evidence": [
+      "2026-11-17 independent native validator: BLOCK; docs/validations/ask-ai-grounded-answer.md. Independently reproduced final 367-file app/src SHA256 71c80bc41f936e3923b47a91a270deac513d43ad770de108558c9e181d4c3e00 and inspected raw 440 JVM/56 device/53 screenshot results, lint0errors6warnings, exact synthetic requests and actual native outputs. High finding: false refusals for supported Friday/viernes and invented2attendees from2demos. Actual native-boundary request instrumentation remains the next diagnostic step; no additional concrete pipeline defect or established capacity/cache cause. Feature remains blocked; no acceptance/commit/push/PR.",
+      "2026-11-17 implementer: BLOCKED on actual grounded-answer quality; not passing or independently accepted. Implemented only docs/specs/ask-ai-grounded-answer.md on base 1a3eae61a4f4f167cdea75757d882cf456580452 plus uncommitted feature/ask-ai-grounded-answer, issue #39. User explicitly chose native sequential planner/implementer/validator subagents. No commit, push, PR, model change or retrieval retuning.",
+      "Startup parent timeout 600 bash ./init.sh passed BUILD SUCCESSFUL in 19s; raw C:/Users/JP/AppData/Local/Temp/thoughts-grounded-baseline.log. Final affected gate timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest passed BUILD SUCCESSFUL in 1m14s; raw thoughts-grounded-repair2-checks.log in same host Temp. Packaging assembleDebug was needed to put the changed prompt into the real-device APK. Raw unit XML:58 suites/440 tests/0 failures/errors/1 intentional model-download opt-in skip; lint0 errors/6 existing warnings. Latest capture-only instrumentation evidence addition compiled in19s (thoughts-grounded-capture-package.log).",
+      "Full UI/default device gate before prompt-only repairs: ANDROID_SERIAL=emulator-5556 timeout 600 bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite :app:connectedDebugAndroidTest passed BUILD SUCCESSFUL in 6m39s; log thoughts-grounded-device.log.56 device tests/0 failures/errors/5 real-model opt-in skips; all9 AskAiTest and9 AppNavigationTest passed. Full XML preserved C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/full-device.53 screenshot comparisons/0 failures/errors/skips; all7 new source/refusal PNGs inspected including dark/320dp1.3x/2x. UI/navigation implementation and tests unchanged since this successful run; later changes are prompt, corresponding JVM expectations and opt-in real evidence only. Reference update log thoughts-grounded-checks.log.",
+      "Mandatory real quality FAILED, final raw C:/Users/JP/AppData/Local/Temp/thoughts-grounded-real-capture.log: direct adb -s emulator-5556 shell am instrument -w -r -e class com.thoughts.app.ai.RealGroundedAnswerDeviceTest -e thoughtsRealGroundedAnswer 1 com.thoughts.app.test/androidx.test.runner.AndroidJUnitRunner under timeout 600;1 executed test/1 failure/no skip. adb process exit0 does not mean test success. English supported question falsely refuses; Spanish supported question gives shorter false refusal; absent attendee count invents2/2. in EN/ES from notes mentioning two demos. Both empty-library bypasses passed with no GENERATING stage. Prior raw thoughts-grounded-real.log, thoughts-grounded-real-repair1.log and thoughts-grounded-real-repair2.log preserve initial false refusal and scoped repairs; requirements were not relaxed.",
+      "Real environment: exclusively assigned emulator-5556, Pixel_9 AVD Android17/API37 sdk_gphone16k_x86_64; pinned gemma-3-1b-it-int4-qat (584417280 bytes) and embeddinggemma-300m-task-v1 (183816181 bytes), prompt ask-v1, CPU. Used existing hash-verified host cached models, no downloads. Full synthetic outputs preserved outside git in C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/real-final-synthetic-review.txt; all content-free metrics real-all-metrics.log. Initial and repair1/repair2 private reviews also preserved there. No physical-phone or final airplane-mode acceptance claimed.",
+      "Request/state inspection: real-final-synthetic-requests.txt in same evidence directory reconstructs each request immediately before real generation through the same production LlmAskAnswerGenerator plus real retrieval/current note/chunk repositories and a recorder engine. This is NOT interception of the actual native invocation and cannot satisfy native output assertions. Inspection confirms Friday/viernes in exact correct source note, current question, English/Spanish execution instructions, output512/temp0.0, estimated whole budgets735/749/740/753<=2048, no previous turns. Runtime adapter creates fresh Conversation per request; repeated output alone is not diagnosed as caching. Unsupported attendee counts and false refusals remain an unresolved prompt/runtime/model-quality blocker; model capacity is not established as root cause.",
+      "Freshness: final 367 files under app/src canonical SHA256 71c80bc41f936e3923b47a91a270deac513d43ad770de108558c9e181d4c3e00; sorted repo-relative / paths, path+TAB+lowercase fileSHA256+LF, UTF8 noBOM concatenation hashed. Production/real-gate code unchanged after final run. New ObjectBox tests use dedicated read owner with owner-thread closeThreadResources, eliminating initial fixture-only non-owner close warnings. Schema normalized equal to HEAD, generated backup removed; pins/dependencies/main manifest/init unchanged. Provisioned model files and two test-only synthetic cache files removed from emulator after host preservation. Branch remains uncommitted for independent blocker review.",
+      "2026-11-17 resumed repair after independent validator BLOCK; owner explicitly authorized physical phone7ab30a4b and deleting/recreating notes, not models/setup/tags. Physical24129PN74G Android16/API36 app0.1.0 code1; installed/new APK signing certificate matches SHA2563cd92124536dbc437bf53242964746d1f0698b4685465093eb23f30f9b047a7a. Used install-r-t and direct instrumentation only; no uninstall/pm-clear/physical connected Gradle run. Existing downloaded model SHA256s match both pins before and after tests. Notes-only fixture purge preserved license/model rows/tags and restored prior manifest; preservation assertions passed.",
+      "Actual native observation added through debug-only NativeLlmTestObserver at exact createConversation and sendMessageAsync call sites. Callback disabled outside opt-in synthetic test; release has no callback/state and only no-op. Physical native baseline fails all4 facts/refusals, matching emulator. Actual SDK objects confirm correct context/question/language, engine owner thread, initial_messages0/tools0, maxOutput512, sampler topK10/topP.95/temp0/seed0/default template. Request reconstruction matches those actual arguments. Exact0.19.1 SDK source supports temperature0 and expected Gemma3 system-prefix merge; no concrete runtime/template mismatch found. No capacity/caching certainty claimed.",
+      "Controlled same-model protocol probes: inline tasks/quoted data fix some refusals but long literal refusal is copied onto supported answers; typed marker alone still invents counts. Final generic unrelated few-shot+alternate-fact probe passes Friday/viernes and Wednesday/miercoles, but invents two attendees from demos and seven artists from easels; Spanish also mixes English ('Six artistas') or returns English. No experimental protocol adopted in production and no acceptance criteria/model/retrieval changes. Raw final thoughts-grounded-physical-fewshot-final.log reports1 test/1 failure; all real-output assertions remain independent of probe outcomes.",
+      "Physical evidence under C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/: physical-baseline-grounded-native-boundary.jsonl and matching request/review; physical-protocol-grounded-protocol-probe.txt; physical-typed-probe.txt; physical-final-grounded-native-boundary.jsonl (actual calls, cases labeled), physical-final-grounded-protocol-probe.txt (10 controlled cases), physical-final-grounded-synthetic-review.txt, physical-final-grounded-synthetic-requests.txt, physical-all-metrics.log. Only agreed synthetic data persisted. Four test-only phone cache files removed after host preservation; phone retains latest debug app/test APKs and all original downloaded models/setup outside deleted notes.",
+      "Final repair freshness: 370 app/src files canonical SHA256 7f7d973bf4ce2f947af7d29fd6b48711da0d720c75fb2dc327bb965de67f9f2a. Native-boundary build (timeout600 scripts/gw.sh testDebugUnitTest/assembleDebug/assembleDebugAndroidTest/assembleRelease) passed2m, JVM440/0 failures/1 opt-in skip; release compiled with no observer state. Test-only final probe package passed20s; focused lintDebug passed49s,0 errors/6 existing warnings. Logs thoughts-grounded-native-boundary-build.log, thoughts-grounded-fewshot-regression-build.log and thoughts-grounded-native-boundary-lint.log in host Temp. Earlier unchanged UI56/screenshots53 evidence remains applicable. No source change after final physical run; schema normalized equal to HEAD. Status remains blocked, uncommitted, ready for independent mechanical/native-observation audit, not quality acceptance."
+    ],
+    "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md. Owner-authorized split 2026-11-17: engineering integration is tracked separately as ask-ai-answer-pipeline; this original feature keeps its supported-fact, source, generated-language and semantic-refusal acceptance and all recorded failures. It remains blocked pending generation-model-qualification and independent real-output revalidation."
   },
   {
     "id": "save-answer-as-note",
@@ -574,7 +618,7 @@
     "title": "Save an Ask AI answer as a note",
     "user_visible_behavior": "The user saves an Ask AI answer as a Generated Note with provenance, or discards it without changing the library.",
     "depends_on": [
-      "ask-ai-grounded-answer"
+      "ask-ai-answer-pipeline"
     ],
     "status": "not_started",
     "verification": [
@@ -583,7 +627,7 @@
       "The answer text is editable before saving."
     ],
     "evidence": [],
-    "notes": "Only an answer can be saved; the Ask Session itself is not persisted."
+    "notes": "Only an answer can be saved; the Ask Session itself is not persisted. Owner-authorized dependency split 2026-11-17: persistence/edit/discard/provenance can be implemented and independently validated against the accepted pipeline and deterministic drafts before model quality passes. Acceptance does not certify the saved draft as factually grounded."
   },
   {
     "id": "generated-note-provenance",
@@ -625,21 +669,21 @@
     "id": "offline-and-no-network-guard",
     "area": "quality",
     "title": "Enforce offline inference",
-    "user_visible_behavior": "After model setup, all AI actions work in airplane mode and make zero network requests.",
+    "user_visible_behavior": "After model setup, Summarize and Ask AI execute locally in airplane mode and make zero network requests; this feature certifies execution/privacy rather than model factual accuracy, refusal quality or generated language.",
     "depends_on": [
       "model-pack-download",
       "embedding-pipeline",
       "summarize-selection",
-      "ask-ai-grounded-answer"
+      "ask-ai-answer-pipeline"
     ],
     "status": "not_started",
     "verification": [
-      "Airplane-mode functional checks cover Summarize and Ask AI after setup.",
+      "Airplane-mode execution checks cover the real local Summarize and Ask AI paths after setup, including cancellation/failure without network fallback.",
       "A strict no-network check confirms zero AI requests without requiring a new HTTP client.",
       "Notes-Only Mode remains usable when AI is unavailable."
     ],
     "evidence": [],
-    "notes": "The only allowed network operation is the one-time model download. Keep the excluded telemetry upload backend absent; default tests use deterministic fakes. Final acceptance uses a compatible physical phone. See docs/build-brief.md."
+    "notes": "The only allowed network operation is the one-time model download. Keep the excluded telemetry upload backend absent; default tests use deterministic fakes. Final acceptance uses a compatible physical phone. See docs/build-brief.md. Owner-authorized contract split 2026-11-17: depends on accepted Ask pipeline. Semantic factual/refusal/language quality remains mandatory in generation-model-qualification, ask-ai-grounded-answer, summary-language-per-execution and final physical acceptance; this task cannot discharge those gates."
   },
   {
     "id": "index-rebuild-and-resilience",
@@ -681,6 +725,31 @@
     "notes": "See DESIGN.md accessibility baseline."
   },
   {
+    "id": "generation-model-qualification",
+    "area": "quality",
+    "title": "Qualify one production generation model for bilingual grounded output",
+    "user_visible_behavior": "The selected on-device production generation configuration produces supported Spanish/English summaries and Ask AI answers, and refuses questions whose facts are absent. Final app acceptance remains a separate physical offline run.",
+    "depends_on": [
+      "ask-ai-answer-pipeline",
+      "save-answer-as-note",
+      "generated-note-provenance",
+      "ai-settings-and-diagnostics",
+      "offline-and-no-network-guard",
+      "index-rebuild-and-resilience",
+      "accessibility-and-design-pass",
+      "summarize-selection",
+      "summary-source-sections"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Use the existing pinned Gemma configuration as control and a small bounded set of compatible candidates only if needed; preserve agreed bilingual facts/sources and unsupported entity/count questions, plus summary source isolation and per-execution language cases.",
+      "Observe the actual production model/runtime/prompt/configuration, verify exact artifact size/SHA256/license/chat-template compatibility, and review real outputs on a compatible physical phone; timings are contextual, with no exhaustive benchmark requirement.",
+      "Integrate one selected production LLM pin/configuration, preserve the embedding/index stack unless separately justified, and rerun affected setup/download/runtime/quality checks. Do not accept a comparison report alone or add a production model picker/multi-download flow."
+    ],
+    "evidence": [],
+    "notes": "Owner-authorized end-of-implementation quality task on 2026-11-17 after reproduced physical/emulator failures. It resolves engineering-independent quality blockers; it must not depend on ask-ai-grounded-answer or summary-language-per-execution, which await its real results. Selection may retain the current model if it genuinely passes. No candidate is selected and no download, model swap, expanded context or GPU change occurs in this reorganization; its future spec must bound and justify concrete changes. Original blocked semantic features require their own independent revalidation afterward."
+  },
+  {
     "id": "mvp-offline-acceptance",
     "area": "quality",
     "title": "Validate the reduced offline MVP on a physical phone",
@@ -693,7 +762,9 @@
       "summary-source-sections",
       "summary-language-per-execution",
       "save-answer-as-note",
-      "generated-note-provenance"
+      "generated-note-provenance",
+      "ask-ai-grounded-answer",
+      "generation-model-qualification"
     ],
     "status": "not_started",
     "verification": [
@@ -702,6 +773,6 @@
       "The retained flows demonstrate responsive UI, usable cancellation, no crashes/OOM/ANR, provenance, accessibility, and the previously planned recovery; observed timings are informative, without former numeric acceptance gates."
     ],
     "evidence": [],
-    "notes": "This is the final functional/quality acceptance session over implemented slices, not a new implementation epic. Do not mark passing without real physical-device evidence. Redmi Note 8 Pro, exhaustive stress/thermal/battery/scale benchmarks, mandatory 20-30-question algorithm comparisons, and the former numeric thresholds are not required. Deferred Transform controls must be absent. See docs/build-brief.md."
+    "notes": "This is the final functional/quality acceptance session over implemented slices, not a new implementation epic. Do not mark passing without real physical-device evidence. Redmi Note 8 Pro, exhaustive stress/thermal/battery/scale benchmarks, mandatory 20-30-question algorithm comparisons, and the former numeric thresholds are not required. Deferred Transform controls must be absent. See docs/build-brief.md. Owner-authorized dependency split 2026-11-17: explicit grounded-answer and generation-model-qualification prerequisites retain the semantic gates after Save and Offline depend on the engineering pipeline. All original final criteria and summary-language prerequisite remain mandatory."
   }
 ]

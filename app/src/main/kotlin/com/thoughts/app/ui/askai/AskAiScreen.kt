@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.thoughts.app.R
 import com.thoughts.app.domain.ai.AskFailure
@@ -21,7 +22,7 @@ import com.thoughts.app.feature.askai.AskAiUiState
 import com.thoughts.app.feature.askai.AskPhase
 import com.thoughts.app.ui.ai.AiSetupGate
 
-/** One temporary exchange. Source disclosure and saving belong to the subsequent answer features. */
+/** One temporary exchange with app-owned context sources, hidden until requested. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AskAiScreen(
@@ -34,6 +35,8 @@ fun AskAiScreen(
   onSubmit: () -> Unit = {},
   onStop: () -> Unit = {},
   onClear: () -> Unit = {},
+  onToggleSources: () -> Unit = {},
+  onOpenSource: (Long) -> Unit = {},
 ) {
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("ask_ai_screen"),
@@ -72,10 +75,34 @@ fun AskAiScreen(
             }
           }
         }
+        if (session.phase == AskPhase.ANSWERED && session.sources.isNotEmpty()) {
+          val expansion = stringResource(if (session.sourcesExpanded) R.string.ask_sources_expanded else R.string.ask_sources_collapsed)
+          TextButton(onClick = onToggleSources, modifier = Modifier.heightIn(min = 48.dp).testTag("ask_sources")
+            .semantics { stateDescription = expansion }) {
+            Text(stringResource(R.string.ask_sources, session.sources.size))
+          }
+          if (session.sourcesExpanded) for (source in session.sources) {
+            OutlinedCard(onClick = { onOpenSource(source.noteId) },
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ask_source_${source.noteId}")) {
+              Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(source.title.ifBlank { stringResource(R.string.ask_source_untitled) }, style = MaterialTheme.typography.titleMedium)
+                Text(source.excerpt, style = MaterialTheme.typography.bodyMedium)
+              }
+            }
+          }
+        }
+        if (session.sourceUnavailable) Text(stringResource(R.string.ask_source_unavailable),
+          modifier = Modifier.testTag("ask_source_unavailable").semantics { liveRegion = LiveRegionMode.Polite },
+          color = MaterialTheme.colorScheme.error)
         val feedback = when (session.phase) {
           AskPhase.ANSWERED -> R.string.ask_ai_completed
           AskPhase.CANCELLED -> R.string.ask_ai_stopped
-          AskPhase.FAILED -> if (session.failure == AskFailure.UNAVAILABLE) R.string.ask_ai_unavailable else R.string.ask_ai_failed
+          AskPhase.FAILED -> when (session.failure) {
+            AskFailure.UNAVAILABLE -> R.string.ask_ai_unavailable
+            AskFailure.REQUEST_TOO_LONG -> R.string.ask_request_too_long
+            AskFailure.RETRIEVAL -> R.string.ask_retrieval_failed
+            else -> R.string.ask_ai_failed
+          }
           else -> null
         }
         feedback?.let {

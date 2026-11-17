@@ -214,4 +214,11 @@
     <string name="ask_ai_stopped">Stopped. Partial answer discarded.</string>
     <string name="ask_ai_failed">Could not finish the answer. Try a new question.</string>
     <string name="ask_ai_unavailable">Answering is not available yet. You can edit or clear your question.</string>
+    <string name="ask_sources">Sources (%1$d)</string>
+    <string name="ask_sources_expanded">Expanded</string>
+    <string name="ask_sources_collapsed">Collapsed</string>
+    <string name="ask_source_untitled">Untitled note</string>
+    <string name="ask_source_unavailable">This source note is no longer available.</string>
+    <string name="ask_request_too_long">This question is too long. Shorten it and try again.</string>
+    <string name="ask_retrieval_failed">Could not read the relevant notes. Try again.</string>
 </resources>

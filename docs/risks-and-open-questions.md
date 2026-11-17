@@ -73,7 +73,7 @@ Accepted summarize evidence includes an opt-in real-model run on an emulator, no
 
 ### Retrieval and Grounding
 
-Home search is a separate title/body matcher and proves no Ask AI ranking quality. Hybrid retrieval now has a working HNSW nearest-neighbour read (`hnsw-semantic-retrieval`): 768-dimensional COSINE ANN with `min(limit * 4, 50)` bounded candidates, `modelId` filtering, `(distance, chunkId)` deterministic ordering, and `INDEXED`-only source mapping. The separate model-free lexical scorer computes bilingual BM25-lite. The fusion stage (`hybrid-ranking`) now normalizes lexical scores as `raw / maxRaw` over the fixed 20-candidate pool and semantic scores as `(1 - distance)` clamped to `0.0..1.0`, fuses them with literal `0.4`/`0.6` weights without renormalizing a missing modality, keeps scores `>= 0.4`, unions duplicate chunk ids, caps chunks at 3 per note, and fills 6 chunks by default (maximum 8) inside the 1,336 estimated-token budget. Ask AI wiring, prompt assembly and the insufficient-context response remain (`ask-ai-grounded-answer`). The small bilingual fixture set must cover names/dates and insufficient context. If no source is usable, return the existing insufficient-information response without calling the LLM. A SQLite FTS5 sidecar remains a later fallback, not a new MVP dependency. Residual risks: the weights and the `0.4` floor are starting values from discovery, not an evaluated sweep; relative lexical normalization makes the strongest lexical hit `1.0`, so a query sharing one rare token with one note can pass on lexical-only evidence; semantic-only evidence is strict (about `0.667` similarity is needed), so paraphrase matches can under-fill the context; `CHUNKED` notes without vectors can appear only as the strongest lexical match; the budget can legitimately return fewer than 5 chunks; sequential semantic-then-lexical reads add latency and are not atomic, so a concurrent edit can make the two pools' metadata differ (the later lexical read wins); ANN recall on tiny libraries is expected but must be reported, not loosened; post-filtering can return fewer than `limit` hits when the candidate budget is consumed; combining the HNSW condition with `modelId` is supported in ObjectBox 5.4.2 but the Kotlin-side filter remains a guard; no caching or persistence of results. Real bilingual quality is still unproven: the opt-in emulator gate shows the agreed EN/ES sources and supporting facts, while final airplane-mode acceptance remains on the physical phone.
+Home search is a separate title/body matcher and proves no Ask AI ranking quality. Hybrid retrieval now has a working HNSW nearest-neighbour read (`hnsw-semantic-retrieval`): 768-dimensional COSINE ANN with `min(limit * 4, 50)` bounded candidates, `modelId` filtering, `(distance, chunkId)` deterministic ordering, and `INDEXED`-only source mapping. The separate model-free lexical scorer computes bilingual BM25-lite. The fusion stage (`hybrid-ranking`) now normalizes lexical scores as `raw / maxRaw` over the fixed 20-candidate pool and semantic scores as `(1 - distance)` clamped to `0.0..1.0`, fuses them with literal `0.4`/`0.6` weights without renormalizing a missing modality, keeps scores `>= 0.4`, unions duplicate chunk ids, caps chunks at 3 per note, and fills 6 chunks by default (maximum 8) inside the 1,336 estimated-token budget. Ask AI wiring, strict prompt assembly and the empty-context bypass are implemented in `ask-ai-grounded-answer`; semantic answerability still depends on the model. The small bilingual fixture set must cover names/dates and insufficient context. If no source is usable, return the existing insufficient-information response without calling the LLM. A SQLite FTS5 sidecar remains a later fallback, not a new MVP dependency. Residual risks: the weights and the `0.4` floor are starting values from discovery, not an evaluated sweep; relative lexical normalization makes the strongest lexical hit `1.0`, so a query sharing one rare token with one note can pass on lexical-only evidence; semantic-only evidence is strict (about `0.667` similarity is needed), so paraphrase matches can under-fill the context; `CHUNKED` notes without vectors can appear only as the strongest lexical match; the budget can legitimately return fewer than 5 chunks; sequential semantic-then-lexical reads add latency and are not atomic, so a concurrent edit can make the two pools' metadata differ (the later lexical read wins); ANN recall on tiny libraries is expected but must be reported, not loosened; post-filtering can return fewer than `limit` hits when the candidate budget is consumed; combining the HNSW condition with `modelId` is supported in ObjectBox 5.4.2 but the Kotlin-side filter remains a guard; no caching or persistence of results. Real bilingual quality is still unproven: the opt-in emulator gate shows the agreed EN/ES sources and supporting facts, while final airplane-mode acceptance remains on the physical phone.
 
 ### Index Drift and Corruption
 
@@ -140,10 +140,58 @@ The lexical scorer scans and hashes the complete eligible corpus inside a cohere
 
 Version-1 normalization folds ñ to n (`año`/`ano` collide), and proper names equal to conservative stopwords cannot match those tokens. There is no stemming, synonym, translation, prefix/phrase or date parser; dates split into numeric components without semantic date equivalence. Synthetic ES/EN name/date fixtures prove deterministic mechanics, not final agreed physical-device retrieval quality. The atomic manifest transform prevents the two existing index writers from erasing concurrent lexical markers; unrelated replacement upserts remain explicit whole-row operations.
 
-### Ask UI Is Not Yet Production Answering
+### Grounded Answering Residual Limits
 
-The Ask single-exchange UI and lifecycle are implemented behind a cancellable domain stream.
-Until `ask-ai-grounded-answer`, a ready production submission reports answering unavailable; no
-demonstration answer, ungrounded model call or invented source is substituted. Source mapping,
-disclosure, saving and physical bilingual grounded-quality acceptance remain pending. Automated
-UI evidence uses an explicit non-exported debug host and does not prove real-model quality.
+Production Ask now uses validated hybrid context and the pinned generation model. Empty usable
+context deterministically returns a localized refusal without generation; nonempty related context
+is not proof of answerability. Strict JSON-separated prompts reduce instruction confusion but do not
+guarantee resistance to adversarial note instructions or hallucinations by the small model. Sources
+are the exact application-owned supplied context, not per-sentence verified citations. Exact model
+refusals claim no supporting sources; differently worded refusals may retain their context sources.
+
+Revalidation reads notes and chunks before freezing, not one cross-repository atomic snapshot. A
+concurrent edit after those reads may leave the completed draft based on its earlier valid evidence;
+its frozen title/excerpt remains inspectable and source opening reads the current active note. The
+character-based 2,048-token estimate is not the native tokenizer. Fake UI tests prove mechanics only;
+real bilingual output/source/refusal tests and final physical acceptance remain required. Saving is
+still `save-answer-as-note`; final airplane-mode/TalkBack acceptance is not implied by emulator tests.
+
+### Actual Ask Quality Blocker (2026-11-17)
+
+The implemented strict grounded pipeline is not accepted: its real pinned-model synthetic gate
+fails supported English/Spanish launch-review facts and transfers a two-demo count into an absent
+attendee count. Current reconstructed request snapshots contain the exact correct Friday/viernes
+source, current question and proper language within the budget; they use the same production adapter
+and real retrieval/storage with a recorder immediately before native generation, not native-call
+interception. Both empty-context bypasses pass. Two scoped prompt refinements did not resolve the
+semantic failure; no retrieval/model change or criterion relaxation was made. Capacity/caching is not
+established as root cause. Feature remains blocked for independent audit and a concrete repair decision;
+all raw native logs and private synthetic outputs/requests are linked from Session046.
+
+### Physical Native Boundary Diagnosis (2026-11-17)
+
+The physical phone reproduces failed grounded answers with the exact pinned bytes used on emulator.
+A debug-only opt-in observer records actual createConversation/sendMessageAsync arguments: retained
+facts, execution language, fresh history, output cap and sampler match expectations. Pinned SDK source
+also shows expected Gemma3 role handling. Generic unrelated few-shot/alternate-fact probes still transfer
+counts between entities and produce mixed language. This strengthens the case for generation-model
+qualification, but does not establish capacity or caching as the sole cause. No probe protocol was
+adopted in production, and semantic acceptance remains blocked. A developer-only pin/build comparison
+can evaluate alternatives without introducing a product multi-model downloader; no candidate was
+selected, downloaded or installed. Current owner discussion of pipeline/quality separation is analysis,
+not a change to acceptance or dependencies. See Session047 for privacy-preserving physical evidence.
+
+### Owner-authorized Sequencing Without Semantic Acceptance (2026-11-17)
+
+The owner approved a pipeline/quality contract split after actual native-boundary observation and
+physical/emulator probes reproduced unsupported entity/count transfer, false refusals and mixed
+language. These findings justify reopening a bounded generation-model choice at the end of app
+implementation; they do not establish model capacity or caching as the sole cause. Existing failed
+fixtures and independent BLOCK remain intact. No more open-ended prompt tuning is implied.
+
+`ask-ai-answer-pipeline` requires independent engineering/security verification. `generation-model-
+qualification` (id `generation-model-qualification`) must use real bilingual supported/unsupported
+facts and summary-language/source cases, integrate a passing production choice and record exact
+artifacts/configuration. A comparison report or fake green suite is insufficient. No production
+model picker is planned. Final MVP explicitly requires original grounding, qualification and summary
+language; separating Save and no-network work must never bypass those semantic gates.

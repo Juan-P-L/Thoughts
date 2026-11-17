@@ -35,6 +35,7 @@ class AskTestActivity : ComponentActivity() {
 object DeviceAskGenerator : AskAnswerGenerator {
   var language: String? by mutableStateOf(null)
   val requests = java.util.concurrent.CopyOnWriteArrayList<AskRequest>()
+  @Volatile var sources: List<AskSource> = emptyList()
   @Volatile var cancellations = 0
   override fun generate(request: AskRequest) = flow {
     requests += request
@@ -42,7 +43,7 @@ object DeviceAskGenerator : AskAnswerGenerator {
       emit(AskEvent.Stage(AskStage.GENERATING))
       emit(AskEvent.Delta("Partial test answer"))
       if (request.question.startsWith("Slow")) awaitCancellation()
-      emit(AskEvent.Completed("Test answer: ${request.question} (${request.language})"))
+      emit(AskEvent.Completed("Test answer: ${request.question} (${request.language})", sources))
     } finally { cancellations++ }
   }
 }

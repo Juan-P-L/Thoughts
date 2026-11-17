@@ -90,3 +90,20 @@ Acceptance is functional and qualitative. The earlier numeric latency, memory, i
 - ObjectBox's published license is a beta license; review the exact version's terms before any public distribution or open-sourcing.
 - The visual direction is inspired by the Stitch "Fluid Emerald M3 Notes" concepts. The fictional cloud, Gemini, and sync claims in those mockups are not product requirements.
 - The product is local-first by design. Any future sync or cloud feature would be a separate product decision and a new architecture.
+
+## Authorized Engineering and Model-Quality Sequencing (2026-11-17)
+
+After reproducible emulator and physical-phone factual/refusal/language failures, the owner approved
+finishing application engineering before a bounded end-stage generation-model qualification.
+`ask-ai-answer-pipeline` covers real local invocation, bounded context, deterministic empty-context
+refusal, source snapshots/navigation and request-language/lifecycle rules. Its acceptance is not
+acceptance of generated factual accuracy, semantic refusal or output language. Save and Offline can
+consume this accepted engineering slice; Offline certifies local execution and no network.
+
+`ask-ai-grounded-answer` and `summary-language-per-execution` remain blocked with their existing
+criteria/evidence. `generation-model-qualification` will evaluate the current configuration as a
+control and only a small justified compatible candidate set if needed, integrate one production
+choice, and verify real bilingual facts/sources/refusal and summary-language/source preservation.
+No production model picker or multiple-download workflow is added. Original semantic features need
+independent revalidation, and final physical offline acceptance explicitly depends on grounding,
+qualification and all original gates. This changes delivery order, not MVP quality requirements.

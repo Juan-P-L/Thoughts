@@ -47,3 +47,30 @@ private fun AskPreview(session: AskAiUiState = AskAiUiState(), dark: Boolean = f
 
 @PreviewTest @Preview(name = "ask-large-text", widthDp = 320, heightDp = 800, fontScale = 2f)
 @Composable fun AskLargeTextPreview() = AskPreview(AskAiUiState(question = "When is the project review?", answer = "The review is scheduled for", phase = AskPhase.GENERATING))
+
+private val groundingSources = listOf(com.thoughts.app.domain.ai.AskSource(1, "Launch plan", listOf(2), "The launch review is on Friday and needs two demos."))
+private fun groundingState(expanded: Boolean = false, unavailable: Boolean = false) = AskAiUiState(
+  question = "When is the launch review?", answer = "The launch review is on Friday.", phase = AskPhase.ANSWERED,
+  sources = groundingSources, sourcesExpanded = expanded, sourceUnavailable = unavailable)
+
+@PreviewTest @Preview(name = "ask-sources-collapsed", widthDp = 400, heightDp = 800)
+@Composable fun AskSourcesCollapsedPreview() = AskPreview(groundingState())
+
+@PreviewTest @Preview(name = "ask-sources-expanded", widthDp = 400, heightDp = 800)
+@Composable fun AskSourcesExpandedPreview() = AskPreview(groundingState(true))
+
+@PreviewTest @Preview(name = "ask-source-unavailable", widthDp = 400, heightDp = 800)
+@Composable fun AskSourceUnavailablePreview() = AskPreview(groundingState(true, true))
+
+@PreviewTest @Preview(name = "ask-insufficient", widthDp = 400, heightDp = 800)
+@Composable fun AskInsufficientPreview() = AskPreview(AskAiUiState(question = "How many attendees?",
+  answer = "The notes do not contain enough information to answer this question.", phase = AskPhase.ANSWERED))
+
+@PreviewTest @Preview(name = "ask-sources-dark", widthDp = 400, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable fun AskSourcesDarkPreview() = AskPreview(groundingState(true), dark = true)
+
+@PreviewTest @Preview(name = "ask-sources-narrow", widthDp = 320, heightDp = 800, fontScale = 1.3f)
+@Composable fun AskSourcesNarrowPreview() = AskPreview(groundingState(true))
+
+@PreviewTest @Preview(name = "ask-sources-large", widthDp = 320, heightDp = 800, fontScale = 2f)
+@Composable fun AskSourcesLargePreview() = AskPreview(groundingState(true))
