@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thoughts.app.R
 import com.thoughts.app.domain.backup.BackupFormatException
+import com.thoughts.app.feature.settings.IndexSettingsViewModel
 import com.thoughts.app.feature.ai.AiSetupViewModel
 import com.thoughts.app.feature.notes.NotesEntryPoint
 import dagger.hilt.android.EntryPointAccessors
@@ -25,8 +26,10 @@ import kotlinx.coroutines.launch
 fun BackupSettingsRoute(
   onBack: () -> Unit,
   aiSetupViewModel: AiSetupViewModel,
+  indexViewModel: IndexSettingsViewModel,
   onOpenAiSetup: () -> Unit,
 ) {
+  val indexState by indexViewModel.uiState.collectAsStateWithLifecycle()
   val aiState by aiSetupViewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val repository = remember(context) {
@@ -47,14 +50,19 @@ fun BackupSettingsRoute(
       pluralStringResource(R.plurals.backup_import_tags, status.tags, status.tags),
     )
     BackupOperationStatus.Invalid -> stringResource(R.string.backup_invalid)
+    BackupOperationStatus.IndexBusy -> stringResource(R.string.settings_backup_index_busy)
     BackupOperationStatus.Error -> stringResource(R.string.backup_operation_error)
     null -> null
   }
 
   fun handle(uri: Uri?, export: Boolean) {
-    runIfBackupUriSelected(uri) { selectedUri ->
+    if (uri == null) { busy = false; return }
+    busy = true
+    runIfBackupUriSelected(uri, indexViewModel.isRunning(), onBlocked = {
+      busy = false
+      operationStatus = BackupOperationStatus.IndexBusy
+    }) { selectedUri ->
       scope.launch {
-        busy = true
         operationStatus = if (export) BackupOperationStatus.Exporting else BackupOperationStatus.Importing
         try {
           if (export) {
@@ -89,10 +97,19 @@ fun BackupSettingsRoute(
 
   SettingsScreen(
     aiReadiness = aiState.readiness,
+    modelPacks = aiState.packs,
+    indexState = indexState,
+    onReindex = { if (!busy && !indexViewModel.isRunning()) indexViewModel.start() },
+    onCancelReindex = indexViewModel::cancel,
+    onRetryIndexObservation = indexViewModel::retryObservation,
     onBack = onBack,
     onOpenAiSetup = onOpenAiSetup,
-    onExportBackup = { exportLauncher.launch("thoughts-backup.zip") },
-    onImportBackup = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+    onExportBackup = {
+      if (!busy && !indexViewModel.isRunning()) { busy = true; exportLauncher.launch("thoughts-backup.zip") }
+    },
+    onImportBackup = {
+      if (!busy && !indexViewModel.isRunning()) { busy = true; importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }
+    },
     backupBusy = busy,
     backupMessage = message,
   )
@@ -104,10 +121,17 @@ private sealed interface BackupOperationStatus {
   data object Exported : BackupOperationStatus
   data class Imported(val notes: Int, val tags: Int) : BackupOperationStatus
   data object Invalid : BackupOperationStatus
+  data object IndexBusy : BackupOperationStatus
   data object Error : BackupOperationStatus
 }
 
 /** A cancelled SAF picker returns null; it must not start an operation. */
-internal inline fun <T : Any> runIfBackupUriSelected(uri: T?, operation: (T) -> Unit) {
-  if (uri != null) operation(uri)
+internal inline fun <T : Any> runIfBackupUriSelected(
+  uri: T?,
+  indexRunning: Boolean = false,
+  onBlocked: () -> Unit = {},
+  operation: (T) -> Unit,
+) {
+  if (uri == null) return
+  if (indexRunning) onBlocked() else operation(uri)
 }

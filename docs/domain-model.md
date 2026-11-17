@@ -312,3 +312,22 @@ through generation qualification and final physical offline acceptance.
 Within one completed exchange, only the latest source-open request may navigate. A newer source
 selection invalidates earlier lookups even if cancellation is non-cooperative; clear/new execution
 also invalidates them. This is a mechanical lifecycle guarantee, not semantic model qualification.
+
+## Normal manual index run (2026-11-17)
+
+Settings can explicitly rebuild a finite snapshot of active nonblank notes, including already
+indexed notes. A run captures id/body/title/updatedAt revisions and reports actual processed,
+indexed, failed and superseded outcomes after chunking and embedding, with a fixed total.
+Blank and deleted notes are excluded from retrievable totals. Pending covers NOT_INDEXED/STALE;
+indexing covers INDEXING/CHUNKED. An observed positive manifest marker is not library coverage.
+
+The run belongs to the application process, so destination disposal/rotation do not cancel it.
+Explicit cancellation retains completed work and makes unfinished current work retryable.
+Changed/deleted revisions are skipped and new notes do not extend the snapshot. Only a wholly
+successful unchanged nonempty snapshot may set lastFullIndexAt; lastIndexedNoteAt remains
+actual stage activity. Null timestamps mean not yet. Run progress is not persisted/resumed
+after process death; the recovery successor retains that responsibility.
+
+Cancellation races at finalization have one winner: Cancel admitted before completion preserves
+the prior lastFullIndexAt; after completion has been admitted, its commit finishes and the run
+ends COMPLETED, or FAILED if the commit fails. A late Cancel cannot relabel committed work.

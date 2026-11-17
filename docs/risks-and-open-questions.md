@@ -65,7 +65,7 @@ Accepted summarize evidence includes an opt-in real-model run on an emulator, no
 
 ### Product READY and Partial Index Coverage
 
-`EmbedNoteUseCase` publishes `embeddingModelId` and `hnswIndexVersion` after storing current vectors, making `READY` reachable with both installed packs. Marker presence establishes usability rather than full library coverage: later retrieval must tolerate `CHUNKED` notes. Transform still needs only the language pack. The backlog is bounded at 50 per installation trigger; larger libraries need the planned reindex/recovery feature.
+`EmbedNoteUseCase` publishes `embeddingModelId` and `hnswIndexVersion` after storing current vectors, making `READY` reachable with both installed packs. Marker presence establishes usability rather than full library coverage: later retrieval must tolerate `CHUNKED` notes. Transform still needs only the language pack. The backlog is bounded at 50 per installation trigger; Settings now provides an explicit full snapshot rebuild for larger libraries. Startup/durable recovery remains the separate planned recovery feature.
 
 ### Engine Warm-Up Is Still a Metadata Handshake
 
@@ -195,3 +195,13 @@ facts and summary-language/source cases, integrate a passing production choice a
 artifacts/configuration. A comparison report or fake green suite is insufficient. No production
 model picker is planned. Final MVP explicitly requires original grounding, qualification and summary
 language; separating Save and no-network work must never bypass those semantic gates.
+
+## Normal manual rebuild scope resolved (2026-11-17)
+
+Settings now exposes real model/index status and an embedding-preflighted full snapshot rebuild,
+including libraries above the backlog cap, with actual outcome progress and explicit cancellation.
+The ordinary manual-control gap is closed by this implementation pending independent validation.
+Progress remains process-local. Interrupted startup sweep/durable resume, import/model-version
+recovery, corrupted/missing index data and storage-full recovery remain unaccepted in
+index-rebuild-and-resilience; do not equate this normal manual run with that broader contract.
+The model grounding/language blockers and final physical offline acceptance are unchanged.

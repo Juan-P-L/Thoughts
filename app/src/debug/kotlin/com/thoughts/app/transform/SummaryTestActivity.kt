@@ -23,7 +23,7 @@ class SummaryTestActivity : ComponentActivity() {
     enableEdgeToEdge()
     window.isNavigationBarContrastEnforced = false
     // Supply the fake on every creation, including activity recreation, before prompt creation.
-    setContent { ThoughtsTheme { ThoughtsApp(summaryGenerator = DeviceSummaryGenerator()) } }
+    setContent { ThoughtsTheme { ThoughtsApp(summaryGenerator = DeviceSummaryGenerator(), libraryReindexer = com.thoughts.app.settings.DeviceLibraryReindexer) } }
   }
 }
 

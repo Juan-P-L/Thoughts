@@ -1,12 +1,25 @@
 package com.thoughts.app.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.platform.LocalContext
+import com.thoughts.app.feature.ai.ModelPackRowUiState
+import com.thoughts.app.feature.settings.IndexSettingsState
+import com.thoughts.app.domain.index.ReindexPhase
+import com.thoughts.app.domain.index.ReindexFailure
+import com.thoughts.app.ui.ai.ModelPackRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,8 +60,7 @@ private val SettingsSections =
   )
 
 /**
- * Nested placeholder reachable from the Notes top app bar. The sections mirror DESIGN.md; their
- * controls arrive with the features that own them.
+ * Nested Settings with observed capability/model/index state and explicit application-owned rebuild.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +73,12 @@ fun SettingsScreen(
   onImportBackup: () -> Unit = {},
   backupBusy: Boolean = false,
   backupMessage: String? = null,
+  modelPacks: List<ModelPackRowUiState> = emptyList(),
+  indexState: IndexSettingsState = IndexSettingsState(),
+  onReindex: () -> Unit = {},
+  onCancelReindex: () -> Unit = {},
+  onRetryIndexObservation: () -> Unit = {},
+  listState: LazyListState = rememberLazyListState(),
 ) {
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("settings_screen"),
@@ -79,7 +97,8 @@ fun SettingsScreen(
     },
   ) { innerPadding ->
     LazyColumn(
-      modifier = Modifier.fillMaxSize().consumeWindowInsets(innerPadding),
+      state = listState,
+      modifier = Modifier.fillMaxSize().consumeWindowInsets(innerPadding).testTag("settings_list"),
       contentPadding =
         PaddingValues(
           top = innerPadding.calculateTopPadding() + 8.dp,
@@ -130,6 +149,9 @@ fun SettingsScreen(
                 )
               },
             )
+            modelPacks.forEach { row ->
+              ModelPackRow(row, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
             Row(modifier = Modifier.padding(horizontal = 16.dp)) {
               TextButton(
                 onClick = onOpenAiSetup,
@@ -139,6 +161,8 @@ fun SettingsScreen(
               }
             }
           }
+        } else if (section.titleRes == R.string.settings_section_index) {
+          IndexPanel(indexState, backupBusy, onReindex, onCancelReindex, onRetryIndexObservation)
         } else if (section.titleRes == R.string.settings_section_data) {
           Column {
             ListItem(
@@ -151,11 +175,11 @@ fun SettingsScreen(
                 )
               },
             )
-            Row(modifier = Modifier.padding(horizontal = 16.dp)) {
-              TextButton(onClick = onExportBackup, enabled = !backupBusy) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+              TextButton(modifier = Modifier.heightIn(min = 48.dp), onClick = onExportBackup, enabled = !backupBusy && !indexState.run.active) {
                 Text(stringResource(R.string.backup_export))
               }
-              TextButton(onClick = onImportBackup, enabled = !backupBusy) {
+              TextButton(modifier = Modifier.heightIn(min = 48.dp), onClick = onImportBackup, enabled = !backupBusy && !indexState.run.active) {
                 Text(stringResource(R.string.backup_import))
               }
             }
@@ -184,4 +208,67 @@ fun SettingsScreen(
       }
     }
   }
+}
+
+@Composable
+private fun IndexPanel(
+  state: IndexSettingsState,
+  backupBusy: Boolean,
+  onStart: () -> Unit,
+  onCancel: () -> Unit,
+  onRetryObservation: () -> Unit,
+) {
+  val run = state.run
+  val statusRes = when (run.phase) {
+    ReindexPhase.IDLE -> R.string.settings_index_idle
+    ReindexPhase.PREPARING -> R.string.settings_index_preparing
+    ReindexPhase.RUNNING -> R.string.settings_index_running
+    ReindexPhase.CANCELLING -> R.string.settings_index_cancelling
+    ReindexPhase.CANCELLED -> R.string.settings_index_cancelled
+    ReindexPhase.COMPLETED -> R.string.settings_index_completed
+    ReindexPhase.NO_WORK -> R.string.settings_index_no_work
+    ReindexPhase.FAILED -> if (run.failure == ReindexFailure.SETUP_REQUIRED) R.string.settings_index_setup_required else R.string.settings_index_failed
+  }
+  Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("settings_index_panel")) {
+    Text(stringResource(R.string.settings_section_index), style = MaterialTheme.typography.titleMedium)
+    if (state.loading) Text(stringResource(R.string.settings_index_loading))
+    if (state.observationFailed) {
+      Text(stringResource(R.string.settings_index_observation_error))
+      TextButton(onClick = onRetryObservation, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_index_observation_retry")) {
+        Text(stringResource(R.string.settings_index_retry))
+      }
+    } else if (!state.loading) {
+      Text(stringResource(R.string.settings_index_counts, state.counts.total, state.counts.pending, state.counts.indexing, state.counts.indexed, state.counts.failed),
+        modifier = Modifier.testTag("settings_index_counts"))
+      Text(stringResource(R.string.settings_index_last_full, formattedIndexTime(state.lastFullIndexAt)))
+      Text(stringResource(R.string.settings_index_last_activity, formattedIndexTime(state.lastIndexedNoteAt)))
+    }
+    Text(stringResource(statusRes), modifier = Modifier.padding(top = 8.dp).testTag("settings_index_status")
+      .semantics { liveRegion = LiveRegionMode.Polite })
+    if (run.total > 0) {
+      Text(stringResource(R.string.settings_index_progress, run.processed, run.total, run.indexed, run.failed, run.superseded),
+        modifier = Modifier.testTag("settings_index_progress"))
+    }
+    if (run.active) {
+      if (run.total > 0) LinearProgressIndicator(progress = { run.processed.toFloat() / run.total })
+      else LinearProgressIndicator()
+      TextButton(onClick = onCancel, enabled = run.phase != ReindexPhase.CANCELLING,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("settings_index_cancel")) {
+        Text(stringResource(R.string.settings_index_cancel))
+      }
+    } else {
+      TextButton(onClick = onStart, enabled = !backupBusy && !state.loading && !state.observationFailed,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("settings_index_start")) {
+        Text(stringResource(if (run.phase == ReindexPhase.FAILED || run.phase == ReindexPhase.CANCELLED) R.string.settings_index_retry else R.string.settings_index_start))
+      }
+    }
+  }
+}
+
+@Composable
+private fun formattedIndexTime(timestamp: Long?): String {
+  val context = LocalContext.current
+  return if (timestamp == null) stringResource(R.string.settings_index_never)
+  else android.text.format.DateFormat.getMediumDateFormat(context).format(java.util.Date(timestamp)) +
+    " " + android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(timestamp))
 }

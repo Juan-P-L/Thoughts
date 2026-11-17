@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
 import androidx.work.workDataOf
+import com.thoughts.app.ai.indexing.IndexStageRunner
 import com.thoughts.app.ai.indexing.EmbedNoteUseCase
 import com.thoughts.app.domain.repository.NoteRepository
 import dagger.hilt.EntryPoint
@@ -24,7 +25,7 @@ class EmbeddingWorker(appContext: Context, params: WorkerParameters) : Coroutine
     val entryPoint = EntryPointAccessors.fromApplication(applicationContext, EmbeddingWorkerEntryPoint::class.java)
     val coordinator = EmbeddingWorkCoordinator(
       preflight = { entryPoint.embeddingPackPreflight().isAvailable() },
-      embed = { entryPoint.embedNoteUseCase().invoke(it) },
+      embed = { id -> entryPoint.indexStageRunner().run { entryPoint.embedNoteUseCase().invoke(id) } },
       activeNotes = { entryPoint.noteRepository().listActive() },
       enqueueKeepingExisting = { noteId ->
         WorkManager.getInstance(applicationContext).enqueueUniqueWork(
@@ -52,6 +53,7 @@ class EmbeddingWorker(appContext: Context, params: WorkerParameters) : Coroutine
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface EmbeddingWorkerEntryPoint {
+  fun indexStageRunner(): IndexStageRunner
   fun embedNoteUseCase(): EmbedNoteUseCase
   fun noteRepository(): NoteRepository
   fun embeddingPackPreflight(): EmbeddingPackPreflight

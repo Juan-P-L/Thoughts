@@ -221,4 +221,24 @@
     <string name="ask_source_unavailable">This source note is no longer available.</string>
     <string name="ask_request_too_long">This question is too long. Shorten it and try again.</string>
     <string name="ask_retrieval_failed">Could not read the relevant notes. Try again.</string>
+    <string name="settings_backup_index_busy">Wait for indexing to finish before using a backup.</string>
+    <string name="settings_index_counts">Notes with content: %1$d · Pending: %2$d · Indexing: %3$d · Indexed: %4$d · Failed: %5$d</string>
+    <string name="settings_index_last_full">Last complete rebuild: %1$s</string>
+    <string name="settings_index_last_activity">Last index activity: %1$s</string>
+    <string name="settings_index_never">Not yet</string>
+    <string name="settings_index_loading">Loading index status…</string>
+    <string name="settings_index_observation_error">Could not read the index status. Retry to refresh it.</string>
+    <string name="settings_index_idle">Rebuild the index for all current notes. You can keep editing while it runs.</string>
+    <string name="settings_index_preparing">Checking the embedding model and preparing notes…</string>
+    <string name="settings_index_running">Rebuilding the index…</string>
+    <string name="settings_index_cancelling">Cancelling safely…</string>
+    <string name="settings_index_cancelled">Rebuild cancelled. Completed work is kept; you can retry.</string>
+    <string name="settings_index_completed">Snapshot processed. Changed or deleted notes are skipped; new notes use normal indexing.</string>
+    <string name="settings_index_no_work">No notes with content to index.</string>
+    <string name="settings_index_setup_required">The embedding model needs setup. Open AI setup, then retry.</string>
+    <string name="settings_index_failed">The rebuild could not finish all notes. Retry when ready.</string>
+    <string name="settings_index_progress">Processed: %1$d / %2$d · Indexed: %3$d · Failed: %4$d · Changed/deleted: %5$d</string>
+    <string name="settings_index_start">Reindex library</string>
+    <string name="settings_index_cancel">Cancel rebuild</string>
+    <string name="settings_index_retry">Retry</string>
 </resources>
