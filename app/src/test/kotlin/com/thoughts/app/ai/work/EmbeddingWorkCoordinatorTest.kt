@@ -35,7 +35,7 @@ class EmbeddingWorkCoordinatorTest {
     assertEquals(EmbeddingWorkResult.FAILURE, coordinator.note(1, 2))
   }
 
-  @Test fun backlogIsBoundedSortedAndKeepsExistingRetryChains() = runTest {
+  @Test fun backlogIsFiniteCompleteSortedAndKeepsExistingRetryChains() = runTest {
     val requests = linkedMapOf(1L to "existing retry attempt1")
     val enqueued = mutableListOf<Long>()
     val coordinator = EmbeddingWorkCoordinator({ error("discovery must not load") },
@@ -43,7 +43,7 @@ class EmbeddingWorkCoordinatorTest {
       { (60L downTo 1L).map { note(it, time = it / 2) } + note(61, IndexState.FAILED) },
       { id -> enqueued += id; requests.putIfAbsent(id, "new") })
     assertEquals(EmbeddingWorkResult.SUCCESS, coordinator.backlog())
-    assertEquals((1L..50L).toList(), enqueued)
+    assertEquals((1L..60L).toList(), enqueued)
     assertEquals("existing retry attempt1", requests[1])
     assertFalse(requests.containsKey(61))
   }

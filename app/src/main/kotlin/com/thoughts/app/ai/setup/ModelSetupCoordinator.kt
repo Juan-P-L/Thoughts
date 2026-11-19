@@ -7,6 +7,7 @@ import com.thoughts.app.domain.model.ModelPackDownloadStatus
 import com.thoughts.app.domain.model.ModelPackRole
 import com.thoughts.app.domain.setup.ModelSetup
 import javax.inject.Inject
+import com.thoughts.app.domain.index.IndexRecovery
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,6 +34,7 @@ class ModelSetupCoordinator @Inject constructor(
   private val downloader: ModelPackDownloader,
   private val embeddingScheduler: EmbeddingScheduler,
   @param:ApplicationScope private val scope: CoroutineScope,
+  private val recovery: IndexRecovery = IndexRecovery {},
 ) : ModelSetup {
 
   override val status: StateFlow<ModelPackDownloadStatus> = downloader.status
@@ -62,6 +64,7 @@ class ModelSetupCoordinator @Inject constructor(
               ) {
                 // End of a successful setup session: drain notes that waited for the embedder.
                 embeddingScheduler.embedPending()
+                recovery.request()
               }
             }
           } finally {

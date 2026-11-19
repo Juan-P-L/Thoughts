@@ -72,6 +72,11 @@ class EmbedNoteUseCase(
 ) {
 
   suspend operator fun invoke(noteId: Long): EmbedResult {
+    return try { execute(noteId) }
+    catch (cancelled: CancellationException) { throw cancelled }
+    catch (_: Exception) { EmbedResult(EmbedOutcome.FAILED, failure = EmbedFailure.TRANSIENT) }
+  }
+  private suspend fun execute(noteId: Long): EmbedResult {
     val note = noteRepository.get(noteId) ?: return EmbedResult(EmbedOutcome.SKIPPED)
     if (note.deletedAt != null) return EmbedResult(EmbedOutcome.SKIPPED)
     val body = note.bodyMarkdown

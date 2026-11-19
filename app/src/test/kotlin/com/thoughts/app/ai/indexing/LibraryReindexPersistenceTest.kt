@@ -28,7 +28,7 @@ class LibraryReindexPersistenceTest : ObjectBoxTestBase() {
   ): LibraryReindexCoordinator {
     val chunk = IndexNoteUseCase(noteRepository(), chunkRepository(), indexManifestRepository(), NoteChunker()) { 20 }
     val embed = EmbedNoteUseCase(noteRepository(), chunkRepository(), embeddingRepository(), indexManifestRepository(), embedder, "pinned-test") { 30 }
-    return LibraryReindexCoordinator(scope, runNotes, indexManifestRepository(), stages, preflight, chunk::invoke, embed::invoke, clock)
+    return LibraryReindexCoordinator(scope, runNotes, indexManifestRepository(), stages, preflight, chunk::invoke, embed::invoke, clock = clock)
   }
 
   @Test fun cancelBeforeCompletionAdmissionKeepsPreviousFullTimestamp() = runTest {

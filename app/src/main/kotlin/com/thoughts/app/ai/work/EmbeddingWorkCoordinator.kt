@@ -32,7 +32,7 @@ internal class EmbeddingWorkCoordinator(
     val pending = activeNotes()
       .filter { it.deletedAt == null && it.indexState in setOf(IndexState.CHUNKED, IndexState.INDEXING) }
       .sortedWith(compareBy<Note> { it.updatedAt }.thenBy { it.id })
-      .take(BACKLOG_LIMIT)
+
     for (note in pending) {
       currentCoroutineContext().ensureActive()
       enqueueKeepingExisting(note.id)
@@ -41,7 +41,7 @@ internal class EmbeddingWorkCoordinator(
   }
 
   companion object {
-    const val BACKLOG_LIMIT = 50
+
     const val MAX_ATTEMPTS = 3
   }
 }

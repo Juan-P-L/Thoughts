@@ -28,6 +28,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
+import com.thoughts.app.domain.index.IndexRecovery
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -39,6 +40,8 @@ class ObjectBoxBackupRepository @Inject constructor(
   private val tagRepository: TagRepository,
   private val noteTagRepository: NoteTagRepository,
   @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+  private val recovery: IndexRecovery = IndexRecovery {},
+  private val mutationGate: com.thoughts.app.domain.index.IndexMutationGate? = null,
 ) : BackupRepository {
   private val notes: Box<NoteEntity> = store.boxFor(NoteEntity::class.java)
   private val tags: Box<TagEntity> = store.boxFor(TagEntity::class.java)
@@ -68,10 +71,13 @@ class ObjectBoxBackupRepository @Inject constructor(
     } catch (error: Exception) {
       throw BackupFormatException("The selected file is not a valid supported Thoughts backup.", error)
     }
-    store.callInTx(Callable { restore(archive) }).also {
+    val restored = if (mutationGate == null) store.callInTx(Callable { restore(archive) })
+      else mutationGate.run { store.callInTx(Callable { restore(archive) }) }
+    restored.also {
       noteRepository.notifyExternalWrite()
       tagRepository.notifyExternalWrite()
       noteTagRepository.notifyExternalWrite()
+      recovery.request()
     }
   }
 

@@ -17,6 +17,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -89,6 +90,10 @@ class ModelPackDownloader @Inject constructor(
     } catch (cancelled: CancellationException) {
       withContext(NonCancellable) { persistCancellation(role, pinned) }
       throw cancelled
+    } catch (_: Exception) {
+      // Persistence can fail at both the operation and its failure marker (for example ENOSPC).
+      try { repository.upsert(pinned.toModelPack(ModelPackState.FAILED)) } catch (_: Exception) { }
+      emitOnly(ModelPackDownloadStatus.Failed(role, ModelPackDownloadFailure.Storage("Local storage unavailable"), safePartialSize(pinned.fileName)))
     }
   }
 
@@ -118,6 +123,7 @@ class ModelPackDownloader @Inject constructor(
         ),
       )
     }
+    kotlinx.coroutines.currentCoroutineContext().ensureActive()
     if (hash != pinned.sha256) {
       deleteQuietly { fileStore.deleteFinal(pinned.fileName) }
       repository.upsert(pinned.toModelPack(ModelPackState.CORRUPT))
@@ -400,6 +406,7 @@ class ModelPackDownloader @Inject constructor(
         partial,
       )
     }
+    kotlinx.coroutines.currentCoroutineContext().ensureActive()
     if (hash != pinned.sha256) {
       return corrupt(role, pinned, ModelPackDownloadFailure.ChecksumMismatch)
     }

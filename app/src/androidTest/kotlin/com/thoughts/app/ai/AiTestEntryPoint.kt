@@ -85,7 +85,7 @@ private val BlankManifest =
 
 private val UsableManifest =
   IndexManifest(
-    embeddingModelId = "embeddinggemma-300m",
+    embeddingModelId = "embeddinggemma-300m-task-v1",
     chunkingVersion = 1,
     lexicalScorerVersion = 1,
     hnswIndexVersion = 1,

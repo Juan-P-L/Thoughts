@@ -274,7 +274,7 @@ class AiSetupViewModelTest {
 
   private fun usableManifest(): IndexManifest =
     IndexManifest(
-      embeddingModelId = "embeddinggemma-300m",
+      embeddingModelId = "embeddinggemma-300m-task-v1",
       chunkingVersion = 1,
       lexicalScorerVersion = 1,
       hnswIndexVersion = 1,

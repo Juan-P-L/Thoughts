@@ -41,6 +41,11 @@ class IndexNoteUseCase(
 ) {
 
   suspend operator fun invoke(noteId: Long): IndexResult {
+    return try { execute(noteId) }
+    catch (cancelled: CancellationException) { throw cancelled }
+    catch (_: Exception) { IndexResult(IndexOutcome.FAILED) }
+  }
+  private suspend fun execute(noteId: Long): IndexResult {
     val note = noteRepository.get(noteId) ?: return IndexResult(IndexOutcome.SKIPPED)
     if (note.deletedAt != null) return IndexResult(IndexOutcome.SKIPPED)
     val body = note.bodyMarkdown
