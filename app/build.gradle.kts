@@ -1,3 +1,4 @@
+import java.util.Properties
 import com.android.build.api.instrumentation.InstrumentationScope
 import com.thoughts.buildlogic.MediaPipeLoggerVisitor
 import com.android.build.api.instrumentation.AsmClassVisitorFactory
@@ -162,4 +163,28 @@ abstract class MediaPipeLoggerTransform : AsmClassVisitorFactory<Instrumentation
 
   override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
     MediaPipeLoggerVisitor(nextClassVisitor)
+}
+
+// Explicit opt-in only: default builds do not discover or require an NDK.
+if (providers.gradleProperty("thoughtsNativeGuard").orNull == "true") {
+  val sdkRoot = System.getenv("ANDROID_HOME") ?: Properties().apply {
+    rootProject.file("local.properties").inputStream().use { load(it) }
+  }.getProperty("sdk.dir") ?: error("Android SDK required for opted-in native guard")
+  val ndkRoot = file(sdkRoot).resolve("ndk").listFiles()?.filter { it.isDirectory }
+    ?.maxByOrNull { it.name } ?: error("An installed NDK is required only for native guard verification")
+  val host = if (System.getProperty("os.name").startsWith("Windows")) "windows-x86_64" else "linux-x86_64"
+  val llvm = ndkRoot.resolve("toolchains/llvm/prebuilt/$host")
+  val output = layout.buildDirectory.dir("generated/offlineGuard/jniLibs")
+  val buildGuard = tasks.register<Exec>("compileOfflineNetworkGuard") {
+    inputs.file("src/androidTest/native/network_guard.c")
+    outputs.file(output.map { it.file("x86_64/libthoughts_network_guard.so") })
+    doFirst { output.get().dir("x86_64").asFile.mkdirs() }
+    commandLine(llvm.resolve("bin/clang" + if (host.startsWith("windows")) ".exe" else "").path,
+      "--target=x86_64-linux-android29", "--sysroot=${llvm.resolve("sysroot").path}",
+      "-shared", "-fPIC", "-O2", "-Wall", "-Wextra", "-Werror", "-Wl,-z,max-page-size=16384",
+      file("src/androidTest/native/network_guard.c").path,
+      "-o", output.get().file("x86_64/libthoughts_network_guard.so").asFile.path)
+  }
+  android.sourceSets.getByName("androidTest").jniLibs.srcDir(output.get().asFile)
+  tasks.matching { it.name == "mergeDebugAndroidTestJniLibFolders" }.configureEach { dependsOn(buildGuard) }
 }
