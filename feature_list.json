@@ -647,13 +647,19 @@
       "summarize-selection",
       "ask-ai-answer-pipeline"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Airplane-mode execution checks cover the real local Summarize and Ask AI paths after setup, including cancellation/failure without network fallback.",
       "A strict no-network check confirms zero AI requests without requiring a new HTTP client.",
       "Notes-Only Mode remains usable when AI is unavailable."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-19 independent native validator ACCEPT; docs/validations/offline-and-no-network-guard.md. Reproduced393-file SHA25689703f2dbe9788e0cae48268247751cca5549bc4f034be7c4b7cd0fe8c1d962a. Independently inspected467JVM/12NotesOnly,10PID-associated native positivecontrols+IPC,4actual cold-runtime modes under TSYNC before model loads, zeroHTTP, matching SO/APK and final radio restoration. No Critical/High/Medium findings; ABI/runtime/Binder scope limits preserved. No redundant validator test/device reruns. Semantic and final physical acceptance remain pending.",
+      "2026-11-18 self-verification on base d0c2046c737351639719e2368e9a6811dce1a2a0 plus feature/offline-and-no-network-guard, issue44. JVM63suites/467tests/0failures/errors/1intentional skip, lint0errors/17warnings (6 existing plus11 version checks; pins unchanged); debug/test/release packaging passed. Raw host Temp thoughts-offline-implementation-build2.log and thoughts-offline-final-lint.log. No independent acceptance yet.",
+      "Actual exclusive emulator5556 x86_64 user build: test-only seccomp TSYNC0/errno0 guard normalIPC passes and10 positive controls terminate with exact PID-associated SIGSYS31 (Java/native IPv4/IPv6/DNS/inherited-fd/thread cases). Raw C:/Users/JP/AppData/Local/Temp/thoughts-offline-final-controls. SO hash b391cbe7abe742b61dac062d8a95437448f482d4bcca1da60794431195a19b0c, C hash045b3635bad9784bb294feb5a5910e264452e35a7a505add6549bfceb1d986f7, testAPKhash8c99934de03141549b10cd62886c0889ce4aadc0e9585c35da78e53c84694acc; guard same effective bytes for controls and real modes, absent from app debug/release APKs. Platform entropy prewarm only, before all model initialization; fixed connected logdw exception, no blanket AF_UNIX. Not a universal Binder-broker sandbox.",
+      "Actual real modes4/4 PASS under airplane1/WiFi0/data0/no default network: real Summary+Ask success with native nonempty Ask context; cancel-summary+recovery; cancel-ask+recovery; cold LLM missing typed failure/no fallback. All zero HTTP attempts with fixture cleanup. Raw thoughts-offline-real-modes2/results.json/logs; prior invalid JUnit-return attempt retained and rejected. Notes-Only12UI tests PASS, zero HTTP/native calls, raw thoughts-offline-notes-only. Host/device cached model hashes exact; no downloads. BuildSrc3 logger tests cached success and default native-task absence checked in thoughts-offline-default-and-logger-guards.log; packaging/native audit thoughts-offline-native-audit.",
+      "Final393app/src canonical SHA25689703f2dbe9788e0cae48268247751cca5549bc4f034be7c4b7cd0fe8c1d962a. Radios restored0/1/1 with enabledWiFi/defaultnetwork127; processes stopped. Parent removed only provisioned model files, preserved host cache, restored equal generated schema and moved generated backup to hostTemp. Baseline normal init24s passed with process-only temp truststore from JDK roots plus trusted Windows Avast root, preserving TLS/global config; thoughts-offline-baseline-scoped-trust.log. No screenshots changed; semantic and final physical quality gates remain pending."
+    ],
     "notes": "The only allowed network operation is the one-time model download. Keep the excluded telemetry upload backend absent; default tests use deterministic fakes. Final acceptance uses a compatible physical phone. See docs/build-brief.md. Owner-authorized contract split 2026-11-17: depends on accepted Ask pipeline. Semantic factual/refusal/language quality remains mandatory in generation-model-qualification, ask-ai-grounded-answer, summary-language-per-execution and final physical acceptance; this task cannot discharge those gates."
   },
   {

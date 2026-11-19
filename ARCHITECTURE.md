@@ -758,3 +758,11 @@ Manual rebuild finalization and Cancel share an atomic admission boundary after 
 validation. A prior Cancel preserves the previous full marker. Once completion wins, its manifest
 commit runs non-cancellably without holding the admission monitor across IO; later Cancel cannot
 relabel committed work CANCELLED. Commit exceptions still produce a typed FAILED run.
+
+## Offline inference verification (2026-11-18)
+
+App-owned HTTP remains confined to explicit model download via ModelPackHttpClient. A debug-only attempt observer runs before HttpURLConnection access; release is a no-op with no capture state. Default architecture/positive-negative HTTP tests guard this boundary and the existing MediaPipe CCT/logger exclusions remain intact.
+
+scripts/verify-offline-inference.ps1 is an opt-in host runner with explicit serial/modes/log directory, verified airplane/WiFi/data/default-network state and finally restoration. It runs disposable instrumented processes. An explicitly opted-in x86_64 NDK task packages a seccomp JNI library only in androidTest, never the app debug/release APK and never required by default build tasks. The filter is irreversible per process, requires TSYNC success and positive controls; the runner distinguishes expected SIGSYS from ordinary crashes and rejects skipped/unexecuted real modes. Review the spec for exact invocation/build options and PROGRESS for raw evidence.
+
+The audited guard covers native Internet calls and inherited socket descriptors, with only a protected connected logdw descriptor allowance. SecureRandom/UUID platform prewarm avoids late local entropy initialization, without warming AI runtimes. This is bounded proof for the actual x86_64 runtimes/dependency graph and test window, not protection against arbitrary unreviewed Binder brokers or all future Android code. Source/dependency checks complement rather than replace actual real-runtime proof. Semantics, output language and final physical-phone acceptance remain separate gates.
