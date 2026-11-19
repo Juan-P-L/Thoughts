@@ -7,8 +7,8 @@
 - Post-change verification path: focused feature checks such as `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with a device; `./init.sh` is the startup baseline (`gradlew --version` + `assembleDebug`) and is not repeated when those checks already compile the changed variant.
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted features: `offline-and-no-network-guard` (independent ACCEPT, `2026-11-19`), `ai-settings-and-diagnostics` (independent ACCEPT after repair, `2026-11-17`), `ask-ai-answer-pipeline` (engineering-only independent ACCEPT, `2026-11-17`), `ask-ai-chat-ui` (independent validation, `2026-11-16`), `lexical-scorer` (independent validation, `2026-11-16`), `hnsw-semantic-retrieval` (independent validation, `2026-11-15`), `embedding-pipeline` (independent Codex validation, `2026-11-15`), `summary-source-sections` (independent validation, `2026-11-13`), `summarize-only-transform` (independent validation, `2026-11-12`), `summarize-selection` (independent validation, `2026-11-10`), `ai-readiness-states` (independent validation, `2026-11-10`), `model-pack-download` (original slice and real-artifact extension independently validated, `2026-11-09`), `transform-note-selection` (independent validation, `2026-11-09`), `note-chunking-and-index-state` (independent validation, `2026-11-09`), `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current checkout: feature/index-rebuild-and-resilience, based on5d3d4e8, issue46; independently accepted after durability repair; authorized PR publication follows.
-- Current next step: publish accepted index-rebuild-and-resilience for owner review. Next ready feature accessibility-and-design-pass, planner first; not started.
+- Current checkout: feature/accessibility-and-design-pass, base87a3969, issue48; independently accepted after owner-reported manual TalkBack pass; authorized PR publication follows.
+- Current next step: review accepted accessibility-and-design-pass PR. Next ready work is generation-model-qualification, planner first; not started.
 - Current blocker: real pinned-model Ask quality fails on physical phone and emulator; generic unrelated/alternate-fact probes reproduce number-entity transfer and mixed language. Actual native arguments are correct; capacity/caching is not established as sole cause. No semantic acceptance.
 - Last self-verified at: `2026-11-17`, Settings finalization repair; 384-file app/src canonical SHA256 `fbbd397caa569b55b953be2cc5d5172a8eadb2a6049114e00c9389fdfb9cbb88`. Fresh focused coordinator10+persistence8:18 tests/0 failures/errors/skips; lint0 errors/6 existing warnings. Earlier full462 JVM, repaired11 device and58 screenshot comparison remain scoped historical evidence. See Session055.
 - Previous accepted-feature verification header (historical): `2026-11-13`, base `64c32e8` plus `summary-source-sections` working tree, canonical `app/src` SHA256 `b2682ef7e3f82805e6838f63e46062fc8692938c8ce1c457d13f5283020311d2` (291files); exact algorithm and evidence in its spec. Prior independent acceptance remains historical evidence.
@@ -36,6 +36,12 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 062
+
+- Date2026-11-20. Implement accessibility-and-design-pass: persistent populated editor/tag labels, contextual delete,48dp scrollable formatting, keyboard-safe editor scrolling, full-width Ask composer and measured dark contrast correction. Debug-only in-memory7screen review activity; no model/storage/network work.
+- Automatic evidence:482JVM0fail1skip,72screenshots0fail,lint0errors20warnings,8device0fail including default ATF/root audits and actual landscape2xIME. Raw HostTemp/thoughts-accessibility-final4.log and final3.log; scope/repaired initial failures in spec.
+- Final421app/src SHA25659e0e33c1963a7c0744dbb42338379170d112509a5cfc160f0f995becc005aa9. Manual TalkBack listening pending; in_progress, not passing. Installed/opened fixture on5554; phone untouched, no stored notes cleared/global settings changed. Parent coordinating human review, independent validator next. No commits/push by implementer; semantic/final physical gates remain pending.
 
 ### Session 060
 

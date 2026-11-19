@@ -1,5 +1,6 @@
 package com.thoughts.app.ui.notes
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -98,6 +105,7 @@ fun NoteEditorScreen(
       modifier =
         Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
     ) {
+      Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
       if (!state.isLoading && !state.isMissing) {
         TagEditorSection(
           state = state,
@@ -109,7 +117,7 @@ fun NoteEditorScreen(
 
       when {
         state.isLoading -> {
-          Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+          Box(modifier = Modifier.heightIn(min = 160.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(
               text = stringResource(R.string.notes_loading),
               style = MaterialTheme.typography.bodyLarge,
@@ -119,7 +127,7 @@ fun NoteEditorScreen(
         }
 
         state.isMissing -> {
-          Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+          Box(modifier = Modifier.heightIn(min = 160.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(
               text = stringResource(R.string.note_editor_missing),
               style = MaterialTheme.typography.bodyLarge,
@@ -132,7 +140,7 @@ fun NoteEditorScreen(
         state.isPreview -> {
           MarkdownPreview(
             text = state.body.text,
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("note_editor_preview"),
+            modifier = Modifier.height(400.dp).fillMaxWidth().testTag("note_editor_preview"),
           )
         }
 
@@ -142,6 +150,7 @@ fun NoteEditorScreen(
         }
       }
 
+      }
       StatusRow(state = state)
       FormattingToolbar(
         isPreview = state.isPreview,
@@ -192,7 +201,7 @@ private fun TagEditorSection(
         onValueChange = onTagInputChange,
         enabled = !state.isTagBusy,
         singleLine = true,
-        placeholder = { Text(text = stringResource(R.string.tag_add_hint)) },
+        label = { Text(text = stringResource(R.string.tag_add_hint)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onSubmitTag() }),
         modifier = Modifier.weight(1f).testTag("note_tag_input"),
@@ -245,13 +254,14 @@ private fun NoteTagChip(tag: Tag, enabled: Boolean, onRemove: (Long) -> Unit) {
 
 @Composable
 private fun TitleField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit) {
+  val label = stringResource(R.string.note_editor_title_hint)
   BasicTextField(
     value = value,
     onValueChange = onValueChange,
     modifier =
       Modifier.fillMaxWidth()
         .padding(horizontal = 16.dp, vertical = 8.dp)
-        .testTag("note_editor_title"),
+        .testTag("note_editor_title").semantics { contentDescription = label },
     textStyle =
       MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
     singleLine = true,
@@ -271,16 +281,16 @@ private fun TitleField(value: TextFieldValue, onValueChange: (TextFieldValue) ->
 }
 
 @Composable
-private fun ColumnScope.BodyField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit) {
+private fun BodyField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit) {
+  val label = stringResource(R.string.note_editor_body_hint)
   BasicTextField(
     value = value,
     onValueChange = onValueChange,
     modifier =
       Modifier.fillMaxWidth()
-        .weight(1f)
-        .verticalScroll(rememberScrollState())
+        .heightIn(min = 160.dp)
         .padding(horizontal = 16.dp, vertical = 8.dp)
-        .testTag("note_editor_body"),
+        .testTag("note_editor_body").semantics { contentDescription = label },
     textStyle =
       MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -330,7 +340,7 @@ private fun StatusRow(state: NoteEditorUiState) {
       text = statusText,
       style = MaterialTheme.typography.labelMedium,
       color = statusColor,
-      modifier = Modifier.testTag("note_editor_save_status"),
+      modifier = Modifier.testTag("note_editor_save_status").semantics { liveRegion = LiveRegionMode.Polite },
     )
   }
 }
@@ -343,7 +353,7 @@ private fun FormattingToolbar(
 ) {
   Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       FormatButton(
@@ -381,8 +391,8 @@ private fun FormattingToolbar(
         enabled = !isPreview,
         onClick = { onFormat(MarkdownFormat.LINK) },
       )
-      Box(modifier = Modifier.weight(1f))
-      IconButton(onClick = onTogglePreview, modifier = Modifier.testTag("note_editor_preview_toggle")) {
+
+      IconButton(onClick = onTogglePreview, modifier = Modifier.size(48.dp).testTag("note_editor_preview_toggle")) {
         Icon(
           painter =
             painterResource(
@@ -409,7 +419,7 @@ private fun FormatButton(
   IconButton(
     onClick = onClick,
     enabled = enabled,
-    modifier = Modifier.testTag(tag),
+    modifier = Modifier.size(48.dp).testTag(tag),
   ) {
     Icon(
       painter = painterResource(iconRes),

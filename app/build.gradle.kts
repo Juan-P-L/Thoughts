@@ -120,6 +120,10 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
+  // ATF calls ImmutableMap.Builder.buildOrThrow; the app classloader otherwise supplies MediaPipe Guava27.
+  // Match ATF in debug only. Release keeps its existing runtime dependency graph.
+  debugImplementation(libs.guava.accessibility.debug)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
   // Local tests: jUnit, coroutines, Android runner

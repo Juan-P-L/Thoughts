@@ -699,13 +699,13 @@
       "transform-note-selection",
       "ask-ai-chat-ui"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Accessibility scanner and TalkBack manual pass on core flows.",
       "Screenshots verify 320dp width and 1.3x and 2x font scale.",
       "No status or selection relies on color alone."
     ],
-    "evidence": [],
+    "evidence": ["Implementation verified automatically:482 JVM0fail1skip,72screenshots0fail,8device0fail including default ATF and landscape2xIME. Owner reported manual TalkBack review Todo ok on prepared emulator5554 fixture on2026-11-20; independent validator ACCEPT. Error announcements not manually injected; existing code/test evidence retained. See spec and validation record."],
     "notes": "See DESIGN.md accessibility baseline."
   },
   {

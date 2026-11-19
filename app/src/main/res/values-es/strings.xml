@@ -24,7 +24,6 @@
     <string name="notes_loading">Cargando notas</string>
     <string name="note_untitled">Sin título</string>
     <string name="note_no_text">Aún no hay texto</string>
-    <string name="note_delete">Eliminar nota</string>
     <string name="note_deleted">Nota eliminada</string>
     <string name="note_undo">Deshacer</string>
     <string name="relative_just_now">Ahora mismo</string>
@@ -247,4 +246,5 @@
     <string name="settings_index_start">Reindexar biblioteca</string>
     <string name="settings_index_cancel">Cancelar reconstrucción</string>
     <string name="settings_index_retry">Reintentar</string>
+    <string name="note_delete_named">Eliminar nota: %1$s</string>
 </resources>

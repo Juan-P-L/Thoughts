@@ -775,3 +775,9 @@ The shared domain IndexMutationGate serializes replacement imports and index sta
 An app-private fsynced intent file precedes explicit full rebuild mutations. A new process may repeat the finite full snapshot after interruption; this avoids relying on a partially written cursor. Successful full commit/no-work or explicit Cancel clears intent. Process-scope cancellation and failed runs retain it for a later launch/setup trigger. Settings retains existing progress/retry/cancel; lastFullIndexAt still requires the unchanged complete snapshot. Failed checkpoint or state writes are contained, including secondary failure markers.
 
 This repairs disposable derived rows and incompatible version markers, not an unreadable primary ObjectBox database or arbitrary physical HNSW corruption. Exhausted storage may prevent even recording a failure: notes already committed remain available, while a later launch or explicit retry after freeing space performs recovery.
+
+## Accessibility review boundary
+
+The debug-only AccessibilityReviewActivity hosts deterministic, in-memory states of the seven retained MVP composables for human screen-reader review. It is explicitly launchable in debug, accepts no input data, and has no repository, model or download dependencies. It is absent from release. Its simulated actions do not certify persistence or model behavior.
+
+Instrumented accessibility checks use Compose's Accessibility Test Framework integration with default root checks and no broad suppression. Debug uses Guava31.1-android because ATF's buildOrThrow call is incompatible with the older Guava supplied by MediaPipe in the app classloader; release retains its dependency graph. Automated checks and constrained screenshot previews supplement the separate required manual TalkBack listening gate.
