@@ -14,6 +14,17 @@ import com.thoughts.app.domain.index.ReindexScheduler
 import com.thoughts.app.domain.repository.ChunkRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.NoteRepository
+import android.content.Context
+import com.thoughts.app.ai.indexing.*
+import com.thoughts.app.ai.download.ModelPackDownloader
+import com.thoughts.app.domain.index.IndexRecovery
+import com.thoughts.app.domain.model.ModelPackRole
+import com.thoughts.app.domain.model.ModelPackState
+import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.repository.EmbeddingRepository
+import com.thoughts.app.domain.repository.ModelPackRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -82,7 +93,37 @@ object IndexingModule {
     preflight: EmbeddingPackPreflight,
     chunk: IndexNoteUseCase,
     embed: EmbedNoteUseCase,
+    checkpoint: ReindexCheckpoint,
   ): LibraryReindexer = LibraryReindexCoordinator(
-    scope, notes, manifest, stages, preflight::isAvailable, chunk::invoke, embed::invoke,
+    scope, notes, manifest, stages, preflight::isAvailable, chunk::invoke, embed::invoke, checkpoint = checkpoint,
   )
-}
+  @Provides @Singleton
+  fun provideCheckpoint(@ApplicationContext context: Context): ReindexCheckpoint =
+    FileReindexCheckpoint(File(context.filesDir, "index-rebuild.pending"))
+
+  @Provides @Singleton
+  fun provideRecovery(
+    @ApplicationScope scope: CoroutineScope,
+    notes: NoteRepository, chunks: ChunkRepository, embeddings: EmbeddingRepository,
+    manifests: IndexManifestRepository, stages: IndexStageRunner, chunker: NoteChunker,
+    pins: List<PinnedModelPack>, packs: ModelPackRepository, downloader: ModelPackDownloader,
+    preflight: EmbeddingPackPreflight, chunk: IndexNoteUseCase, embed: EmbedNoteUseCase,
+    checkpoint: ReindexCheckpoint, full: LibraryReindexer,
+  ): IndexRecovery {
+    val pass = IndexRecoveryPass(notes, chunks, embeddings, manifests, stages, chunker,
+      pins.first { it.role == ModelPackRole.EMBEDDING }.version,
+      verifyPacks = {
+        for (role in ModelPackRole.entries) {
+          if (packs.getByRole(role)?.state == ModelPackState.INSTALLED) downloader.verifyInstalled(role)
+        }
+      }, available = preflight::isAvailable, chunk = chunk::invoke, embed = embed::invoke,
+      checkpoint = checkpoint, full = full)
+    return IndexRecoveryCoordinator(CoroutineScope(scope.coroutineContext + Dispatchers.IO), pass::run)
+  }
+
+  @Provides fun provideMutationGate(stages: IndexStageRunner): com.thoughts.app.domain.index.IndexMutationGate = stages
+  @Provides @Singleton
+  fun provideStages(notes: NoteRepository, manifests: IndexManifestRepository, pins: List<PinnedModelPack>): IndexStageRunner {
+    val guard = IndexVersionGuard(notes, manifests, pins.first { it.role == ModelPackRole.EMBEDDING }.version)
+    return IndexStageRunner(guard::invalidateOldVersions)
+  }}

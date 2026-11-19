@@ -29,17 +29,20 @@ class LibraryReindexCoordinator(
   private val preflight: suspend () -> Boolean,
   private val chunk: suspend (Long) -> IndexResult,
   private val embed: suspend (Long) -> EmbedResult,
+  private val checkpoint: ReindexCheckpoint = NoReindexCheckpoint,
   private val clock: () -> Long = System::currentTimeMillis,
 ) : LibraryReindexer {
   private val admission = Any()
   private var job: Job? = null
   private var completionAdmitted = false
+  @Volatile private var cancelRequested = false
   private val mutableState = MutableStateFlow(LibraryReindexState())
   override val state: StateFlow<LibraryReindexState> = mutableState
 
   override fun start(): Boolean = synchronized(admission) {
     if (job != null) return false
     completionAdmitted = false
+    cancelRequested = false
     mutableState.value = LibraryReindexState(phase = ReindexPhase.PREPARING)
     val next = scope.launch(start = CoroutineStart.LAZY) {
       var terminal = ReindexPhase.FAILED
@@ -49,6 +52,7 @@ class LibraryReindexCoordinator(
         if (!preflight()) {
           failure = ReindexFailure.SETUP_REQUIRED
         } else {
+          checkpoint.write(true)
           val snapshot = eligible()
           coroutineContext.ensureActive()
           mutableState.value = LibraryReindexState(ReindexPhase.RUNNING, total = snapshot.size)
@@ -92,9 +96,9 @@ class LibraryReindexCoordinator(
                   }
                   throw cancelled
                 } catch (_: Exception) {
-                  if (sameRevision(note, notes.get(note.id))) {
-                    notes.setIndexStateIfBodyUnchanged(note.id, note.bodyMarkdown, IndexState.FAILED)
-                  }
+                  try {
+                    if (sameRevision(note, notes.get(note.id))) notes.setIndexStateIfBodyUnchanged(note.id, note.bodyMarkdown, IndexState.FAILED)
+                  } catch (_: Exception) { /* Disk may reject the failure marker too. */ }
                   Result.FAILED
                 }
               }
@@ -147,6 +151,12 @@ class LibraryReindexCoordinator(
       } catch (_: Exception) {
         failure = ReindexFailure.OPERATION_FAILED
       } finally {
+        withContext(NonCancellable) {
+          if (completionCommitted || terminal == ReindexPhase.NO_WORK || cancelRequested) {
+            try { checkpoint.write(false) }
+            catch (_: Exception) { failure = ReindexFailure.OPERATION_FAILED; terminal = ReindexPhase.FAILED }
+          }
+        }
         synchronized(admission) {
           // A Cancel admitted before finalization wins. A committed completion cannot
           // be relabelled CANCELLED, even if its parent scope ended during repository IO.
@@ -175,6 +185,7 @@ class LibraryReindexCoordinator(
   override fun cancel() = synchronized(admission) {
     if (!completionAdmitted && mutableState.value.active) {
       job?.let {
+        cancelRequested = true
         mutableState.value = mutableState.value.copy(phase = ReindexPhase.CANCELLING)
         it.cancel()
       }

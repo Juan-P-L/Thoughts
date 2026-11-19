@@ -501,6 +501,37 @@ class ModelPackDownloaderTest {
     assertEquals(ModelPackState.CORRUPT, repository.getByRole(ModelPackRole.LLM)?.state)
   }
 
+  @Test fun missingInstalledFileThenExplicitRedownloadRecovers() = runTest {
+    repository.upsert(pinned(data = content).toModelPack(ModelPackState.INSTALLED, 1))
+    val engine = downloader()
+    assertTrue(engine.verifyInstalled(ModelPackRole.LLM) is ModelPackDownloadStatus.Corrupt)
+    assertTrue(http.requests.isEmpty())
+    http.responder = { _, _ -> modelPackResponse(200, content) }
+    assertTrue(engine.download(ModelPackRole.LLM) is ModelPackDownloadStatus.Installed)
+  }
+
+  @Test fun storageInstallFailureThenRetryRecoversAndSecondaryPersistenceFailureIsContained() = runTest {
+    var failInstall = true
+    val disk = FileModelPackFileStore(directory)
+    val faulty = object : ModelPackFileStore by disk {
+      override fun install(fileName: String) {
+        if (failInstall) throw IOException("ENOSPC")
+        disk.install(fileName)
+      }
+    }
+    http.responder = { _, _ -> modelPackResponse(200, content) }
+    val engine = downloader(fileStore=faulty)
+    assertTrue(engine.download(ModelPackRole.LLM) is ModelPackDownloadStatus.Failed)
+    assertFalse(finalFile("model.bin").exists())
+    failInstall = false
+    assertTrue(engine.download(ModelPackRole.LLM) is ModelPackDownloadStatus.Installed)
+    val brokenRepo = object : com.thoughts.app.domain.repository.ModelPackRepository by repository {
+      override suspend fun upsert(pack: com.thoughts.app.domain.model.ModelPack): com.thoughts.app.domain.model.ModelPack = throw IOException("ENOSPC")
+    }
+    finalFile("model.bin").delete()
+    val broken = ModelPackDownloader(listOf(pinned(data=content)), http, disk, brokenRepo, { 1 }, ZERO_RETRY)
+    assertTrue(broken.download(ModelPackRole.LLM) is ModelPackDownloadStatus.Failed)
+  }
   private fun downloader(
     manifest: List<PinnedModelPack> = listOf(pinned(data = content)),
     fileStore: ModelPackFileStore = FileModelPackFileStore(directory),

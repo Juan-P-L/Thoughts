@@ -671,13 +671,20 @@
       "embedding-pipeline",
       "ai-settings-and-diagnostics"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Fault-injection tests cover corrupt checksum, missing pack, app kill, and storage full.",
       "The app returns to a usable readiness state.",
       "Reindex recovers a damaged index."
     ],
-    "evidence": [],
+    "evidence": [
+      "Independent validator ACCEPT after durability repair; final403 app/src SHA256 ea7f81afc8db775347672ad55b5f17014a42cbbcf7081f4f6a2186d1d9003d3e; 30 fresh focused tests pass; prior478 JVM, lint and actual two-process device proof inspected. See docs/validations/index-rebuild-and-resilience.md.",
+"Validator-revise repair self-verified2026-11-19: durable per-note STALE responsibility before replacement version publication in every production stage; interruption/current-marker/failed-row/competing-worker regressions pass. Focused recovery12+coordinator10+persistence8=30 tests/0failures/errors/skips, raw Temp/thoughts-resilience-repair.log and current XML. Final403 app/src SHA256ea7f81afc8db775347672ad55b5f17014a42cbbcf7081f4f6a2186d1d9003d3e supersedes402-file fingerprint. Earlier device result remains historical for unchanged startup/fixture/UI behavior; no new device run for this stage-version repair. Independent revalidation pending.",
+  "Self-verified 2026-11-19 on base5d3d4e8 working tree:402 app/src files canonical SHA25668223950752f93d838c543714a150a717b033991f4e80313e16764305d7aa207. Independent validation pending.",
+  "JVM478 tests/0failures/0errors/1existing intentional skip; nine real ObjectBox recovery tests plus two model/storage cases. Raw C:/Users/JP/AppData/Local/Temp/thoughts-resilience-final2.log and app/build/test-results/testDebugUnitTest. Final lint0errors/19warnings (6existing source+13version checks), thoughts-resilience-final-lint.log.",
+  "Device emulator5554 Thoughts_Test x86_64 Android17/API37: Settings1 plus seed1/verify1 all pass using scripts/verify-index-restart.ps1. Actual persisted INDEXING note automatically CHUNKED after process5898 ->6123, remains readable/editable; owned fixture purged. Raw Temp/thoughts-resilience-restart/*.stdout.txt and process-proof.txt. Full fake-embedding interrupted intent recovery covered separately by ObjectBox close/reopen.",
+  "Finite startup/import/install recovery, serialized import/stages, local installed-pack hash audit, derived chunk/vector/version repair and durable explicit-run intent; contained storage/secondary-write failures. No model download or semantic-quality claim. Primary database/native file corruption outside derived-row repair. See Session059/spec."
+],
     "notes": "See docs/domain-model.md edge cases and docs/risks-and-open-questions.md."
   },
   {

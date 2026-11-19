@@ -44,7 +44,6 @@ class EmbeddingWorker(appContext: Context, params: WorkerParameters) : Coroutine
   }
 
   companion object {
-    const val BACKLOG_LIMIT = EmbeddingWorkCoordinator.BACKLOG_LIMIT
     const val MAX_ATTEMPTS = EmbeddingWorkCoordinator.MAX_ATTEMPTS
     fun noteInput(noteId: Long): androidx.work.Data = workDataOf(EmbeddingWorkNames.KEY_NOTE_ID to noteId)
   }
