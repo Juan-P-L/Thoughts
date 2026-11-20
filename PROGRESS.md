@@ -7,8 +7,8 @@
 - Post-change verification path: focused feature checks such as `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with a device; `./init.sh` is the startup baseline (`gradlew --version` + `assembleDebug`) and is not repeated when those checks already compile the changed variant.
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted features: `offline-and-no-network-guard` (independent ACCEPT, `2026-11-19`), `ai-settings-and-diagnostics` (independent ACCEPT after repair, `2026-11-17`), `ask-ai-answer-pipeline` (engineering-only independent ACCEPT, `2026-11-17`), `ask-ai-chat-ui` (independent validation, `2026-11-16`), `lexical-scorer` (independent validation, `2026-11-16`), `hnsw-semantic-retrieval` (independent validation, `2026-11-15`), `embedding-pipeline` (independent Codex validation, `2026-11-15`), `summary-source-sections` (independent validation, `2026-11-13`), `summarize-only-transform` (independent validation, `2026-11-12`), `summarize-selection` (independent validation, `2026-11-10`), `ai-readiness-states` (independent validation, `2026-11-10`), `model-pack-download` (original slice and real-artifact extension independently validated, `2026-11-09`), `transform-note-selection` (independent validation, `2026-11-09`), `note-chunking-and-index-state` (independent validation, `2026-11-09`), `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current checkout: feature/accessibility-and-design-pass, base87a3969, issue48; independently accepted after owner-reported manual TalkBack pass; authorized PR publication follows.
-- Current next step: review accepted accessibility-and-design-pass PR. Next ready work is generation-model-qualification, planner first; not started.
+- Current checkout: main; approved language/model contract recorded as documentation-only adjustment.
+- Current next step: refresh generation-model-qualification planning for selected Gemma4 E2B with same-language EN/ES acceptance; implementation/evidence remain in isolated worktree. Then app-language-and-ai-guidance and original revalidation gates.
 - Current blocker: real pinned-model Ask quality fails on physical phone and emulator; generic unrelated/alternate-fact probes reproduce number-entity transfer and mixed language. Actual native arguments are correct; capacity/caching is not established as sole cause. No semantic acceptance.
 - Last self-verified at: `2026-11-17`, Settings finalization repair; 384-file app/src canonical SHA256 `fbbd397caa569b55b953be2cc5d5172a8eadb2a6049114e00c9389fdfb9cbb88`. Fresh focused coordinator10+persistence8:18 tests/0 failures/errors/skips; lint0 errors/6 existing warnings. Earlier full462 JVM, repaired11 device and58 screenshot comparison remain scoped historical evidence. See Session055.
 - Previous accepted-feature verification header (historical): `2026-11-13`, base `64c32e8` plus `summary-source-sections` working tree, canonical `app/src` SHA256 `b2682ef7e3f82805e6838f63e46062fc8692938c8ce1c457d13f5283020311d2` (291files); exact algorithm and evidence in its spec. Prior independent acceptance remains historical evidence.
@@ -36,6 +36,13 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 064
+
+- Date:2026-11-20. Owner-approved documentation/harness update directly on main: retain EN/ES, explicit persisted Settings language independent of device (English default), persistent Ask/Transform cross-language guidance, no note detection/exclusion. Required quality is same-language EN/ES. Gemma4 E2B selected for integration, not accepted.
+- Updated shared discovery/design contract and minimal harness, added app-language-and-ai-guidance after qualification; language/grounding revalidation and final acceptance depend on it. init.sh remains unchanged. Accepted feature evidence preserved; no product code or quality acceptance changed.
+- Earlier qualification experiment, blocked output evidence and pending specs remain in its isolated worktree. That investigation remains in the isolated worktree and is not copied into main without its evidence. Next: incorporate this docs commit into that worktree and refresh qualification planning under the new contract. No model/device/test execution in this step.
+
 
 ### Session 063
 

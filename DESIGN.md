@@ -385,3 +385,7 @@ The navigation keeps Notes, Transform, and Ask AI with nested editor, result, se
 ## Accessibility corrections (2026-11-20)
 
 Dark on-surface-variant is #A9B7CB so secondary text on surface-container-high (#334155), including tag labels, has5.09:1 contrast (formerly4.04:1). The light selected pair already meets4.5:1 and stays unchanged. Populated editor fields keep semantic labels; tag entry uses a persistent Material label. Editor content scrolls above the fixed status/formatting dock when the keyboard reduces height. Formatting controls have explicit48dp bounds and horizontal scrolling; Ask places the question field above its action to retain input width at large text sizes.
+
+## Pending language setting and AI guidance (2026-11-20)
+
+Settings will show a two-option English/Español language control, persisted independently of Android locale, with English on first launch. Localize the entire UI and AI guidance with that choice. Ask and Transform show discreet persistent helper text explaining that other-language notes/questions may reduce accuracy; avoid modal warnings, detection/filtering and dismiss checkboxes. Retain current layout/accessibility rules. This is pending work, not a claim about current UI.

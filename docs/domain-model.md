@@ -331,3 +331,13 @@ after process death; the recovery successor retains that responsibility.
 Cancellation races at finalization have one winner: Cancel admitted before completion preserves
 the prior lastFullIndexAt; after completion has been admitted, its commit finishes and the run
 ends COMPLETED, or FAILED if the commit fails. A late Cancel cannot relabel committed work.
+
+## Pending explicit app-language semantics (2026-11-20)
+
+Owner-approved clarification,2026-11-20; requirements pending implementation, not acceptance:
+- Keep English and Spanish UI/resources. Settings offers exactly English and Español, persisted independently of the device language; English is the first-launch default. No automatic device-language following.
+- The selected app language controls UI and each new AI execution, including Retry. In-flight requests and existing drafts retain their initial language snapshot. Changing language does not translate stored notes.
+- Retain every note in Ask retrieval; no language detection, language metadata, automatic exclusion or per-note warning dialog. Ask and Transform show discreet persistent localized guidance: use notes (and Ask questions) in the selected language; other languages may reduce accuracy. No dismiss checkbox is needed.
+- Required quality is same-language English notes/questions/output and same-language Spanish notes/questions/output. Translation, cross-language retrieval and mixed-language selections remain usable on a best-effort basis, without a quality guarantee. This does not waive fidelity, source isolation, correct counts, supported answers or contextual refusal within the supported contract.
+- Gemma4 E2B is the owner-selected production integration target, not yet an accepted/integrated model. Retain Gemma3/Qwen/Gemma4 prior failures and raw outputs as historical evidence, especially cross-language failures. No further model comparison is planned. The current compiled Gemma3 pin remains until verified Gemma4 integration passes.
+- Revalidate Spanish-to-Spanish and English-to-English summaries/Ask with semantically equivalent facts, source coverage, absent-entity/count questions and long/related/unrelated inputs. Declare localized fixture text and expected facts before running; do not overwrite earlier fixtures or certify the new cases from old outputs.

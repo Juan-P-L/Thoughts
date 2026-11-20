@@ -104,3 +104,7 @@ Before ending a session:
 2. Update `feature_list.json`.
 3. Record unresolved risks or blockers.
 4. Leave the repo clean enough for the next session to run `./init.sh` immediately.
+
+## Approved pending language/model clarification (2026-11-20)
+
+The approved contract in docs/build-brief.md overrides earlier ambiguity: English/Spanish explicitly chosen in Settings, device-independent, English default; new AI runs use that setting and existing runs/drafts retain snapshots. All notes remain eligible; Ask/Transform display persistent best-effort cross-language guidance. Qualify same-language EN and ES flows. Gemma4 E2B is selected for integration, not yet accepted; preserve historical failed output evidence. Track UI implementation as app-language-and-ai-guidance; do not treat this documentation change as implementation or unblock original semantic gates automatically.

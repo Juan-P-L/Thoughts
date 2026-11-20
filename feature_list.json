@@ -338,18 +338,22 @@
     "id": "summary-language-per-execution",
     "area": "ai-actions",
     "title": "Use current language for each summary execution",
-    "user_visible_behavior": "Every new summary execution, including Retry after stopping or failure, uses the current UI language; a running generation and an existing draft keep their original language.",
+    "user_visible_behavior": "Each new summary execution and Retry uses the persisted English/Spanish app-language setting, independently of device locale; running generations and existing drafts retain their initial snapshot.",
     "depends_on": [
-      "summarize-selection"
+      "summarize-selection",
+      "app-language-and-ai-guidance",
+      "generation-model-qualification"
     ],
     "status": "blocked",
     "verification": [
       "Trace effective locale, retained entry/ViewModel state, source/language snapshots, actual request prompts, generation invocation, and runtime lifecycle before assigning a root cause.",
       "Deterministic tests capture the language sent to generation for new sessions and Retry after EN-to-ES and ES-to-EN changes, while in-flight requests and existing drafts retain their initial language.",
-      "Real-model quality review on the small bilingual set checks the requested language. Identical valid output alone is not a failed assertion; default tests remain model-free."
+      "Real-model same-language EN and ES review checks the requested language and supported facts; use equivalent localized source fixtures. Translation/mixed input is best effort; preserve historical failures. Identical valid output alone is not failure."
     ],
-    "evidence": ["2026-11-14: Owner deferred the unresolved language-quality investigation in draft PR #28. The execution-state fix was independently validated in its isolated worktree, but physical synthetic QA still found mixed-language output after bounded prompt experiments. No PR code or experimental prompts are merged into main. Model capacity remains a hypothesis; independent validator blocked end-to-end acceptance."],
-    "notes": "Explicitly deferred by the owner on 2026-11-14: exclude from automatic selection until explicitly resumed. Continue with embedding-pipeline and its dependency chain. Revisit at the first real Ask AI generation review, or earlier if related failures block progress, and resolve before mvp-offline-acceptance. Preserve draft PR #28, branch feature/summary-language-per-execution and its worktree, including uncommitted experiments. Main still lacks the per-execution state fix. No acceptance criterion or dependency is waived. Added from the agreed 2026-11-12 discovery. Constructor-captured ViewModel language is an investigation lead, not a reproduced diagnosis. Do not assume response caching or remove model reuse just to force different text. Keep source snapshot semantics and logs free of note bodies/questions. See docs/technical-discovery.md, Language Changes and Execution State."
+    "evidence": [
+      "2026-11-14: Owner deferred the unresolved language-quality investigation in draft PR #28. The execution-state fix was independently validated in its isolated worktree, but physical synthetic QA still found mixed-language output after bounded prompt experiments. No PR code or experimental prompts are merged into main. Model capacity remains a hypothesis; independent validator blocked end-to-end acceptance."
+    ],
+    "notes": "Explicitly deferred by the owner on 2026-11-14: exclude from automatic selection until explicitly resumed. Continue with embedding-pipeline and its dependency chain. Revisit at the first real Ask AI generation review, or earlier if related failures block progress, and resolve before mvp-offline-acceptance. Preserve draft PR #28, branch feature/summary-language-per-execution and its worktree, including uncommitted experiments. Main still lacks the per-execution state fix. No acceptance criterion or dependency is waived. Added from the agreed 2026-11-12 discovery. Constructor-captured ViewModel language is an investigation lead, not a reproduced diagnosis. Do not assume response caching or remove model reuse just to force different text. Keep source snapshot semantics and logs free of note bodies/questions. See docs/technical-discovery.md, Language Changes and Execution State. Clarification2026-11-20 supersedes UI/device-language ambiguity: explicitly resume after app-language-and-ai-guidance and generation-model-qualification are accepted; preserve draft PR28 and all historical evidence."
   },
   {
     "id": "embedding-pipeline",
@@ -587,13 +591,14 @@
       "hybrid-ranking",
       "ask-ai-chat-ui",
       "ask-ai-answer-pipeline",
-      "generation-model-qualification"
+      "generation-model-qualification",
+      "app-language-and-ai-guidance"
     ],
     "status": "blocked",
     "verification": [
       "Fake retrieval and LLM tests cover grounded answers and source mapping; insufficient context returns the fixed response without invoking generation.",
-      "The small agreed Spanish/English fixture set checks supported facts, expected source notes, and questions with no usable answer.",
-      "Sources expand and open the source note; new executions follow the current UI language without changing running output or existing drafts."
+      "The agreed same-language English and Spanish note/question/output fixtures check supported facts, expected source notes and contextual refusal without invented entity counts. Translation/cross-language retrieval is best effort, not guaranteed; all notes remain eligible.",
+      "Sources expand and open source notes; new executions use the persisted app-language setting, independently of device locale, without changing running output or existing drafts."
     ],
     "evidence": [
       "2026-11-17 independent native validator: BLOCK; docs/validations/ask-ai-grounded-answer.md. Independently reproduced final 367-file app/src SHA256 71c80bc41f936e3923b47a91a270deac513d43ad770de108558c9e181d4c3e00 and inspected raw 440 JVM/56 device/53 screenshot results, lint0errors6warnings, exact synthetic requests and actual native outputs. High finding: false refusals for supported Friday/viernes and invented2attendees from2demos. Actual native-boundary request instrumentation remains the next diagnostic step; no additional concrete pipeline defect or established capacity/cache cause. Feature remains blocked; no acceptance/commit/push/PR.",
@@ -610,7 +615,7 @@
       "Physical evidence under C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/: physical-baseline-grounded-native-boundary.jsonl and matching request/review; physical-protocol-grounded-protocol-probe.txt; physical-typed-probe.txt; physical-final-grounded-native-boundary.jsonl (actual calls, cases labeled), physical-final-grounded-protocol-probe.txt (10 controlled cases), physical-final-grounded-synthetic-review.txt, physical-final-grounded-synthetic-requests.txt, physical-all-metrics.log. Only agreed synthetic data persisted. Four test-only phone cache files removed after host preservation; phone retains latest debug app/test APKs and all original downloaded models/setup outside deleted notes.",
       "Final repair freshness: 370 app/src files canonical SHA256 7f7d973bf4ce2f947af7d29fd6b48711da0d720c75fb2dc327bb965de67f9f2a. Native-boundary build (timeout600 scripts/gw.sh testDebugUnitTest/assembleDebug/assembleDebugAndroidTest/assembleRelease) passed2m, JVM440/0 failures/1 opt-in skip; release compiled with no observer state. Test-only final probe package passed20s; focused lintDebug passed49s,0 errors/6 existing warnings. Logs thoughts-grounded-native-boundary-build.log, thoughts-grounded-fewshot-regression-build.log and thoughts-grounded-native-boundary-lint.log in host Temp. Earlier unchanged UI56/screenshots53 evidence remains applicable. No source change after final physical run; schema normalized equal to HEAD. Status remains blocked, uncommitted, ready for independent mechanical/native-observation audit, not quality acceptance."
     ],
-    "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md. Owner-authorized split 2026-11-17: engineering integration is tracked separately as ask-ai-answer-pipeline; this original feature keeps its supported-fact, source, generated-language and semantic-refusal acceptance and all recorded failures. It remains blocked pending generation-model-qualification and independent real-output revalidation."
+    "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md. Owner-authorized split 2026-11-17: engineering integration is tracked separately as ask-ai-answer-pipeline; this original feature keeps its supported-fact, source, generated-language and semantic-refusal acceptance and all recorded failures. It remains blocked pending generation-model-qualification and independent real-output revalidation. Clarification2026-11-20: Gemma4 E2B integration target and same-language acceptance; visible cross-language guidance tracked separately. Historical failures remain unchanged."
   },
   {
     "id": "ai-settings-and-diagnostics",
@@ -712,7 +717,7 @@
     "id": "generation-model-qualification",
     "area": "quality",
     "title": "Qualify one production generation model for bilingual grounded output",
-    "user_visible_behavior": "The selected on-device production generation configuration produces supported Spanish/English summaries and Ask AI answers, and refuses questions whose facts are absent. Final app acceptance remains a separate physical offline run.",
+    "user_visible_behavior": "Gemma4 E2B produces faithful same-language English and Spanish summaries and grounded Ask answers; translation/cross-language quality is best effort. Integration and physical checks remain required.",
     "depends_on": [
       "ask-ai-answer-pipeline",
       "ai-settings-and-diagnostics",
@@ -724,12 +729,29 @@
     ],
     "status": "not_started",
     "verification": [
-      "Use the existing pinned Gemma configuration as control and a small bounded set of compatible candidates only if needed; preserve agreed bilingual facts/sources and unsupported entity/count questions, plus summary source isolation and per-execution language cases.",
+      "Qualify owner-selected Gemma4 E2B on a newly declared same-language EN and ES set preserving equivalent facts, counts, sources, contextual refusals and summary source isolation/long inputs. Preserve earlier cross-language outputs as limitation evidence; no new model search.",
       "Observe the actual production model/runtime/prompt/configuration, verify exact artifact size/SHA256/license/chat-template compatibility, and review real outputs on a compatible physical phone; timings are contextual, with no exhaustive benchmark requirement.",
       "Integrate one selected production LLM pin/configuration, preserve the embedding/index stack unless separately justified, and rerun affected setup/download/runtime/quality checks. Do not accept a comparison report alone or add a production model picker/multi-download flow."
     ],
     "evidence": [],
-    "notes": "Owner-authorized end-of-implementation quality task on 2026-11-17 after reproduced physical/emulator failures. It resolves engineering-independent quality blockers; it must not depend on ask-ai-grounded-answer or summary-language-per-execution, which await its real results. Selection may retain the current model if it genuinely passes. No candidate is selected and no download, model swap, expanded context or GPU change occurs in this reorganization; its future spec must bound and justify concrete changes. Original blocked semantic features require their own independent revalidation afterward."
+    "notes": "Owner clarification2026-11-20: Gemma4 E2B selected for integration, not accepted. Qualify same-language EN/ES facts, sources, refusals and summaries; cross-language translation/retrieval remains best effort with visible guidance. Prior blocked investigation and working evidence remain in the isolated feature worktree; refresh planner before resuming. No automatic acceptance or new model search."
+  },
+  {
+    "id": "app-language-and-ai-guidance",
+    "area": "settings",
+    "title": "Choose app language and explain cross-language AI limits",
+    "user_visible_behavior": "Settings offers English and Español independently of device language, English by default. Ask and Transform display persistent localized guidance that other-language input may reduce accuracy; every note stays eligible.",
+    "depends_on": [
+      "generation-model-qualification"
+    ],
+    "status": "not_started",
+    "verification": [
+      "First launch defaults to English regardless of device locale; explicit English/Spanish choice persists across restart and updates all UI without modifying stored notes.",
+      "New Ask/summary requests consume the selected app language; running requests and existing drafts retain their snapshots. Complete independent summary lifecycle acceptance in summary-language-per-execution.",
+      "Ask and Transform show localized persistent guidance. No automatic language detection, excluded notes, per-note dialogs or dismiss checkbox; narrow/large-text accessibility remains usable."
+    ],
+    "evidence": [],
+    "notes": "Owner approved2026-11-20. Implement after qualification, before original language/grounding revalidation and final acceptance. No model selector or device-language option. Spec pending planner."
   },
   {
     "id": "mvp-offline-acceptance",
@@ -744,12 +766,13 @@
       "summary-source-sections",
       "summary-language-per-execution",
       "ask-ai-grounded-answer",
-      "generation-model-qualification"
+      "generation-model-qualification",
+      "app-language-and-ai-guidance"
     ],
     "status": "not_started",
     "verification": [
       "A manual acceptance run passes on a compatible physical phone in airplane mode; evidence identifies the device, Android version, tested app revision, and pinned model versions.",
-      "The small agreed Spanish/English set passes expected-fact/source review for single, related/unrelated multi-note, and long-input summaries plus grounded and insufficient-context Ask AI cases; new executions and Retry honor language changes.",
+      "The agreed same-language EN and ES sets pass fact/source review for single, related/unrelated and long summaries plus grounded/contextual-refusal Ask. Verify English default, persisted Settings override independent of device locale, new execution/Retry language snapshots and visible Ask/Transform cross-language guidance.",
       "The retained flows demonstrate responsive UI, usable cancellation, no crashes/OOM/ANR, accessibility, and the previously planned recovery; observed timings are informative, without former numeric acceptance gates."
     ],
     "evidence": [],

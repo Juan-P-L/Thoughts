@@ -216,3 +216,7 @@ The audited guard covers native Internet calls and inherited socket descriptors,
 ## Recovery boundary (2026-11-19)
 
 `index-rebuild-and-resilience` adds finite startup/import/install recovery and durable explicit rebuild intent. Installed pack auditing hashes locally without network; derived-row/version damage can be rebuilt from notes. ENOSPC can also prevent recording failure/checkpoint updates, so no successful write is promised until storage is available. Structural corruption of the primary ObjectBox store (which contains notes), arbitrary physical HNSW damage, and hardware failure require separate recovery/backup handling. Model output quality is unchanged and still requires qualification.
+
+## Qualification follow-up under clarified language scope (2026-11-20)
+
+Owner selected Gemma4 E2B and clarified same-language EN/ES acceptance. Prior seven-easels English-to-Spanish failure remains valid translation-limit evidence, but does not decide the unexecuted Spanish-note-to-Spanish-summary case. Qualification remains blocked pending a new declared same-language set and verified production integration; no quality acceptance is inferred. Cross-language retrieval/translation and mixed selections are best effort with visible guidance. Current app still lacks explicit device-independent language Settings. UI setting/guidance, per-execution snapshots, real outputs, cancel/recovery and final phone acceptance remain pending; no new model search is required.
