@@ -37,11 +37,23 @@
 
 ## Session Log
 
+### Session 063
+
+- Date:2026-11-20. Owner answered Todo ok to the prepared emulator5554 TalkBack checklist. Human-reported pass, not agent listening; no manual error-injection claim. Independent validator ACCEPT closes the pending evidence gap; record docs/validations/accessibility-and-design-pass.md.
+- Source unchanged421 app/src SHA25659e0e33c1963a7c0744dbb42338379170d112509a5cfc160f0f995becc005aa9; prior482 JVM/72 screenshots/8 device tests and lint evidence remain valid. No repeated gates or device changes.
+- Parent persisted accepted and committed8b512b1 feat: complete accessibility-and-design-pass; published PR #49 with owner authorization. No merge by agent. Next: generation-model-qualification, planner first; model semantic/language and final physical acceptance remain pending.
+- Log correction: this entry and Session061 were omitted by newline-sensitive insertion; restored from existing validation records and delivery commits without changing earlier session evidence.
+
 ### Session 062
 
 - Date2026-11-20. Implement accessibility-and-design-pass: persistent populated editor/tag labels, contextual delete,48dp scrollable formatting, keyboard-safe editor scrolling, full-width Ask composer and measured dark contrast correction. Debug-only in-memory7screen review activity; no model/storage/network work.
 - Automatic evidence:482JVM0fail1skip,72screenshots0fail,lint0errors20warnings,8device0fail including default ATF/root audits and actual landscape2xIME. Raw HostTemp/thoughts-accessibility-final4.log and final3.log; scope/repaired initial failures in spec.
 - Final421app/src SHA25659e0e33c1963a7c0744dbb42338379170d112509a5cfc160f0f995becc005aa9. Manual TalkBack listening pending; in_progress, not passing. Installed/opened fixture on5554; phone untouched, no stored notes cleared/global settings changed. Parent coordinating human review, independent validator next. No commits/push by implementer; semantic/final physical gates remain pending.
+
+### Session 061
+
+- Date:2026-11-19. Independent validator ACCEPT for index-rebuild-and-resilience after restart-safe version repair. Record: docs/validations/index-rebuild-and-resilience.md. Final403 app/src SHA256ea7f81afc8db775347672ad55b5f17014a42cbbcf7081f4f6a2186d1d9003d3e; fresh30 focused tests pass, earlier478 JVM/lint/two-process device evidence inspected within documented scope.
+- Parent persisted accepted and committed280b905 feat: complete index-rebuild-and-resilience; published PR #47 with owner authorization. No merge by agent. Next feature: accessibility-and-design-pass, planner first.
 
 ### Session 060
 
