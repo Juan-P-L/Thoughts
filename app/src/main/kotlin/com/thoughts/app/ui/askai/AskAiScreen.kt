@@ -121,10 +121,10 @@ fun AskAiScreen(
           }
         }
       }
-      Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(value = session.composer, onValueChange = onQuestionChange,
-          modifier = Modifier.weight(1f).testTag("ask_input"), maxLines = 3,
+          modifier = Modifier.fillMaxWidth().testTag("ask_input"), maxLines = 3,
           enabled = !session.isRunning, label = { Text(stringResource(R.string.ask_ai_question_label)) })
         FilledTonalButton(onClick = onSubmit,
           enabled = state.askGate.actionEnabled && !session.isRunning && session.composer.isNotBlank(),
