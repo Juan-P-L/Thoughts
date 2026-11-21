@@ -21,3 +21,7 @@ https://storage.googleapis.com/mediapipe-models/text_embedder/embedding_gemma/in
 The task contains the same unmodified TFLite weights listed above plus the required
 SentencePiece tokenizer. The earlier raw TFLite release remains historical; the app
 now pins the complete official task bundle. Gemma Terms of Use continue to apply.
+
+Current generation pack (same-language qualification, 2026-11-20): Gemma 4 E2B IT, unmodified official LiteRT-LM artifact.
+Source: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/2e12bfd869b2962984f97a1f2a26807316d534cc
+The official artifact/base model card declares Apache License 2.0; see APACHE-2.0.txt. Historical Gemma3 terms above remain with that historical release; EmbeddingGemma continues under Gemma Terms of Use.

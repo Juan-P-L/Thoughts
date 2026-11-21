@@ -1,5 +1,8 @@
 package com.thoughts.app.ai.summarization
 
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
 import com.thoughts.app.ai.prompting.SummaryPrompt
 import com.thoughts.app.domain.ai.SummaryEvent
 import com.thoughts.app.domain.ai.SummaryFailure
@@ -186,7 +189,7 @@ class LlmSummaryGeneratorTest {
   @Test
   fun aggregateOutputDoesNotTruncateLaterSources() = runTest {
     engine.respond = { request, _ ->
-      listOf("Result " + request.prompt.substringAfter("Note: ").substringBefore('\n') +
+      listOf("Result " + request.prompt.substringAfter("\"title\":\"").substringBefore('"') +
         " " + "x".repeat(1_000))
     }
     val sources = (1L..10L).map { SummarySource(it, "Source " + it, "Fact " + it) }

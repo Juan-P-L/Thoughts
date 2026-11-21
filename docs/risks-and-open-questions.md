@@ -217,6 +217,18 @@ The audited guard covers native Internet calls and inherited socket descriptors,
 
 `index-rebuild-and-resilience` adds finite startup/import/install recovery and durable explicit rebuild intent. Installed pack auditing hashes locally without network; derived-row/version damage can be rebuilt from notes. ENOSPC can also prevent recording failure/checkpoint updates, so no successful write is promised until storage is available. Structural corruption of the primary ObjectBox store (which contains notes), arbitrary physical HNSW damage, and hardware failure require separate recovery/backup handling. Model output quality is unchanged and still requires qualification.
 
+## Bounded generation qualification branch findings
+
+No candidate was selected; productionpins/runtime remain unchanged. Working-branch summary-v3 separates JSON data/instructions and measures escaped input budgets before word-boundary-safe mapping. Retry captures rendered UI language at execution. These mechanical repairs are self-verified only; failed model semantics and original feature acceptance remain unresolved. Detailed bounded matrix: docs/artifacts/generation-model-qualification/evaluation.md.
+
 ## Qualification follow-up under clarified language scope (2026-11-20)
 
 Owner selected Gemma4 E2B and clarified same-language EN/ES acceptance. Prior seven-easels English-to-Spanish failure remains valid translation-limit evidence, but does not decide the unexecuted Spanish-note-to-Spanish-summary case. Qualification remains blocked pending a new declared same-language set and verified production integration; no quality acceptance is inferred. Cross-language retrieval/translation and mixed selections are best effort with visible guidance. Current app still lacks explicit device-independent language Settings. UI setting/guidance, per-execution snapshots, real outputs, cancel/recovery and final phone acceptance remain pending; no new model search is required.
+
+## Current integrated generation configuration (2026-11-21)
+
+Gemma4 E2B IT standard artifact is integrated in the feature branch with immutable official source, exact2,588,147,712bytes/SHA256181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c and Apache License2.0. EmbeddingGemma183,816,181bytes and its Gemma Terms acceptance remain unchanged. Runtime staysLiteRT-LM0.19.1CPU; generation uses deterministictemperature0 and source-isolatedsummary-v3 JSON/budget/word-boundary handling. Prior no-selection/size/hosting claims above describe historical stages and are superseded for current integration.
+
+The new frozen same-language-v1 physical candidate and actualproduction-Hilt outputs pass individually reviewedEN/ES facts, contextual refusal and S1-S4source isolation. Old cross-language failures are retained as best-effort limitations; no translation or mixed-language guarantee is inferred. Final independent acceptance, downstream explicit Settings language/guidance, original language/grounding revalidation and final physical MVP gate remain separate.
+
+Combined installed bytes2,771,963,893 (~2.77GB decimal). The6GBfree advisory covers normal partial-to-final rename plus worst-case simultaneous LLMpartial/tmp copy, embedding and64MiBmargin (~5.43GB). Runtime storage preflight remains remainingbytes+64MiB, not a new mandatory6GBthreshold. Existing old-model metadata safely fails pin matching; startup verification/setup can adopt a matching newfinal file by size/hash or expose re-download, without deleting personal notes or the historical model file.

@@ -89,7 +89,8 @@
     <string name="ai_setup_blocker_index">Necesita notas indexadas</string>
     <string name="ai_setup_blocker_redownload">Necesita volver a descargarse</string>
     <string name="ai_setup_total_size">Aproximadamente %1$s de descarga</string>
-    <string name="ai_setup_storage_hint">Mantén unos 1,5 GB libres durante la descarga y la comprobación.</string>
+    <string name="ai_setup_license_scope">Gemma 4 E2B usa la licencia Apache 2.0. Los términos de Gemma siguientes se aplican a EmbeddingGemma.</string>
+    <string name="ai_setup_storage_hint">Mantén unos 6 GB libres durante la descarga y la comprobación.</string>
     <string name="ai_setup_model_language">Modelo de lenguaje</string>
     <string name="ai_setup_model_embedding">Modelo de embeddings</string>
     <string name="ai_setup_model_not_downloaded">No descargado</string>

@@ -3,6 +3,7 @@ package com.thoughts.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thoughts.app.feature.transform.TransformPromptViewModel
 import com.thoughts.app.ui.transform.TransformPromptScreen
@@ -21,6 +22,7 @@ fun TransformPromptRoute(
   onOpenAiSetup: () -> Unit,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val language = LocalConfiguration.current.locales[0].language
 
   val leave: () -> Unit = {
     viewModel.onBack()
@@ -34,7 +36,7 @@ fun TransformPromptRoute(
     onDraftChange = viewModel::onDraftChange,
     onStop = viewModel::stop,
     onSave = viewModel::save,
-    onRetry = viewModel::retry,
+    onRetry = { viewModel.retry(language) },
     onDone = leave,
     onOpenSetup = onOpenAiSetup,
     onOpenNote = onOpenNote,

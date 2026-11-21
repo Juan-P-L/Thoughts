@@ -1,0 +1,8 @@
+{"id":"actual-ui-answer","language":"es","output":"El viernes."}
+{"id":"actual-source-open","language":"es","output":"noteId=3;body=La revisión del lanzamiento es el viernes y necesita dos demostraciones."}
+{"id":"native-cancel-en","language":"en","output":"cancelled;conversationClosed;originalSourceRetained"}
+{"id":"retry-recovery-en-es","language":"es","output":"* La revisión del lanzamiento es el viernes.\n* Se necesitan dos demostraciones."}
+{"id":"completed-draft-retained-es","language":"es","output":"* La revisión del lanzamiento es el viernes.\n* Se necesitan dos demostraciones."}
+{"id":"native-cancel-es","language":"es","output":"cancelled;conversationClosed;originalSourceRetained"}
+{"id":"retry-recovery-es-en","language":"en","output":"* Launch review is on Friday.\n* Needs two demos."}
+{"id":"completed-draft-retained-en","language":"en","output":"* Launch review is on Friday.\n* Needs two demos."}

@@ -51,7 +51,7 @@ This MVP revision was agreed on 2026-11-12. The working tree was clean before th
 The MVP proves this loop on a compatible physical device:
 
 1. First launch works in Notes-Only Mode. The user can create notes immediately and may skip AI setup.
-2. The user downloads the language model pack and the embedding model pack once (target total: about 0.7-0.9 GB installed, with about 1.5 GB free recommended during download and verification), with progress, storage checks, checksum verification, and retry. After that, AI actions work in airplane mode.
+2. The user downloads the language model pack and the embedding model pack once (verified total: about 2.77 GB decimal installed, with about 6 GB free recommended during download and verification, including temporary-copy fallback), with progress, storage checks, checksum verification, and retry. After that, AI actions work in airplane mode.
 3. The user writes a Markdown note, adds tags, and finds it through search and tag filters. Saving triggers background chunking, embedding, and indexing.
 4. In Transform, the user selects one or more notes and runs Summarize, the only available action. The editable result has one section per source for a multi-note selection. Unrelated notes are valid input: preserve their independent facts without inventing relationships. Long-input processing must retain this separation. The draft can be saved as a Generated Note or discarded.
 5. The user asks a question across the whole library. The app retrieves chunks with hybrid search, streams a grounded answer, and exposes sources on demand. The answer can be saved as a note.

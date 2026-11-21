@@ -254,7 +254,7 @@ class TransformPromptViewModelTest {
     val job = ai.createdJobs.single()
     assertEquals(listOf(1L, 2L), job.sourceNoteIds)
     assertEquals("summarize", job.presetId)
-    assertEquals("summary-v2", job.promptTemplateVersion)
+    assertEquals("summary-v3", job.promptTemplateVersion)
     assertEquals("gemma3-1b-it-int4", job.llmModelVersion)
     assertEquals(AiJobState.GENERATING, job.state)
   }
@@ -312,5 +312,29 @@ class TransformPromptViewModelTest {
     viewModel.save()
     advanceUntilIdle()
     assertTrue(generatedNotes.drafts.isEmpty())
+  }
+  @Test
+  fun retrySnapshotsCurrentLanguageAndDoesNotRewriteExistingDraftOrRunningRequest() = runTest {
+    seed(note(1, "Alpha", "Alpha body"))
+    val vm=viewModel(sourceNoteIds=listOf(1L))
+    advanceUntilIdle()
+    assertEquals("en",generator.requests.single().language)
+    // Locale change alone has no mutation path into the active request/draft.
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals("en",generator.requests.single().language)
+    vm.stop()
+    advanceUntilIdle()
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals(listOf("en","es"),generator.requests.map { it.language })
+    vm.retry("en") // In-flight retry is ignored; selected language cannot mutate it.
+    advanceUntilIdle()
+    assertEquals(listOf("en","es"),generator.requests.map { it.language })
+    vm.stop()
+    advanceUntilIdle()
+    vm.retry("en")
+    advanceUntilIdle()
+    assertEquals(listOf("en","es","en"),generator.requests.map { it.language })
   }
 }
