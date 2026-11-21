@@ -7,9 +7,9 @@
 - Post-change verification path: focused feature checks such as `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with a device; `./init.sh` is the startup baseline (`gradlew --version` + `assembleDebug`) and is not repeated when those checks already compile the changed variant.
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted features: `generation-model-qualification` (independent ACCEPT, `2026-11-21`; same-language-v1 contract), `offline-and-no-network-guard` (independent ACCEPT, `2026-11-19`), `ai-settings-and-diagnostics` (independent ACCEPT after repair, `2026-11-17`), `ask-ai-answer-pipeline` (engineering-only independent ACCEPT, `2026-11-17`), `ask-ai-chat-ui` (independent validation, `2026-11-16`), `lexical-scorer` (independent validation, `2026-11-16`), `hnsw-semantic-retrieval` (independent validation, `2026-11-15`), `embedding-pipeline` (independent Codex validation, `2026-11-15`), `summary-source-sections` (independent validation, `2026-11-13`), `summarize-only-transform` (independent validation, `2026-11-12`), `summarize-selection` (independent validation, `2026-11-10`), `ai-readiness-states` (independent validation, `2026-11-10`), `model-pack-download` (original slice and real-artifact extension independently validated, `2026-11-09`), `transform-note-selection` (independent validation, `2026-11-09`), `note-chunking-and-index-state` (independent validation, `2026-11-09`), `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current checkout: feature/generation-model-qualification on9b9a37e, issue50; integrated Gemma4 same-language-v1 independently ACCEPTED with preserved historical evidence.
-- Current next step: app-language-and-ai-guidance, planner first; then original grounded-answer/summary-language revalidation and final physical MVP acceptance. Qualification is no longer the active blocker.
-- Current blocker: no qualification blocker. Delivery/push/PR authorization is pending; original grounding/language/final gates remain unresolved and must not be inferred from this acceptance.
+- Current checkout: feature/generation-model-qualification, branch head `473dba7` (feature commit) on base `9b9a37e`, issue50; integrated Gemma4 same-language-v1 independently ACCEPTED with preserved historical evidence, committed, pushed and published as PR #51 against `main` (open, not merged).
+- Current next step: app-language-and-ai-guidance, planner first; then original grounded-answer/summary-language revalidation and final physical MVP acceptance. Qualification is no longer the active blocker. Merging PR #51 still needs explicit owner authorization.
+- Current blocker: no qualification blocker; no delivery blocker. PR #51 is open and mergeable with no CI checks configured. Original grounding/language/final gates remain unresolved and must not be inferred from this acceptance.
 - Last self-verified at:2026-11-21; independent validator ACCEPT for generation-model-qualification on426app/src SHA2562c55a2133e5b74e55c545dadf824e925dc49629cc44c6dcb8892a18545d575bf;486JVM/72screens/24same-language production cases and focused operational native/UI proof; final lint rerun0errors22warnings. Session066 records the review.
 - Previous accepted-feature verification header (historical): `2026-11-13`, base `64c32e8` plus `summary-source-sections` working tree, canonical `app/src` SHA256 `b2682ef7e3f82805e6838f63e46062fc8692938c8ce1c457d13f5283020311d2` (291files); exact algorithm and evidence in its spec. Prior independent acceptance remains historical evidence.
 
@@ -36,6 +36,13 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 067
+
+- Date:2026-11-21. Owner authorized commit, push and PR for the ACCEPTED generation-model-qualification work. Created feature commit `473dba7` `feat: complete generation-model-qualification` (59 files, +2054/-64) staged from the worktree; `gradle/gradle-daemon-jvm.properties` deliberately left untracked and uncommitted.
+- Pushed `feature/generation-model-qualification` to origin with upstream tracking and opened PR #51 "feat: qualify Gemma 4 E2B IT for bilingual on-device generation" against `main`, body containing the `Closes #50` reference and the validation evidence summary. PR state OPEN, mergeable, no CI checks configured.
+- No source, evidence or acceptance record changed by the delivery step; the validator ACCEPT from Session 066 stands. No merge was performed; merging remains an explicit owner decision. Grounding/language and final physical MVP gates are still separate.
+- Next: `app-language-and-ai-guidance` planner, unless the owner prefers to merge PR #51 first.
 
 ### Session 066
 
