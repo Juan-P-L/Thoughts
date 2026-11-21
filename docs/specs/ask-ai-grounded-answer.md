@@ -300,3 +300,7 @@ waived. The original feature remains `blocked`, now depending on accepted pipeli
 facts, source support, absent-fact refusal and output language after qualification. The earlier
 prohibition on successor work is superseded only for independently scoped engineering features;
 it does not authorize semantic acceptance or overwrite the independent BLOCK record.
+
+## Pending revalidation clarification (2026-11-20)
+
+Historical blocked evidence and accepted engineering slices above remain unchanged. Future semantic revalidation uses owner-selected Gemma4 E2B after generation-model-qualification and app-language-and-ai-guidance are accepted. Required EN/ES cases align source notes, question and output language; all notes remain retrievable, with visible cross-language limitations. Do not certify translation/cross-language retrieval or waive contextual refusal/source accuracy. Requests use the explicit app-language setting; this clarification does not accept the feature.

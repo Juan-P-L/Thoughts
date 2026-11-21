@@ -104,7 +104,7 @@ class TransformPromptViewModel(
   }
 
   /** Re-runs the whole session after a stop or a failure. */
-  fun retry() {
+  fun retry(language: String = this.language) {
     if (!_uiState.value.canRetry) return
     streamJob?.cancel()
     flushJob?.cancel()
@@ -121,7 +121,7 @@ class TransformPromptViewModel(
         saveInProgress = false,
       )
     }
-    launchGeneration()
+    launchGeneration(language)
   }
 
   /**
@@ -199,14 +199,14 @@ class TransformPromptViewModel(
     }
   }
 
-  private fun launchGeneration() {
+  private fun launchGeneration(executionLanguage: String = language) {
     streamJob =
       viewModelScope.launch {
-        loadAndGenerate()
+        loadAndGenerate(executionLanguage)
       }
   }
 
-  private suspend fun loadAndGenerate() {
+  private suspend fun loadAndGenerate(executionLanguage: String) {
     val loaded =
       sourceNoteIds.mapNotNull { id -> noteRepository.get(id) }.filter { it.deletedAt == null }
     val kept = loaded.filter { it.bodyMarkdown.isNotBlank() }
@@ -254,7 +254,7 @@ class TransformPromptViewModel(
     jobCreatedAt = job.createdAt
 
     try {
-      generator.generate(SummaryRequest(sources = sourceSnapshot, language = language)).collect { event ->
+      generator.generate(SummaryRequest(sources = sourceSnapshot, language = executionLanguage)).collect { event ->
         handleEvent(event)
       }
     } catch (cancelled: CancellationException) {

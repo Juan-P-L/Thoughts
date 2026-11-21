@@ -27,7 +27,7 @@ The 2026-11-12 product scope in `docs/build-brief.md` keeps Summarize, hybrid As
 | Home search | Pure Kotlin title/body lexical matching | Local, synchronous search over active notes; all query terms must match and title matches rank above body-only matches. This is separate from BM25-lite AI retrieval. |
 | Preferences | DataStore | Onboarding, AI setup, theme, language override. |
 | Background work | WorkManager for embedding/reindex; in-process chunk stage | The chunk stage is cheap, model-free text processing and runs on an application coroutine scope so save-to-chunk behavior is deterministic and testable. Embedding model load, constraints, retries, and cancellation use WorkManager in `embedding-pipeline`. |
-| LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load `gemma3-1b-it-int4.litertlm` from an absolute device path. CPU default; GPU optional with CPU fallback. |
+| LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load the pinned `gemma-4-E2B-it.litertlm` (2,588,147,712 bytes) from an absolute device path on LiteRT-LM0.19.1 CPU; no backend matrix/fallback was added. |
 | Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.task` bundle (`embedding_gemma.task`, 183,816,181 bytes). Use `TextFormatContext` for retrieval query/document formatting. |
 | Micro-framework | Kotlin coroutines + Flow | Streaming tokens, cancellation, structured concurrency. |
 | Serialization | Kotlinx Serialization | Model pack manifest and export/import metadata. |
@@ -41,13 +41,14 @@ Suggested module shape for the MVP: a single `app` module with package boundarie
 
 ## On-Device Model Candidates
 
-The selected stack remains Gemma 3 1B IT INT4 QAT and EmbeddingGemma 300M with the existing verified pins. Validate Spanish/English quality on a compatible physical phone; no particular model of phone is required. The stack is about 0.7 GB of model files; about 1.5 GB free is recommended while downloading and verifying. Candidate alternatives below are background context, not a requirement to reopen model selection or benchmark every runtime for this MVP.
+The integrated generation stack uses the owner-selected standard Gemma4 E2B IT and unchanged EmbeddingGemma300M task. Required quality is same-language EN/ES on the compatible physical phone. Verified combined files total2,771,963,893bytes (~2.77GB decimal); about6GBfree is recommended for download/checksum/temporary-copy fallback. Candidate alternatives below are background context, not a requirement to reopen model selection or benchmark every runtime for this MVP.
 
 ### Language Model
 
 | Candidate | Approx. size | License | Role |
 | --- | --- | --- | --- |
-| Gemma 3 1B IT INT4 QAT `.litertlm` | 529 MB | Gemma license | Selected. CPU memory around 1.0 GB in the published benchmark; 2,048-token KV cache in the 529 MB build. |
+| Gemma 4 E2B IT standard `.litertlm` | 2,588,147,712 bytes | Apache License 2.0 | Current integrated owner-selected generation artifact; same-language-v1 physical evidence, CPU0.19.1. |
+| Gemma 3 1B IT INT4 QAT `.litertlm` | 529 MB | Gemma license | Historical original control, not the current pin. CPU memory around 1.0 GB in the published benchmark; 2,048-token KV cache in the 529 MB build. |
 | Qwen3-0.6B `.litertlm` | ~0.6 GB | Apache 2.0 | Fallback if Gemma quality or license is a problem. |
 | Gemma 4 E2B IT `.litertlm` | ~2.6 GB | Gemma license | Too large for the target device. |
 | Gemma 2 2B `.task` | ~1.5 GB or more | Gemma license | Not recommended: larger download and higher memory pressure on a 6 GB device. |
@@ -181,13 +182,17 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   handled as `FAILED`. External app storage is preferred; `filesDir/models` is the fallback when it
   is unavailable.
 - Production pins are a single compile-time `PinnedModelPacks.PRODUCTION` constant with one entry
-  per role: the LLM stays on the public `model-packs-v1` release,
-  `gemma3-1b-it-int4.litertlm` (`LITERTLM`, 584,417,280 bytes) and the embedding
+  per role: the LLM is the official Gemma 4 E2B IT artifact
+  `gemma-4-E2B-it.litertlm` (`LITERTLM`, 2,588,147,712 bytes, Apache 2.0) and the embedding
   `embedding_gemma.task` (`TASK`, 183,816,181 bytes), each with its
-  lowercase SHA-256. The embedding task comes from the official MediaPipe versioned source (see correction below); the notice and terms
-  live in `model-packs/`. The release assets are immutable for these pins; changing one needs a new
-  release tag plus re-verification. Validation still rejects partial pins, non-HTTPS URLs,
-  non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file names. There is no
+  lowercase SHA-256. The LLM comes from the immutable Hugging Face revision
+  `2e12bfd869b2962984f97a1f2a26807316d534cc`; the embedding task comes from the official
+  MediaPipe versioned source (see correction below); the notice and licence texts
+  live in `model-packs/`. No pack is mirrored in a project release: the official sources are
+  public, ungated and immutable per revision/version. Changing a pin is an explicit artifact action that
+  needs a new immutable revision or versioned path plus re-verification. Validation still rejects
+  partial pins, non-HTTPS URLs, non-lowercase-64-hex digests, non-positive sizes, blank versions, and
+  unsafe file names. There is no
   remote manifest fetch or update check.
 - Retry policy: three attempts with 1 s initial backoff, 2x multiplier, 8 s cap. `408`, `429`, `5xx`,
   IO/timeouts, and clean truncated bodies are retryable and resume from the partial; other `4xx`
@@ -329,13 +334,20 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - No backend, no accounts, no sync, no analytics, and no cloud AI.
 - The only network operation is the one-time model pack download. The MVP installs one pinned model version and does not check for updates; model updates are a later feature. Downloads use HTTPS with pinned manifest URLs and SHA-256 verification.
-- Model hosting: settled as the public GitHub Release `model-packs-v1` in
-  `Juan-P-L/Thoughts-model-packs`, with a compile-time pinned manifest (one entry per role: HTTPS URL,
-  exact size, SHA-256, runtime, format, version, license). The LLM stays on that release; embedding uses the official versioned MediaPipe task bundle. Both pins are verified against the hosted
-  bytes. Treat the tag as immutable: a changed artifact requires a new release tag and updated pins.
-  There is no remote manifest fetch and no model update check. Developer sideloading still requires
-  `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for this project;
-  `model-packs/NOTICE.txt` carries the required notice and `model-packs/GEMMA_TERMS.md` the terms.
+- Model hosting: no pack is hosted by this project. The compile-time pinned manifest (one entry per
+  role: HTTPS URL, exact size, SHA-256, runtime, format, version, license) points at official sources:
+  the LLM at the public, ungated Hugging Face revision
+  `2e12bfd869b2962984f97a1f2a26807316d534cc` for `litert-community/gemma-4-E2B-it-litert-lm`, and the
+  embedding at the official versioned MediaPipe task bundle. Both pins are verified against the bytes
+  served by those URLs. The historical GitHub Release `model-packs-v1` in
+  `Juan-P-L/Thoughts-model-packs` stays immutable as history (it carries the retired Gemma3 LLM and an
+  earlier embedding artifact) and is no longer referenced by the app. Treating a revision or version
+  as immutable remains the rule: a changed artifact requires a new immutable revision/version and
+  updated pins. There is no remote manifest fetch and no model update check. Developer sideloading still requires
+  `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for EmbeddingGemma;
+  the Gemma 4 E2B artifact declares Apache License 2.0. `model-packs/NOTICE.txt` carries the required
+  notices, `model-packs/APACHE-2.0.txt` the Apache 2.0 text, and `model-packs/GEMMA_TERMS.md` the
+  Gemma terms.
   Any visibility, distribution-channel, or commercial-use change needs a fresh license review.
 - No cleartext traffic. The `INTERNET` permission is used only for model downloads. The
   network-capable MediaPipe telemetry backend `transport-backend-cct` is excluded; only the
@@ -395,8 +407,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   the variable set it downloads both production packs into a temporary directory through the
   production `HttpUrlConnectionModelPackHttpClient`, `FileModelPackFileStore`, and
   `ModelPackDownloader`, asserts monotonic progress ending at the pinned size, exact byte size,
-  lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 764 MB, needs roughly
-  1 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
+  lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 2.77 GB, needs roughly
+  3 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
 - ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. `hnsw-semantic-retrieval` adds `HnswEmbeddingQueryTest`, which compares the real HNSW query with brute-force cosine over the vectors read back from the same temporary store; exhaustive recall/latency benchmarks remain deferred.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
@@ -460,8 +472,10 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
   `CHUNKER_VERSION` and rebuilding the index.
 - Prompt templates and output caps, tuned for Spanish and English.
-- Model hosting: the LLM uses public `model-packs-v1`, while embedding uses the official versioned MediaPipe task, with fully verified pins (see
-  Integrations). Changing a pin is a release action: publish a new tag, re-download, and re-hash.
+- Model hosting: no project-hosted pack. The LLM downloads from the official Hugging Face immutable
+  revision and the embedding from the official versioned MediaPipe task, both with fully verified pins (see
+  Integrations). Changing a pin is an explicit artifact action: pick a new immutable revision/version,
+  re-download, and re-hash. The retired `model-packs-v1` GitHub release stays immutable as history.
 - Single-module package boundaries and pinned Hilt/build versions are established in `ARCHITECTURE.md`; they are not open discovery decisions.
 - Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
   delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a
@@ -588,6 +602,10 @@ The audited guard covers native Internet calls and inherited socket descriptors,
 
 Index startup/import/install recovery is finite and local. It verifies installed pack size/checksum, audits derived chunk/vector coverage and pinned versions, and repairs current note snapshots using existing serialized stages. Explicit rebuild intent is durable across process death and cleared by explicit cancellation or successful completion. Storage failures, including failure-marker writes, are contained; recovery succeeds after space becomes available. An unreadable primary database, arbitrary native index-file corruption, and hardware failures remain outside derived-row repair. Real-model factual/language qualification remains a separate unresolved gate.
 
+## Bounded generation qualification branch findings
+
+No candidate was selected; productionpins/runtime remain unchanged. Working-branch summary-v3 separates JSON data/instructions and measures escaped input budgets before word-boundary-safe mapping. Retry captures rendered UI language at execution. These mechanical repairs are self-verified only; failed model semantics and original feature acceptance remain unresolved. Detailed bounded matrix: docs/artifacts/generation-model-qualification/evaluation.md.
+
 ## Pending same-language qualification and explicit language setting (2026-11-20)
 
 Owner-approved clarification,2026-11-20; requirements pending implementation, not acceptance:
@@ -598,3 +616,11 @@ Owner-approved clarification,2026-11-20; requirements pending implementation, no
 - Gemma4 E2B is the owner-selected production integration target, not yet an accepted/integrated model. Retain Gemma3/Qwen/Gemma4 prior failures and raw outputs as historical evidence, especially cross-language failures. No further model comparison is planned. The current compiled Gemma3 pin remains until verified Gemma4 integration passes.
 - Revalidate Spanish-to-Spanish and English-to-English summaries/Ask with semantically equivalent facts, source coverage, absent-entity/count questions and long/related/unrelated inputs. Declare localized fixture text and expected facts before running; do not overwrite earlier fixtures or certify the new cases from old outputs.
 Gemma4 standard artifact evidence is recorded in docs/artifacts/generation-model-qualification/. Its measured model footprint supersedes original Gemma3 size estimates only after integration; update setup storage/download/license copy from verified bytes, not the old0.7GB assumption. Existing embedding/index stack stays unchanged.
+
+## Current integrated generation configuration (2026-11-21)
+
+Gemma4 E2B IT standard artifact is integrated in the feature branch with immutable official source, exact2,588,147,712bytes/SHA256181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c and Apache License2.0. EmbeddingGemma183,816,181bytes and its Gemma Terms acceptance remain unchanged. Runtime staysLiteRT-LM0.19.1CPU; generation uses deterministictemperature0 and source-isolatedsummary-v3 JSON/budget/word-boundary handling. Prior no-selection/size/hosting claims above describe historical stages and are superseded for current integration.
+
+The new frozen same-language-v1 physical candidate and actualproduction-Hilt outputs pass individually reviewedEN/ES facts, contextual refusal and S1-S4source isolation. Old cross-language failures are retained as best-effort limitations; no translation or mixed-language guarantee is inferred. Final independent acceptance, downstream explicit Settings language/guidance, original language/grounding revalidation and final physical MVP gate remain separate.
+
+Combined installed bytes2,771,963,893 (~2.77GB decimal). The6GBfree advisory covers normal partial-to-final rename plus worst-case simultaneous LLMpartial/tmp copy, embedding and64MiBmargin (~5.43GB). Runtime storage preflight remains remainingbytes+64MiB, not a new mandatory6GBthreshold. Existing old-model metadata safely fails pin matching; startup verification/setup can adopt a matching newfinal file by size/hash or expose re-download, without deleting personal notes or the historical model file.

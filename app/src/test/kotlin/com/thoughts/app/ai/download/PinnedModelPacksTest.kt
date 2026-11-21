@@ -35,12 +35,12 @@ class PinnedModelPacksTest {
       assertNull("${entry.role} must be valid", entry.validationError())
       assertFalse("${entry.role} must not ship a blank pin", entry.hasBlankPin())
       assertTrue("${entry.role} must be fully configured", entry.isConfigured())
-      assertTrue(entry.sourceUrl.startsWith(if (entry.role == ModelPackRole.LLM) PRODUCTION_URL_PREFIX else OFFICIAL_EMBEDDING_URL_PREFIX))
+      assertTrue(entry.sourceUrl.startsWith(if (entry.role == ModelPackRole.LLM) GEMMA4_URL_PREFIX else OFFICIAL_EMBEDDING_URL_PREFIX))
       assertTrue(entry.sourceUrl.startsWith("https://"))
       assertTrue(isSafeModelPackFileName(entry.fileName))
       assertTrue(SHA256_PATTERN.matches(entry.sha256))
       assertTrue("${entry.role} size must be positive", entry.sizeBytes > 0)
-      assertEquals("Gemma Terms of Use", entry.license)
+      assertEquals(if(entry.role==ModelPackRole.LLM) "Apache License 2.0" else "Gemma Terms of Use", entry.license)
     }
   }
 
@@ -49,14 +49,14 @@ class PinnedModelPacksTest {
     val llm = productionEntry(ModelPackRole.LLM)
     assertEquals(ModelPackRuntime.LITERT_LM, llm.runtime)
     assertEquals(ModelPackFormat.LITERTLM, llm.format)
-    assertEquals("gemma-3-1b-it-int4-qat", llm.version)
-    assertEquals("gemma3-1b-it-int4.litertlm", llm.fileName)
-    assertEquals(584_417_280L, llm.sizeBytes)
+    assertEquals("gemma-4-e2b-it", llm.version)
+    assertEquals("gemma-4-E2B-it.litertlm", llm.fileName)
+    assertEquals(2_588_147_712L, llm.sizeBytes)
     assertEquals(
-      "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be",
+      "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
       llm.sha256,
     )
-    assertEquals(PRODUCTION_URL_PREFIX + "gemma3-1b-it-int4.litertlm", llm.sourceUrl)
+    assertEquals(GEMMA4_URL_PREFIX + "gemma-4-E2B-it.litertlm", llm.sourceUrl)
 
     val embedding = productionEntry(ModelPackRole.EMBEDDING)
     assertEquals(ModelPackRuntime.MEDIAPIPE_TEXT, embedding.runtime)
@@ -172,7 +172,16 @@ class PinnedModelPacksTest {
     sizeBytes = 10,
   )
 
+  @Test fun currentLlmRejectsInstalledHistoricalGemma3Metadata() {
+    val current=productionEntry(ModelPackRole.LLM)
+    val historical=current.copy(version="gemma-3-1b-it-int4-qat",fileName="gemma3-1b-it-int4.litertlm",sizeBytes=584_417_280L,
+      sha256="1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be",
+      sourceUrl=PRODUCTION_URL_PREFIX+"gemma3-1b-it-int4.litertlm",license="Gemma Terms of Use")
+    assertFalse(current.matchesInstalled(historical.toModelPack(ModelPackState.INSTALLED)))
+  }
+
   private companion object {
+    const val GEMMA4_URL_PREFIX = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/2e12bfd869b2962984f97a1f2a26807316d534cc/"
     const val PRODUCTION_URL_PREFIX =
       "https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/"
 

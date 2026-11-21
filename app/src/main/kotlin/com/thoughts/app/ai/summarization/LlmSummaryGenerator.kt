@@ -87,7 +87,7 @@ constructor(
           } else {
             val bodyBudget = SummaryPrompt.mapBodyBudget(note.title, request.language)
             check(bodyBudget > 0) { "No source input budget remains" }
-            val segments = SummaryPrompt.segmentBody(note.bodyMarkdown, bodyBudget)
+            val segments = SummaryPrompt.mapSegments(note, request.language)
             var partials = buildList {
               for ((index, segment) in segments.withIndex()) {
                 currentCoroutineContext().ensureActive()
@@ -173,6 +173,7 @@ constructor(
       systemInstruction = SummaryPrompt.systemInstruction(summary.language),
       prompt = prompt,
       maxOutputTokens = outputTokens,
+      temperature = 0.0,
     )
   }
 

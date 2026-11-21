@@ -92,8 +92,9 @@ constructor(
         } finally {
           // Cancelling the collector must stop the native process before the conversation closes.
           withContext(NonCancellable + dispatcher) {
+            NativeLlmTestObserver.record("cancelProcess", configuration)
             runCatching { conversation.cancelProcess() }
-            runCatching { conversation.close() }
+            runCatching { conversation.close(); NativeLlmTestObserver.record("conversationClosed", configuration) }
           }
         }
       }

@@ -20,7 +20,7 @@ Read optional docs only when relevant:
 
 - Kotlin and Jetpack Compose, Material 3, `minSdk 29`, single `:app` module (`com.thoughts.app`).
 - AGP `9.5.1`, Gradle `9.9.0`, built-in Kotlin `2.3.20`, Hilt `2.60.1` through KSP, ObjectBox `5.4.2`, Navigation 3.
-- LiteRT-LM with Gemma 3 1B IT INT4 QAT for generation.
+- LiteRT-LM 0.19.1 CPU with the pinned standard Gemma 4 E2B IT artifact for generation.
 - MediaPipe Text Embedder with EmbeddingGemma 300M for embeddings.
 - ObjectBox with HNSW for storage and vector search.
 - No backend, accounts, sync, or cloud AI.

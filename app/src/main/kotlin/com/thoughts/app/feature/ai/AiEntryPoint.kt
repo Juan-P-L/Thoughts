@@ -52,6 +52,9 @@ interface AiEntryPoint {
 
   fun askAnswerGenerator(): AskAnswerGenerator
 
+  /** Actual production adapter for scoped real-pipeline instrumentation. */
+  fun llmEngine(): com.thoughts.app.domain.inference.LlmEngine
+
   /** The embedding stage, used by instrumented tests to drive a pass without the editor. */
   fun textEmbedder(): TextEmbedder
 

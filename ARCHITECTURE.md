@@ -173,7 +173,7 @@ directly.
   `INSTALLED` LLM row that matches `PinnedModelPack.matchesInstalled`, the absolute file from
   `ModelPackFileStore.finalPath`, a matching file size, and `Engine.initialize()` returning; a failed
   initialization is never closed. Each generation creates a fresh conversation
-  (`SamplerConfig(topK = 10, topP = 0.95, temperature = 0.2)`) and closes it once in `NonCancellable`
+  (`SamplerConfig(topK = 10, topP = 0.95, temperature = 0.0)`) and closes it once in `NonCancellable`
   cleanup after `cancelProcess()`. Only `model_load_ms` and the model version are logged.
 - `ai/prompting/SummaryPrompt` owns the versioned templates and the conservative character-based
   budget: 2,048 context, 512 output reserve, 200 prompt reserve, 1,100 map input and 160 map output
@@ -304,20 +304,22 @@ directly.
   final), and the models directory is created lazily. The persisted `ModelPack` row keeps the pinned
   metadata and state only.
 - `PinnedModelPacks.PRODUCTION` is the single production manifest constant, one entry per role. The LLM
-  entry remains pinned to the public GitHub Release `model-packs-v1` in
-  `Juan-P-L/Thoughts-model-packs`: the LLM pack is `gemma3-1b-it-int4.litertlm` (`LITERTLM`,
-  584,417,280 bytes) and the embedding pack is `embedding_gemma.task`
-  (`TASK`, 183,816,181 bytes), each with its lowercase SHA-256. The release assets are immutable for
-  these pins; changing a pin requires a new release tag plus a fresh size/SHA-256 verification. Blank
+  entry pins official Gemma4 E2B revision `2e12bfd869b2962984f97a1f2a26807316d534cc` on Hugging Face:
+  `gemma-4-E2B-it.litertlm` (`LITERTLM`, 2,588,147,712 bytes, Apache2). Historical GitHub release
+  `model-packs-v1` remains immutable. The unchanged embedding pack is `embedding_gemma.task`
+  (`TASK`, 183,816,181 bytes), each with its lowercase SHA-256. Both sources are official and
+  immutable per revision/version; no pack is mirrored in a project release, and changing a pin requires
+  a new immutable revision or versioned path plus a fresh size/SHA-256 verification. Blank
   pins remain only a synthetic test shape. Validation is fail-closed and rejects partial pins,
   non-HTTPS URLs, non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file
   names. No remote manifest fetch, update check, or version negotiation exists.
 - `ModelPackFormat` keeps `LITERTLM` and `TASK` and adds `TFLITE`. Enums are persisted by name in a
   string column, so `TASK` rows stay readable and no schema change is needed.
-- `model-packs/NOTICE.txt` ships the verbatim Gemma notice and `model-packs/GEMMA_TERMS.md` the terms;
-  models and notices are not packaged in the APK. The app shows the same notice sentence as a
-  non-translatable string and requires local acceptance before the first download (see "AI Setup and
-  Readiness").
+- `model-packs/NOTICE.txt` ships the model notices, `model-packs/APACHE-2.0.txt` the Apache 2.0 text
+  used by Gemma 4 E2B, and `model-packs/GEMMA_TERMS.md` the Gemma terms that apply to EmbeddingGemma;
+  models and notices are not packaged in the APK. The app states the licence split and shows the same
+  notice sentence as a non-translatable string, and requires local acceptance before the first download
+  (see "AI Setup and Readiness").
 - The engine itself starts no session; `ModelSetupCoordinator` owns the caller, session lifetime,
   progress presentation, retry, and license gating. The shell resolves `AiEntryPoint` at startup, so
   the graph is constructed and the file-store provider may create the app-private `models/`
@@ -512,7 +514,8 @@ directly.
   SHA-256 vectors, atomic install, safe names), `PinnedModelPacksTest`, and the real-ObjectBox
   `ModelPackDownloadPersistenceTest`. The default suite opens no socket, loads no model, and needs no
   device. The environment-gated `RealModelPackDownloadTest` (`THOUGHTS_MODEL_REAL_DOWNLOAD=1`) is the
-  sole exception: it downloads the two hosted `model-packs-v1` artifacts to a temporary directory,
+  sole exception: it downloads the two pinned official artifacts (Gemma 4 E2B IT and the
+  EmbeddingGemma task, about 2.77 GB) to a temporary directory,
   asserts exact size/SHA-256/`INSTALLED` with monotonic progress, deletes the files, and is skipped
   (never downloading) without the variable.
 - AI readiness suite: `AiReadinessTest` covers the full capability matrix, blocker order, index
@@ -781,3 +784,14 @@ This repairs disposable derived rows and incompatible version markers, not an un
 The debug-only AccessibilityReviewActivity hosts deterministic, in-memory states of the seven retained MVP composables for human screen-reader review. It is explicitly launchable in debug, accepts no input data, and has no repository, model or download dependencies. It is absent from release. Its simulated actions do not certify persistence or model behavior.
 
 Instrumented accessibility checks use Compose's Accessibility Test Framework integration with default root checks and no broad suppression. Debug uses Guava31.1-android because ATF's buildOrThrow call is incompatible with the older Guava supplied by MediaPipe in the app classloader; release retains its dependency graph. Automated checks and constrained screenshot previews supplement the separate required manual TalkBack listening gate.
+## Bounded generation qualification branch findings
+
+No candidate was selected; productionpins/runtime remain unchanged. Working-branch summary-v3 separates JSON data/instructions and measures escaped input budgets before word-boundary-safe mapping. Retry captures rendered UI language at execution. These mechanical repairs are self-verified only; failed model semantics and original feature acceptance remain unresolved. Detailed bounded matrix: docs/artifacts/generation-model-qualification/evaluation.md.
+
+## Current integrated generation configuration (2026-11-21)
+
+Gemma4 E2B IT standard artifact is integrated in the feature branch with immutable official source, exact2,588,147,712bytes/SHA256181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c and Apache License2.0. EmbeddingGemma183,816,181bytes and its Gemma Terms acceptance remain unchanged. Runtime staysLiteRT-LM0.19.1CPU; generation uses deterministictemperature0 and source-isolatedsummary-v3 JSON/budget/word-boundary handling. Prior no-selection/size/hosting claims above describe historical stages and are superseded for current integration.
+
+The new frozen same-language-v1 physical candidate and actualproduction-Hilt outputs pass individually reviewedEN/ES facts, contextual refusal and S1-S4source isolation. Old cross-language failures are retained as best-effort limitations; no translation or mixed-language guarantee is inferred. Final independent acceptance, downstream explicit Settings language/guidance, original language/grounding revalidation and final physical MVP gate remain separate.
+
+Combined installed bytes2,771,963,893 (~2.77GB decimal). The6GBfree advisory covers normal partial-to-final rename plus worst-case simultaneous LLMpartial/tmp copy, embedding and64MiBmargin (~5.43GB). Runtime storage preflight remains remainingbytes+64MiB, not a new mandatory6GBthreshold. Existing old-model metadata safely fails pin matching; startup verification/setup can adopt a matching newfinal file by size/hash or expose re-download, without deleting personal notes or the historical model file.
