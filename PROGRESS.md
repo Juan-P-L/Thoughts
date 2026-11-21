@@ -43,6 +43,7 @@
 - Pushed `feature/generation-model-qualification` to origin with upstream tracking and opened PR #51 "feat: qualify Gemma 4 E2B IT for bilingual on-device generation" against `main`, body containing the `Closes #50` reference and the validation evidence summary. PR state OPEN, mergeable, no CI checks configured.
 - No source, evidence or acceptance record changed by the delivery step; the validator ACCEPT from Session 066 stands. No merge was performed; merging remains an explicit owner decision. Grounding/language and final physical MVP gates are still separate.
 - Next: `app-language-and-ai-guidance` planner, unless the owner prefers to merge PR #51 first.
+- Follow-up in the same session: owner noticed living docs still described the retired `model-packs-v1` LLM host and asked only for documentation fixes (orphan Gemma3 file deliberately left alone). Corrected `docs/domain-model.md` (pins/manifest rule, licence split, notice paragraph), `docs/technical-discovery.md` (pins, hosting bullet, hosting summary, opt-in test footprint 2.77 GB/~3 GB), `docs/risks-and-open-questions.md`, `ARCHITECTURE.md` (manifest immutability, notice/APACHE-2.0 split, opt-in test wording) and the `RealModelPackDownloadTest` KDoc. No production code, pin, licence, string or behaviour changed; host-side `Range: bytes=0-0` check confirmed the pinned Hugging Face URL returns `302`→CDN, `206`, total `2588147712`, and `X-Linked-ETag` equal to the pinned SHA-256.
 
 ### Session 066
 

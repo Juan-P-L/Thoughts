@@ -110,7 +110,7 @@ ObjectBox code generation still requires legacy kapt and disabled configuration 
 - `summarize-selection` is accepted and merged into reviewed local `main` through PR #22. It already supplies generation, editable draft, cancellation, and transactional save with source snapshots. The revised summary/language behavior is not yet implemented or accepted.
 - Storage, Markdown editing, tags/filtering, prefix Home search, backup v1, deterministic chunking/CAS, Transform selection, pinned model download, and capability-aware readiness are accepted. Detailed contracts and evidence remain in the domain/technical documents, architecture, specs, and validation records.
 - Stack choices are established: single `:app` module, Hilt, ObjectBox, Navigation 3, LiteRT-LM, MediaPipe, Java 21, and the pinned dependency versions. They are not unresolved discovery questions.
-- Model hosting and exact pins are settled in `model-packs-v1`; the required notice, terms, and explicit download acceptance are in place. No remote manifest or update check is introduced.
+- Model hosting and exact pins are settled: the app downloads Gemma 4 E2B IT from the official immutable Hugging Face revision and the EmbeddingGemma task from the official versioned MediaPipe path, so no pack is mirrored in a project release. The required notices, licence texts, and explicit download acceptance are in place. No remote manifest or update check is introduced.
 - The reduced scope, per-source summary format, per-execution language rule, unchanged recovery scope, device flexibility, and small functional/quality acceptance set were agreed in this discovery interview. No harness or feature status was changed.
 
 ## Verification and Research Still Needed

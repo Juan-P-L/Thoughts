@@ -307,17 +307,19 @@ directly.
   entry pins official Gemma4 E2B revision `2e12bfd869b2962984f97a1f2a26807316d534cc` on Hugging Face:
   `gemma-4-E2B-it.litertlm` (`LITERTLM`, 2,588,147,712 bytes, Apache2). Historical GitHub release
   `model-packs-v1` remains immutable. The unchanged embedding pack is `embedding_gemma.task`
-  (`TASK`, 183,816,181 bytes), each with its lowercase SHA-256. The release assets are immutable for
-  these pins; changing a pin requires a new release tag plus a fresh size/SHA-256 verification. Blank
+  (`TASK`, 183,816,181 bytes), each with its lowercase SHA-256. Both sources are official and
+  immutable per revision/version; no pack is mirrored in a project release, and changing a pin requires
+  a new immutable revision or versioned path plus a fresh size/SHA-256 verification. Blank
   pins remain only a synthetic test shape. Validation is fail-closed and rejects partial pins,
   non-HTTPS URLs, non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file
   names. No remote manifest fetch, update check, or version negotiation exists.
 - `ModelPackFormat` keeps `LITERTLM` and `TASK` and adds `TFLITE`. Enums are persisted by name in a
   string column, so `TASK` rows stay readable and no schema change is needed.
-- `model-packs/NOTICE.txt` ships the verbatim Gemma notice and `model-packs/GEMMA_TERMS.md` the terms;
-  models and notices are not packaged in the APK. The app shows the same notice sentence as a
-  non-translatable string and requires local acceptance before the first download (see "AI Setup and
-  Readiness").
+- `model-packs/NOTICE.txt` ships the model notices, `model-packs/APACHE-2.0.txt` the Apache 2.0 text
+  used by Gemma 4 E2B, and `model-packs/GEMMA_TERMS.md` the Gemma terms that apply to EmbeddingGemma;
+  models and notices are not packaged in the APK. The app states the licence split and shows the same
+  notice sentence as a non-translatable string, and requires local acceptance before the first download
+  (see "AI Setup and Readiness").
 - The engine itself starts no session; `ModelSetupCoordinator` owns the caller, session lifetime,
   progress presentation, retry, and license gating. The shell resolves `AiEntryPoint` at startup, so
   the graph is constructed and the file-store provider may create the app-private `models/`
@@ -512,7 +514,8 @@ directly.
   SHA-256 vectors, atomic install, safe names), `PinnedModelPacksTest`, and the real-ObjectBox
   `ModelPackDownloadPersistenceTest`. The default suite opens no socket, loads no model, and needs no
   device. The environment-gated `RealModelPackDownloadTest` (`THOUGHTS_MODEL_REAL_DOWNLOAD=1`) is the
-  sole exception: it downloads the two hosted `model-packs-v1` artifacts to a temporary directory,
+  sole exception: it downloads the two pinned official artifacts (Gemma 4 E2B IT and the
+  EmbeddingGemma task, about 2.77 GB) to a temporary directory,
   asserts exact size/SHA-256/`INSTALLED` with monotonic progress, deletes the files, and is skipped
   (never downloading) without the variable.
 - AI readiness suite: `AiReadinessTest` covers the full capability matrix, blocker order, index

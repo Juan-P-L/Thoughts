@@ -182,13 +182,17 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   handled as `FAILED`. External app storage is preferred; `filesDir/models` is the fallback when it
   is unavailable.
 - Production pins are a single compile-time `PinnedModelPacks.PRODUCTION` constant with one entry
-  per role: the LLM stays on the public `model-packs-v1` release,
-  `gemma3-1b-it-int4.litertlm` (`LITERTLM`, 584,417,280 bytes) and the embedding
+  per role: the LLM is the official Gemma 4 E2B IT artifact
+  `gemma-4-E2B-it.litertlm` (`LITERTLM`, 2,588,147,712 bytes, Apache 2.0) and the embedding
   `embedding_gemma.task` (`TASK`, 183,816,181 bytes), each with its
-  lowercase SHA-256. The embedding task comes from the official MediaPipe versioned source (see correction below); the notice and terms
-  live in `model-packs/`. The release assets are immutable for these pins; changing one needs a new
-  release tag plus re-verification. Validation still rejects partial pins, non-HTTPS URLs,
-  non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file names. There is no
+  lowercase SHA-256. The LLM comes from the immutable Hugging Face revision
+  `2e12bfd869b2962984f97a1f2a26807316d534cc`; the embedding task comes from the official
+  MediaPipe versioned source (see correction below); the notice and licence texts
+  live in `model-packs/`. No pack is mirrored in a project release: the official sources are
+  public, ungated and immutable per revision/version. Changing a pin is an explicit artifact action that
+  needs a new immutable revision or versioned path plus re-verification. Validation still rejects
+  partial pins, non-HTTPS URLs, non-lowercase-64-hex digests, non-positive sizes, blank versions, and
+  unsafe file names. There is no
   remote manifest fetch or update check.
 - Retry policy: three attempts with 1 s initial backoff, 2x multiplier, 8 s cap. `408`, `429`, `5xx`,
   IO/timeouts, and clean truncated bodies are retryable and resume from the partial; other `4xx`
@@ -330,13 +334,20 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - No backend, no accounts, no sync, no analytics, and no cloud AI.
 - The only network operation is the one-time model pack download. The MVP installs one pinned model version and does not check for updates; model updates are a later feature. Downloads use HTTPS with pinned manifest URLs and SHA-256 verification.
-- Model hosting: settled as the public GitHub Release `model-packs-v1` in
-  `Juan-P-L/Thoughts-model-packs`, with a compile-time pinned manifest (one entry per role: HTTPS URL,
-  exact size, SHA-256, runtime, format, version, license). The historical Gemma3 LLM release stays immutable; current generation uses the official Gemma4 immutable revision2e12bfd869b2962984f97a1f2a26807316d534cc; embedding uses the official versioned MediaPipe task bundle. Both pins are verified against the hosted
-  bytes. Treat the tag as immutable: a changed artifact requires a new release tag and updated pins.
-  There is no remote manifest fetch and no model update check. Developer sideloading still requires
-  `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for this project;
-  `model-packs/NOTICE.txt` carries the required notice and `model-packs/GEMMA_TERMS.md` the terms.
+- Model hosting: no pack is hosted by this project. The compile-time pinned manifest (one entry per
+  role: HTTPS URL, exact size, SHA-256, runtime, format, version, license) points at official sources:
+  the LLM at the public, ungated Hugging Face revision
+  `2e12bfd869b2962984f97a1f2a26807316d534cc` for `litert-community/gemma-4-E2B-it-litert-lm`, and the
+  embedding at the official versioned MediaPipe task bundle. Both pins are verified against the bytes
+  served by those URLs. The historical GitHub Release `model-packs-v1` in
+  `Juan-P-L/Thoughts-model-packs` stays immutable as history (it carries the retired Gemma3 LLM and an
+  earlier embedding artifact) and is no longer referenced by the app. Treating a revision or version
+  as immutable remains the rule: a changed artifact requires a new immutable revision/version and
+  updated pins. There is no remote manifest fetch and no model update check. Developer sideloading still requires
+  `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for EmbeddingGemma;
+  the Gemma 4 E2B artifact declares Apache License 2.0. `model-packs/NOTICE.txt` carries the required
+  notices, `model-packs/APACHE-2.0.txt` the Apache 2.0 text, and `model-packs/GEMMA_TERMS.md` the
+  Gemma terms.
   Any visibility, distribution-channel, or commercial-use change needs a fresh license review.
 - No cleartext traffic. The `INTERNET` permission is used only for model downloads. The
   network-capable MediaPipe telemetry backend `transport-backend-cct` is excluded; only the
@@ -396,8 +407,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   the variable set it downloads both production packs into a temporary directory through the
   production `HttpUrlConnectionModelPackHttpClient`, `FileModelPackFileStore`, and
   `ModelPackDownloader`, asserts monotonic progress ending at the pinned size, exact byte size,
-  lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 764 MB, needs roughly
-  1 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
+  lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 2.77 GB, needs roughly
+  3 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
 - ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. `hnsw-semantic-retrieval` adds `HnswEmbeddingQueryTest`, which compares the real HNSW query with brute-force cosine over the vectors read back from the same temporary store; exhaustive recall/latency benchmarks remain deferred.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
@@ -461,8 +472,10 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
   `CHUNKER_VERSION` and rebuilding the index.
 - Prompt templates and output caps, tuned for Spanish and English.
-- Model hosting: the LLM uses public `model-packs-v1`, while embedding uses the official versioned MediaPipe task, with fully verified pins (see
-  Integrations). Changing a pin is a release action: publish a new tag, re-download, and re-hash.
+- Model hosting: no project-hosted pack. The LLM downloads from the official Hugging Face immutable
+  revision and the embedding from the official versioned MediaPipe task, both with fully verified pins (see
+  Integrations). Changing a pin is an explicit artifact action: pick a new immutable revision/version,
+  re-download, and re-hash. The retired `model-packs-v1` GitHub release stays immutable as history.
 - Single-module package boundaries and pinned Hilt/build versions are established in `ARCHITECTURE.md`; they are not open discovery decisions.
 - Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
   delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a
