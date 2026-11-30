@@ -9,6 +9,8 @@ import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.feature.notes.FakeNoteRepository
 import com.thoughts.app.feature.notes.MainDispatcherRule
+import com.thoughts.app.domain.repository.NoteRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -51,14 +53,17 @@ class TransformPromptViewModelTest {
   private fun viewModel(
     sourceNoteIds: List<Long> = listOf(1L, 2L),
     presetId: String = "summarize",
+    language: String = "en",
+    generatedTitle: String = "Summary of 2 notes",
+    noteRepository: NoteRepository = notes,
   ) =
     TransformPromptViewModel(
       sourceNoteIds = sourceNoteIds,
       presetId = presetId,
-      generatedTitle = "Summary of 2 notes",
-      language = "en",
+      generatedTitle = generatedTitle,
+      language = language,
       llmModelVersion = "gemma3-1b-it-int4",
-      noteRepository = notes,
+      noteRepository = noteRepository,
       aiRepository = ai,
       generatedNoteRepository = generatedNotes,
       generator = generator,
@@ -336,5 +341,93 @@ class TransformPromptViewModelTest {
     vm.retry("en")
     advanceUntilIdle()
     assertEquals(listOf("en","es","en"),generator.requests.map { it.language })
+  }
+
+  @Test
+  fun failedRetryReloadsSourcesAndCapturesBothLanguageDirections() = runTest {
+    seed(note(1, "Original", "Original source"))
+    val vm = viewModel(sourceNoteIds = listOf(1L))
+    advanceUntilIdle()
+    generator.send(SummaryEvent.Failed(SummaryFailure.GENERATION_FAILED))
+    advanceUntilIdle()
+    assertEquals(TransformPromptPhase.FAILED, vm.uiState.value.phase)
+
+    notes.update(note(1, "Revised", "Revised source"))
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals(listOf("en", "es"), generator.requests.map { it.language })
+    assertEquals("Original source", generator.requests[0].sources.single().bodyMarkdown)
+    assertEquals("Revised source", generator.requests[1].sources.single().bodyMarkdown)
+    assertEquals(2, ai.createdJobs.size)
+
+    generator.send(SummaryEvent.Failed(SummaryFailure.MODEL_UNAVAILABLE))
+    advanceUntilIdle()
+    notes.update(note(1, "Final", "Final source"))
+    vm.retry("en")
+    advanceUntilIdle()
+    assertEquals(listOf("en", "es", "en"), generator.requests.map { it.language })
+    assertEquals("Final source", generator.requests[2].sources.single().bodyMarkdown)
+    assertEquals(3, ai.createdJobs.map { it.id }.distinct().size)
+    assertTrue(generatedNotes.drafts.isEmpty())
+    vm.stop()
+    advanceUntilIdle()
+  }
+
+  @Test
+  fun loadingAdmissionCapturesLanguageBeforeSuspendingSourceRead() = runTest {
+    seed(note(1, "Alpha", "Source before retry"))
+    val loading = CompletableDeferred<Unit>()
+    val delayedNotes = object : NoteRepository by notes {
+      override suspend fun get(id: Long): Note? {
+        loading.await()
+        return notes.get(id)
+      }
+    }
+    val vm = viewModel(sourceNoteIds = listOf(1L), noteRepository = delayedNotes)
+    runCurrent()
+    assertEquals(TransformPromptPhase.PREPARING, vm.uiState.value.phase)
+    assertTrue(generator.requests.isEmpty())
+    vm.retry("es") // A changed choice cannot readmit the already-loading request.
+    runCurrent()
+    assertTrue(ai.createdJobs.isEmpty())
+    loading.complete(Unit)
+    advanceUntilIdle()
+    assertEquals("en", generator.requests.single().language)
+    assertEquals(1, ai.createdJobs.size)
+    vm.stop()
+    advanceUntilIdle()
+    notes.update(note(1, "Alpha", "Fresh source at retry"))
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals(listOf("en", "es"), generator.requests.map { it.language })
+    assertEquals("Fresh source at retry", generator.requests.last().sources.single().bodyMarkdown)
+    vm.stop()
+    advanceUntilIdle()
+  }
+
+  @Test
+  fun completedAndEditedDraftKeepsTitleTextAndSourceSnapshotWhenLanguageChanges() = runTest {
+    seed(note(1, "Original title", "Original body"))
+    val vm = viewModel(sourceNoteIds = listOf(1L), generatedTitle = "Summary of 1 note")
+    advanceUntilIdle()
+    generator.send(SummaryEvent.Completed("Original completed English", 0, 0))
+    advanceUntilIdle()
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals("Original completed English", vm.uiState.value.draftMarkdown)
+    vm.onDraftChange("Owner edited English draft")
+    notes.update(note(1, "Changed title", "Changed body"))
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals("Owner edited English draft", vm.uiState.value.draftMarkdown)
+    assertEquals(1, generator.requests.size)
+    assertEquals(1, ai.createdJobs.size)
+    vm.save()
+    advanceUntilIdle()
+    val saved = generatedNotes.drafts.single()
+    assertEquals("Summary of 1 note", saved.title)
+    assertEquals("Owner edited English draft", saved.bodyMarkdown)
+    assertEquals("Original title", saved.sources.single().noteTitle)
+    assertEquals("Original body", saved.sources.single().excerpt)
   }
 }
