@@ -2,11 +2,17 @@ package com.thoughts.app.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.RadioButton
 import androidx.compose.ui.platform.LocalContext
+import com.thoughts.app.domain.settings.AppLanguage
 import com.thoughts.app.feature.ai.ModelPackRowUiState
 import com.thoughts.app.feature.settings.IndexSettingsState
 import com.thoughts.app.domain.index.ReindexPhase
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,6 +62,7 @@ private val SettingsSections =
     SettingsSection(R.string.settings_section_models, R.string.settings_section_models_body),
     SettingsSection(R.string.settings_section_index, R.string.settings_section_index_body),
     SettingsSection(R.string.settings_section_data, R.string.settings_section_data_body),
+    SettingsSection(R.string.settings_section_language, R.string.settings_section_language_body),
     SettingsSection(R.string.settings_section_appearance, R.string.settings_section_appearance_body),
     SettingsSection(R.string.settings_section_about, R.string.settings_section_about_body),
   )
@@ -78,6 +86,10 @@ fun SettingsScreen(
   onReindex: () -> Unit = {},
   onCancelReindex: () -> Unit = {},
   onRetryIndexObservation: () -> Unit = {},
+  language: AppLanguage = AppLanguage.ENGLISH,
+  onSelectLanguage: (AppLanguage) -> Unit = {},
+  languageWriteFailed: Boolean = false,
+  onRetryLanguage: () -> Unit = {},
   listState: LazyListState = rememberLazyListState(),
 ) {
   Scaffold(
@@ -192,6 +204,48 @@ fun SettingsScreen(
               )
             }
           }
+        } else if (section.titleRes == R.string.settings_section_language) {
+          Column {
+            ListItem(
+              headlineContent = { Text(text = stringResource(section.titleRes)) },
+              supportingContent = {
+                Text(
+                  text = stringResource(section.descriptionRes),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              },
+            )
+            LanguageRow(
+              labelRes = R.string.settings_language_english,
+              selected = language == AppLanguage.ENGLISH,
+              tag = "settings_language_english",
+              onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
+            )
+            LanguageRow(
+              labelRes = R.string.settings_language_spanish,
+              selected = language == AppLanguage.SPANISH,
+              tag = "settings_language_spanish",
+              onClick = { onSelectLanguage(AppLanguage.SPANISH) },
+            )
+            if (languageWriteFailed) {
+              Text(
+                text = stringResource(R.string.settings_language_write_error),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                  .testTag("settings_language_write_error")
+                  .semantics { liveRegion = LiveRegionMode.Polite },
+              )
+              TextButton(
+                onClick = onRetryLanguage,
+                modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)
+                  .testTag("settings_language_retry"),
+              ) {
+                Text(stringResource(R.string.settings_language_retry))
+              }
+            }
+          }
         } else {
           ListItem(
             headlineContent = { Text(text = stringResource(section.titleRes)) },
@@ -271,4 +325,29 @@ private fun formattedIndexTime(timestamp: Long?): String {
   return if (timestamp == null) stringResource(R.string.settings_index_never)
   else android.text.format.DateFormat.getMediumDateFormat(context).format(java.util.Date(timestamp)) +
     " " + android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(timestamp))
+}
+
+@Composable
+private fun LanguageRow(
+  @StringRes labelRes: Int,
+  selected: Boolean,
+  tag: String,
+  onClick: () -> Unit,
+) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .heightIn(min = 48.dp)
+      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+      .testTag(tag)
+      .padding(horizontal = 16.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    RadioButton(selected = selected, onClick = null)
+    Text(
+      text = stringResource(labelRes),
+      style = MaterialTheme.typography.bodyLarge,
+      modifier = Modifier.padding(start = 16.dp),
+    )
+  }
 }

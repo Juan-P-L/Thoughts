@@ -211,8 +211,9 @@ directly.
   `AiRepository.failIncompleteJobs(atMillis, error)` fails only non-terminal jobs created at or
   before `atMillis`.
 - `Navigation.kt` builds the prompt factory from the route, the localized plural title, the
-  observable Compose locale (`LocalConfiguration`), the pinned LLM version, and `AiEntryPoint`
-  ports. `feature`/`ui` never import `ai` or `data`; the LLM version comes from the compiled pins.
+  resolved app language (`AppLanguage`, from `AppLanguageStore`), the pinned LLM version, and
+  `AiEntryPoint` ports. `feature`/`ui` never import `ai` or `data`; the LLM version comes from the
+  compiled pins.
 
 ## Backup Feature
 
@@ -677,12 +678,30 @@ This is a supporting packaging correction discovered by the mandatory real-model
   expected source is in the top 3 with its supporting fact. That shared fixture writes real lowercase SHA-256
   chunk hashes, because the lexical snapshot validates them before scoring.
 
+## App Language
+
+`domain/settings/AppLanguage.kt` defines `AppLanguage` (`en`, `es`; unknown values fall back to
+English) and the `AppLanguageStore` port. `data/preferences/DataStoreAppLanguageStore` persists the
+choice in its own `app_language.preferences_pb` file, separate from `ai_setup` so clearing license
+acceptance or model setup never resets the language; an absent value means English. The preference
+is local only, independent of the Android device locale, and is not part of backup semantics.
+
+`ThoughtsApp` resolves the store through `AppLanguageEntryPoint`, waits for the first value, and
+wraps the shell in `ui/AppLanguageProvider`. The provider replaces only the locale of the current
+`Configuration` and provides a `LocalContext` wrapper whose resources resolve in that language while
+delegating Activity, result-registry, dispatcher and saved-state lookups to the original context.
+Every `stringResource`, plural and formatted date switches immediately without recreating the
+activity, so running Transform prompts and the Ask session keep their ViewModel state. Settings
+offers the two-option selector; Ask and Transform show localized, non-dismissible cross-language
+guidance. New Ask/summary executions and Retry read the resolved `AppLanguage`; running executions
+and existing drafts keep their snapshot. AI execution language therefore comes from the preference,
+never from `LocalConfiguration`.
+
 ## Ask AI Session UI
 
 `domain/ai/AskAnswer.kt` defines one question/language snapshot and a cancellable event stream.
 `feature/askai/AskAiViewModel` owns one exchange in memory, coalesces streamed text every 50 ms,
-flushes completion immediately, and invalidates old executions before cancelling them. Its sole repository dependency checks current source-note availability; it has no saved-state dependency. `AskAiRoute` captures `LocalConfiguration` language on each
-submission and enforces the existing Ask capability/warm-up gate.
+flushes completion immediately, and invalidates old executions before cancelling them. Its sole repository dependency checks current source-note availability; it has no saved-state dependency. `AskAiRoute` submits with the resolved app language and enforces the existing Ask capability/warm-up gate.
 
 `AppNavigator` invokes the registered Ask exit hook before switching away, pushing a covering
 route or navigating Back. Composition disposal unregisters that hook without clearing the session;
@@ -795,3 +814,4 @@ Gemma4 E2B IT standard artifact is integrated in the feature branch with immutab
 The new frozen same-language-v1 physical candidate and actualproduction-Hilt outputs pass individually reviewedEN/ES facts, contextual refusal and S1-S4source isolation. Old cross-language failures are retained as best-effort limitations; no translation or mixed-language guarantee is inferred. Final independent acceptance, downstream explicit Settings language/guidance, original language/grounding revalidation and final physical MVP gate remain separate.
 
 Combined installed bytes2,771,963,893 (~2.77GB decimal). The6GBfree advisory covers normal partial-to-final rename plus worst-case simultaneous LLMpartial/tmp copy, embedding and64MiBmargin (~5.43GB). Runtime storage preflight remains remainingbytes+64MiB, not a new mandatory6GBthreshold. Existing old-model metadata safely fails pin matching; startup verification/setup can adopt a matching newfinal file by size/hash or expose re-download, without deleting personal notes or the historical model file.
+Language preference selection serializes writes through AppLanguageSelection. Only the persisted store drives visible locale; IOException becomes localized retry feedback without changing the last selected language. Coroutine cancellation is not treated as persistence failure.

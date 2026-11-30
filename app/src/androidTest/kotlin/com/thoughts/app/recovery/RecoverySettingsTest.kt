@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.thoughts.app.R
 import com.thoughts.app.settings.DeviceLibraryReindexer
 import com.thoughts.app.transform.createSummaryComposeRule
+import com.thoughts.app.waitForShell
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +17,7 @@ class RecoverySettingsTest {
   @Test fun notesAndSettingsRemainReachableAndReindexCanBeCancelled() {
     DeviceLibraryReindexer.reset()
     try {
+      rule.waitForShell()
       rule.onNodeWithTag("notes_screen").assertIsDisplayed()
       rule.onNodeWithContentDescription(rule.activity.getString(R.string.notes_open_settings)).performClick()
       rule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_index_start"))

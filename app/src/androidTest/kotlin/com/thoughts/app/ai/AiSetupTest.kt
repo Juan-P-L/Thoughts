@@ -15,6 +15,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.thoughts.app.MainActivity
 import com.thoughts.app.R
+import com.thoughts.app.waitForShell
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -132,6 +133,7 @@ class AiSetupTest {
 
   @Test
   fun transformGateOpensSetupAndBackReturns() {
+    composeTestRule.waitForShell()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     composeTestRule.onNodeWithTag(transformScreen).assertIsDisplayed()
     composeTestRule.onNodeWithTag("ai_gate_transform").assertIsDisplayed()

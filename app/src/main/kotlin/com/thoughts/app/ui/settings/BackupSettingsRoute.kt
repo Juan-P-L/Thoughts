@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thoughts.app.R
 import com.thoughts.app.domain.backup.BackupFormatException
+import com.thoughts.app.domain.settings.AppLanguage
 import com.thoughts.app.feature.settings.IndexSettingsViewModel
 import com.thoughts.app.feature.ai.AiSetupViewModel
 import com.thoughts.app.feature.notes.NotesEntryPoint
@@ -28,6 +29,10 @@ fun BackupSettingsRoute(
   aiSetupViewModel: AiSetupViewModel,
   indexViewModel: IndexSettingsViewModel,
   onOpenAiSetup: () -> Unit,
+  language: AppLanguage,
+  onSelectLanguage: (AppLanguage) -> Unit,
+  languageWriteFailed: Boolean = false,
+  onRetryLanguage: () -> Unit = {},
 ) {
   val indexState by indexViewModel.uiState.collectAsStateWithLifecycle()
   val aiState by aiSetupViewModel.uiState.collectAsStateWithLifecycle()
@@ -112,6 +117,10 @@ fun BackupSettingsRoute(
     },
     backupBusy = busy,
     backupMessage = message,
+    language = language,
+    onSelectLanguage = onSelectLanguage,
+    languageWriteFailed = languageWriteFailed,
+    onRetryLanguage = onRetryLanguage,
   )
 }
 

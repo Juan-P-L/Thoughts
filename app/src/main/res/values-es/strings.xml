@@ -57,6 +57,7 @@
     <string name="transform_empty_title">No hay notas para transformar</string>
     <string name="transform_empty_body">Crea una nota primero y vuelve para elegirla.</string>
     <string name="transform_loading">Cargando notas</string>
+    <string name="transform_language_guidance">Para mayor precisión, resume notas escritas en el idioma de la app. Las notas en otro idioma se incluyen igualmente, pero pueden reducir la calidad del resumen.</string>
     <plurals name="transform_selected_count">
         <item quantity="one">%d nota seleccionada</item>
         <item quantity="many">%d notas seleccionadas</item>
@@ -68,6 +69,7 @@
     <string name="ask_ai_headline">Pregunta a tus notas</string>
     <string name="ask_ai_body">Haz una pregunta y recibe una respuesta basada en tus propias notas. Las preguntas y las respuestas se quedan en este dispositivo.</string>
     <string name="ask_ai_on_device">En el dispositivo</string>
+    <string name="ask_ai_language_guidance">Para mayor precisión, escribe preguntas y notas en el idioma de la app. Las preguntas o notas en otro idioma siguen funcionando, pero pueden reducir la calidad de la respuesta.</string>
 
     <!-- Configuración de IA -->
     <string name="ai_setup_title">Configurar IA</string>
@@ -148,6 +150,8 @@
         <item quantity="many">%d etiquetas</item>
         <item quantity="other">%d etiquetas</item>
     </plurals>
+    <string name="settings_section_language">Idioma</string>
+    <string name="settings_section_language_body">Elige el idioma de la app y de las nuevas ejecuciones de IA. Se mantiene aunque cambies el idioma del dispositivo.</string>
     <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_section_appearance_body">El tema sigue al sistema. El color dinámico permanece desactivado en el MVP.</string>
     <string name="settings_section_about">Acerca de y licencias</string>
@@ -248,4 +252,6 @@
     <string name="settings_index_cancel">Cancelar reconstrucción</string>
     <string name="settings_index_retry">Reintentar</string>
     <string name="note_delete_named">Eliminar nota: %1$s</string>
+    <string name="settings_language_write_error">No se pudo guardar el idioma. Tu selección anterior sigue activa.</string>
+    <string name="settings_language_retry">Reintentar cambio de idioma</string>
 </resources>

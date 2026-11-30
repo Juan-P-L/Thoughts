@@ -60,6 +60,14 @@ fun AskAiScreen(
           Text(stringResource(R.string.ask_ai_on_device), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelLarge)
         }
+        // Persistent, non-dismissible guidance: other-language notes stay eligible but may reduce
+        // accuracy. Plain supporting text, never color-only and never part of a clickable node.
+        Text(
+          text = stringResource(R.string.ask_ai_language_guidance),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag("ask_language_guidance"),
+        )
         AiSetupGate(gate = state.askGate, onOpenSetup = onOpenSetup, onRetryEngine = onRetryEngine)
         if (session.question.isEmpty()) {
           Text(stringResource(R.string.ask_ai_headline), style = MaterialTheme.typography.headlineMedium)

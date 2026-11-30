@@ -26,6 +26,7 @@ import com.thoughts.app.domain.model.Note
 import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.notes.clearLibrary
 import com.thoughts.app.notes.notesRepository
+import com.thoughts.app.waitForShell
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -74,6 +75,7 @@ class AppNavigationTest {
 
   @Test
   fun bottomBarSwitchesTopLevelDestinations() {
+    composeTestRule.waitForShell()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     composeTestRule.onNodeWithTag(transformScreen).assertIsDisplayed()
     composeTestRule.onNodeWithTag("bottom_nav_transform").assertIsSelected()
@@ -93,6 +95,7 @@ class AppNavigationTest {
 
   @Test
   fun settingsPushesFromNotesAndBackReturns() {
+    composeTestRule.waitForShell()
     composeTestRule
       .onNodeWithContentDescription(string(R.string.notes_open_settings))
       .performClick()
@@ -109,6 +112,7 @@ class AppNavigationTest {
 
   @Test
   fun settingsDataSectionOffersBackupActions() {
+    composeTestRule.waitForShell()
     composeTestRule.onNodeWithContentDescription(string(R.string.notes_open_settings)).performClick()
 
     composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasText(string(R.string.backup_export)))
@@ -152,6 +156,7 @@ class AppNavigationTest {
   fun transformSelectionPushesPromptAndBackReturns() {
     seedNote("Nav note")
     seedInstalledLlmPack()
+    composeTestRule.waitForShell()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     waitForTransformRows(1)
     composeTestRule
@@ -174,6 +179,7 @@ class AppNavigationTest {
 
   @Test
   fun systemBackFromTransformRootReturnsToNotes() {
+    composeTestRule.waitForShell()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     composeTestRule.onNodeWithTag(transformScreen).assertIsDisplayed()
 
@@ -187,6 +193,7 @@ class AppNavigationTest {
   fun navigationStateSurvivesActivityRecreation() {
     seedNote("Nav note")
     seedInstalledLlmPack()
+    composeTestRule.waitForShell()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     waitForTransformRows(1)
     composeTestRule
