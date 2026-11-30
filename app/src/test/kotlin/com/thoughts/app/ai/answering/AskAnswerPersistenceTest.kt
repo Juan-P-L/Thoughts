@@ -163,4 +163,38 @@ class AskAnswerPersistenceTest : ObjectBoxTestBase() {
     assertEquals(AskPrompt.OUTPUT_TOKENS * 4, result.markdown.length)
   }
 
+  @Test fun answeringAndContextualRefusalPreserveNoteTextTimesTagsAndExistingProvenance() = runTest {
+    val hit = seed(); hits = listOf(hit)
+    val noteBox = store.boxFor(NoteEntity::class.java)
+    val sourceNote = noteBox.get(hit.noteId)
+    sourceNote.origin = NoteOrigin.AI.name; sourceNote.aiResultId = 71
+    noteBox.put(sourceNote)
+    val tagBox = store.boxFor(TagEntity::class.java)
+    val tag = TagEntity(name = "Work", normalizedName = "work", createdAt = 17)
+    tagBox.put(tag)
+    val links = store.boxFor(NoteTagEntity::class.java)
+    links.put(NoteTagEntity(noteId = hit.noteId, tagId = tag.id, createdAt = 19))
+    val provenance = store.boxFor(AiSourceEntity::class.java)
+    provenance.put(AiSourceEntity(resultId = 71, noteId = hit.noteId, chunkId = hit.chunkId,
+      rank = 1, excerpt = "Friday", noteTitleSnapshot = "Original title"))
+    val beforeNote = noteBox.get(hit.noteId).copy()
+    val beforeChunks = store.boxFor(ChunkEntity::class.java).all
+    val beforeTags = tagBox.all
+    val beforeLinks = links.all
+    val beforeProvenance = provenance.all
+    for (language in listOf("en", "es")) {
+      answer = if (language == "en") "Friday" else "Viernes"
+      assertEquals(listOf(hit.noteId), completed(language).sources.map { it.noteId })
+      answer = AskPrompt.refusal(language)
+      assertTrue(completed(language, "How many attendees?").sources.isEmpty())
+    }
+    assertEquals(beforeNote, noteBox.get(hit.noteId))
+    assertEquals(beforeChunks, store.boxFor(ChunkEntity::class.java).all)
+    assertEquals(beforeTags, tagBox.all)
+    assertEquals(beforeLinks, links.all)
+    assertEquals(beforeProvenance, provenance.all)
+    assertEquals(0, store.boxFor(AiJobEntity::class.java).count())
+    assertEquals(0, store.boxFor(AiResultEntity::class.java).count())
+  }
+
 }

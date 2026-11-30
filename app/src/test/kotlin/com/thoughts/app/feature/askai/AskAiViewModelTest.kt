@@ -161,4 +161,41 @@ class AskAiViewModelTest {
     assertEquals(AskAiUiState(), vm.uiState.value)
   }
 
+  @Test fun completedSourceIdsAreCopiedAndRetainedWhileComposerChangesLanguageForNextQuestion() = runTest {
+    val vm = model(); vm.ask("First", "en"); runCurrent()
+    val chunkIds = mutableListOf(4L)
+    events.send(AskEvent.Completed("Friday", listOf(AskSource(7, "Launch", chunkIds, "Friday"))))
+    runCurrent(); chunkIds += 99L
+    vm.editQuestion("Siguiente")
+    assertEquals(listOf(4L), vm.uiState.value.sources.single().chunkIds)
+    assertEquals("First", vm.uiState.value.question)
+    assertEquals("en", vm.uiState.value.language)
+    assertEquals("Friday", vm.uiState.value.answer)
+    vm.submit("es", true); runCurrent()
+    assertEquals(AskRequest("Siguiente", "es"), requests.last())
+    assertTrue(vm.uiState.value.sources.isEmpty())
+    vm.clearSession(); runCurrent()
+  }
+
+  @Test fun oldNoncooperativeSourceLookupCannotNavigateIntoAReplacementExchange() = runTest {
+    val delegate = com.thoughts.app.feature.notes.FakeNoteRepository()
+    val note = delegate.create(com.thoughts.app.domain.model.Note(title = "Launch", bodyMarkdown = "Friday",
+      origin = com.thoughts.app.domain.model.NoteOrigin.USER, createdAt = 1, updatedAt = 1,
+      indexState = com.thoughts.app.domain.model.IndexState.INDEXED))
+    val slow = object : com.thoughts.app.domain.repository.NoteRepository by delegate {
+      override suspend fun get(id: Long) = withContext(NonCancellable) { delay(100); note }
+    }
+    val vm = AskAiViewModel(AskAnswerGenerator { request -> flowOf(AskEvent.Completed(request.question,
+      if (request.language == "en") listOf(AskSource(note.id, "Launch", listOf(1), "Friday")) else emptyList())) }, slow)
+    val opened = mutableListOf<Long>()
+    vm.ask("First", "en"); advanceUntilIdle(); vm.openSource(note.id, opened::add); runCurrent()
+    vm.ask("Segunda", "es"); advanceUntilIdle()
+    assertTrue(opened.isEmpty())
+    assertEquals("Segunda", vm.uiState.value.answer)
+    assertEquals("es", vm.uiState.value.language)
+    assertTrue(vm.uiState.value.sources.isEmpty())
+    assertFalse(vm.uiState.value.sourceUnavailable)
+    vm.clearSession(); runCurrent()
+  }
+
 }
