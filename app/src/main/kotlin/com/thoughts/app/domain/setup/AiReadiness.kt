@@ -4,6 +4,9 @@ import com.thoughts.app.domain.model.IndexManifest
 import com.thoughts.app.domain.model.ModelPack
 import com.thoughts.app.domain.model.ModelPackRole
 import com.thoughts.app.domain.model.ModelPackState
+import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.model.matchesInstalled
+import com.thoughts.app.domain.model.CURRENT_CHUNK_VERSION
 
 /** Product-level AI readiness. `READY` requires every capability to be ready. */
 enum class AiReadiness {
@@ -62,15 +65,20 @@ data class AiReadinessSnapshot(
 fun deriveAiReadiness(
   packs: List<ModelPack>,
   indexManifest: IndexManifest?,
+  pins: List<PinnedModelPack> = emptyList(),
 ): AiReadinessSnapshot {
   val llmPack = packs.firstOrNull { it.role == ModelPackRole.LLM }
   val embeddingPack = packs.firstOrNull { it.role == ModelPackRole.EMBEDDING }
-  val llmUsable = llmPack?.state == ModelPackState.INSTALLED
-  val embeddingUsable = embeddingPack?.state == ModelPackState.INSTALLED
+  val llmUsable = llmPack?.state == ModelPackState.INSTALLED &&
+    (pins.isEmpty() || pins.any { it.role == ModelPackRole.LLM && it.matchesInstalled(llmPack) })
+  val embeddingUsable = embeddingPack?.state == ModelPackState.INSTALLED &&
+    (pins.isEmpty() || pins.any { it.role == ModelPackRole.EMBEDDING && it.matchesInstalled(embeddingPack) })
   val indexUsable =
     indexManifest != null &&
       indexManifest.embeddingModelId.isNotBlank() &&
-      indexManifest.hnswIndexVersion > 0
+      indexManifest.hnswIndexVersion > 0 &&
+      (pins.isEmpty() || (indexManifest.embeddingModelId == pins.firstOrNull { it.role == ModelPackRole.EMBEDDING }?.version &&
+        indexManifest.chunkingVersion == CURRENT_CHUNK_VERSION && indexManifest.hnswIndexVersion == 1))
 
   val transform =
     CapabilityReadiness(

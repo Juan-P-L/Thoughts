@@ -26,7 +26,6 @@
     <string name="notes_loading">Loading notes</string>
     <string name="note_untitled">Untitled</string>
     <string name="note_no_text">No text yet</string>
-    <string name="note_delete">Delete note</string>
     <string name="note_deleted">Note deleted</string>
     <string name="note_undo">Undo</string>
     <string name="relative_just_now">Just now</string>
@@ -57,6 +56,7 @@
     <string name="transform_empty_title">No notes to transform</string>
     <string name="transform_empty_body">Create a note first, then come back to choose it.</string>
     <string name="transform_loading">Loading notes</string>
+    <string name="transform_language_guidance">For best accuracy, summarize notes written in the app language. Notes in another language are still included but may reduce summary quality.</string>
     <plurals name="transform_selected_count">
         <item quantity="one">%d note selected</item>
         <item quantity="other">%d notes selected</item>
@@ -67,6 +67,7 @@
     <string name="ask_ai_headline">Ask your notes</string>
     <string name="ask_ai_body">Ask a question and get an answer grounded in your own notes. Questions and answers stay on this device.</string>
     <string name="ask_ai_on_device">On-device</string>
+    <string name="ask_ai_language_guidance">For best accuracy, write questions and notes in the app language. Questions or notes in another language still work but may reduce answer quality.</string>
 
     <!-- AI setup -->
     <string name="ai_setup_title">AI setup</string>
@@ -88,7 +89,8 @@
     <string name="ai_setup_blocker_index">Needs indexed notes</string>
     <string name="ai_setup_blocker_redownload">Needs a re-download</string>
     <string name="ai_setup_total_size">About %1$s to download</string>
-    <string name="ai_setup_storage_hint">Keep about 1.5 GB free while downloading and checking.</string>
+    <string name="ai_setup_license_scope">Gemma 4 E2B uses Apache License 2.0. The Gemma Terms below apply to EmbeddingGemma.</string>
+    <string name="ai_setup_storage_hint">Keep about 6 GB free while downloading and checking.</string>
     <string name="ai_setup_model_language">Language model</string>
     <string name="ai_setup_model_embedding">Embedding model</string>
     <string name="ai_setup_model_not_downloaded">Not downloaded</string>
@@ -144,6 +146,10 @@
         <item quantity="one">%d tag</item>
         <item quantity="other">%d tags</item>
     </plurals>
+    <string name="settings_section_language">Language</string>
+    <string name="settings_section_language_body">Choose the language for the app and new AI runs. This stays the same even if you change your device language.</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_spanish" translatable="false">Español</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_appearance_body">The theme follows the system. Dynamic color stays off in the MVP.</string>
     <string name="settings_section_about">About and licenses</string>
@@ -204,4 +210,44 @@
 
     <!-- Shared actions -->
     <string name="action_back">Back</string>
+    <string name="ask_ai_scope">All notes</string>
+    <string name="ask_ai_clear">Clear session</string>
+    <string name="ask_ai_question_label">Question</string>
+    <string name="ask_ai_send">Ask</string>
+    <string name="ask_ai_retrieving">Finding context…</string>
+    <string name="ask_ai_generating">Writing answer…</string>
+    <string name="ask_ai_completed">Answer complete. Review this draft.</string>
+    <string name="ask_ai_stopped">Stopped. Partial answer discarded.</string>
+    <string name="ask_ai_failed">Could not finish the answer. Try a new question.</string>
+    <string name="ask_ai_unavailable">Answering is not available yet. You can edit or clear your question.</string>
+    <string name="ask_sources">Sources (%1$d)</string>
+    <string name="ask_sources_expanded">Expanded</string>
+    <string name="ask_sources_collapsed">Collapsed</string>
+    <string name="ask_source_untitled">Untitled note</string>
+    <string name="ask_source_unavailable">This source note is no longer available.</string>
+    <string name="ask_request_too_long">This question is too long. Shorten it and try again.</string>
+    <string name="ask_retrieval_failed">Could not read the relevant notes. Try again.</string>
+    <string name="settings_backup_index_busy">Wait for indexing to finish before using a backup.</string>
+    <string name="settings_index_counts">Notes with content: %1$d · Pending: %2$d · Indexing: %3$d · Indexed: %4$d · Failed: %5$d</string>
+    <string name="settings_index_last_full">Last complete rebuild: %1$s</string>
+    <string name="settings_index_last_activity">Last index activity: %1$s</string>
+    <string name="settings_index_never">Not yet</string>
+    <string name="settings_index_loading">Loading index status…</string>
+    <string name="settings_index_observation_error">Could not read the index status. Retry to refresh it.</string>
+    <string name="settings_index_idle">Rebuild the index for all current notes. You can keep editing while it runs.</string>
+    <string name="settings_index_preparing">Checking the embedding model and preparing notes…</string>
+    <string name="settings_index_running">Rebuilding the index…</string>
+    <string name="settings_index_cancelling">Cancelling safely…</string>
+    <string name="settings_index_cancelled">Rebuild cancelled. Completed work is kept; you can retry.</string>
+    <string name="settings_index_completed">Snapshot processed. Changed or deleted notes are skipped; new notes use normal indexing.</string>
+    <string name="settings_index_no_work">No notes with content to index.</string>
+    <string name="settings_index_setup_required">The embedding model needs setup. Open AI setup, then retry.</string>
+    <string name="settings_index_failed">The rebuild could not finish all notes. Retry when ready.</string>
+    <string name="settings_index_progress">Processed: %1$d / %2$d · Indexed: %3$d · Failed: %4$d · Changed/deleted: %5$d</string>
+    <string name="settings_index_start">Reindex library</string>
+    <string name="settings_index_cancel">Cancel rebuild</string>
+    <string name="settings_index_retry">Retry</string>
+    <string name="note_delete_named">Delete note: %1$s</string>
+    <string name="settings_language_write_error">Could not save the language. Your previous choice is still active.</string>
+    <string name="settings_language_retry">Retry language change</string>
 </resources>

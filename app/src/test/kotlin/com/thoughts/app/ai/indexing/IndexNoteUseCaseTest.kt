@@ -189,6 +189,17 @@ class IndexNoteUseCaseTest {
       indexState = indexState,
     )
 
+  @Test
+  fun chunkWriterUsesTheLatestManifestInsideTheAtomicTransform() = runTest {
+    manifests.beforeUpdate = {
+      manifests.manifest = IndexManifest("new-version", 0, 5, 7, 42, 1)
+    }
+    val stored = notes.create(note(words(20), IndexState.STALE))
+    now = 99
+    useCase().invoke(stored.id)
+    assertEquals(IndexManifest("new-version", NoteChunker.CHUNKER_VERSION, 5, 7, 42, 99), manifests.manifest)
+  }
+
   private fun sampleChunk(noteId: Long) =
     Chunk(
       noteId = noteId,

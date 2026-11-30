@@ -1,10 +1,8 @@
 package com.thoughts.app.data.objectbox.mapper
 
 import com.thoughts.app.data.objectbox.entity.EmbeddingEntity
+import com.thoughts.app.domain.embedding.EMBEDDING_DIMENSIONS
 import com.thoughts.app.domain.model.Embedding
-
-/** EmbeddingGemma 300M dimensions, and the dimension of the HNSW index. */
-const val EMBEDDING_DIMENSIONS = 768
 
 /**
  * Validates the embedding invariant before the row reaches ObjectBox. A vector must be present and

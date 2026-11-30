@@ -40,6 +40,8 @@ fun LicenseAcceptanceSection(
       style = MaterialTheme.typography.titleMedium,
       color = MaterialTheme.colorScheme.onSurface,
     )
+    Text(text = stringResource(R.string.ai_setup_license_scope), style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("ai_setup_license_scope"))
     Text(
       text = stringResource(R.string.ai_setup_license_notice),
       style = MaterialTheme.typography.bodyMedium,

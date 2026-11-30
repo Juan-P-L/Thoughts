@@ -1,4 +1,4 @@
-﻿[
+[
   {
     "id": "bootstrap-android-project",
     "area": "bootstrap",
@@ -338,26 +338,22 @@
     "id": "summary-language-per-execution",
     "area": "ai-actions",
     "title": "Use current language for each summary execution",
-    "user_visible_behavior": "Every new summary execution, including Retry after stopping or failure, uses the current UI language; a running generation and an existing draft keep their original language.",
+    "user_visible_behavior": "Each new summary execution and Retry uses the persisted English/Spanish app-language setting, independently of device locale; running generations and existing drafts retain their initial snapshot.",
     "depends_on": [
-      "summarize-selection"
+      "summarize-selection",
+      "app-language-and-ai-guidance",
+      "generation-model-qualification"
     ],
-    "status": "accepted",
+    "status": "blocked",
     "verification": [
       "Trace effective locale, retained entry/ViewModel state, source/language snapshots, actual request prompts, generation invocation, and runtime lifecycle before assigning a root cause.",
       "Deterministic tests capture the language sent to generation for new sessions and Retry after EN-to-ES and ES-to-EN changes, while in-flight requests and existing drafts retain their initial language.",
-      "Real-model quality review on the small bilingual set checks the requested language. Identical valid output alone is not a failed assertion; default tests remain model-free."
+      "Real-model same-language EN and ES review checks the requested language and supported facts; use equivalent localized source fixtures. Translation/mixed input is best effort; preserve historical failures. Identical valid output alone is not failure."
     ],
     "evidence": [
-      "2026-11-13 self-verification on base6be5f2a38628c8a1804a355585d799de7b90e307 plus this working tree. Canonical app/src fingerprint: 292 files, SHA256 5d68b0db7b274218c0c7be4b9916f7cd8e5eb53675d652223516de4b3c9e0f54; reproducible ordinal/slash-normalized manifest algorithm in docs/specs/summary-language-per-execution.md.",
-      "Deterministic baseline regression FAILED as intended:1test1failure, expected es actual en from retained parameterless Retry, /tmp/language-red.log; preserved raw XML C:/Users/JP/.codex/visualizations/2026/11/11/01a1cd01-586f-7361-b46e-10c401ea486a/language-red-TransformPromptViewModelTest.xml. Current route passes effective UI language and localized title explicitly; execution inputs captured before asynchronous source loading. No engine/cache/prompt changes.",
-      "Root startup timeout600 ./init.sh passed21s44tasks /tmp/language-baseline.log. Full unit+testAPK compile passed1m78tasks /tmp/language-build-fixed.log; app/build/test-results/testDebugUnitTest/TEST-*.xml:40suites285tests0failures0errors1intentional RealModelPackDownload skip, VM19 andgenerator13. Covers EN/ES newentries, stop/failure retries, language/title/source snapshots before gated loads, save metadata and every long-input model stage; repeated valid text allowed.",
-      "Final ANDROID_SERIAL=emulator-5554 timeout600 bash scripts/gw.sh :app:connectedDebugAndroidTest passed 6m8s / 80 (8 executed, 72 up-to-date) tasks, /tmp/language-connected-final.log. Connected raw app/build/outputs/androidTest-results/connected/debug/TEST-Thoughts_Test(AVD) - 17.xml:42tests0failures0errors1intentional opt-in real-model skip. SummaryLanguageTest5 exercises both directions through real navigation/route, localized rendered labels, captured requests/counts, recreation, active sections and edited save/provenance. Existing Navigation9 andTransform10 also pass.",
-      "Lint app/build/reports/lint-results-debug.xml:0errors5warnings:4existing (ModifierParameter, DataExtractionRules, ObsoleteSdkInt, UsableSpace) plus AppBundleLocaleChanges in debug-only SummaryTestActivity scoped resource override. Release has no test host/in-app locale switching; no PlayCore/bundle change required for this test. Screenshot comparison app/build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results/TEST-*.xml:38pass, all diffPercent0.0. No visual fixture/layout/resource changes, so screenshot references unchanged and regeneration unnecessary. Scope/schema/diff guards passed; accepted feature records preserved.",
-      "Real-model language/semantic QA UNRUN: assigned emulator-5554 has no provisioned model directory. No download/sideload or physical-device access. Scoped Compose configuration overrides restore after each test; process locale unchanged. Physical EN/ES model compliance remains mvp-offline-acceptance; deterministic request propagation does not prove model compliance.",
-      "2026-11-14 (independent Codex validator): ACCEPT, 9/9 checklist items pass, no blocking findings. Independently inspected retained-state RED regression (expected es, actual en), current route callbacks and synchronous immutable execution language/title snapshot, raw JVM 285 tests / 0 failures / 1 skip, screenshot 38/38, connected 42 tests / 0 failures / 1 opt-in skip, lint 0 errors / 5 warnings (4 existing, 1 scoped debug-test locale). Reproduced canonical 292-file source fingerprint. No cache defect/model-quality claim; real-model EN/ES QA remains unrun. Record: docs/validations/summary-language-per-execution.md."
+      "2026-11-14: Owner deferred the unresolved language-quality investigation in draft PR #28. The execution-state fix was independently validated in its isolated worktree, but physical synthetic QA still found mixed-language output after bounded prompt experiments. No PR code or experimental prompts are merged into main. Model capacity remains a hypothesis; independent validator blocked end-to-end acceptance."
     ],
-    "notes": "Added from the agreed 2026-11-12 discovery. Retained constructor-language reuse on parameterless Retry was reproduced and fixed by current action inputs; no model cache defect is established. Running/completed drafts retain their execution title/language; real model compliance remains unrun. Do not assume response caching or remove model reuse just to force different text. Keep source snapshot semantics and logs free of note bodies/questions. See docs/technical-discovery.md, Language Changes and Execution State."
+    "notes": "Explicitly deferred by the owner on 2026-11-14: exclude from automatic selection until explicitly resumed. Continue with embedding-pipeline and its dependency chain. Revisit at the first real Ask AI generation review, or earlier if related failures block progress, and resolve before mvp-offline-acceptance. Preserve draft PR #28, branch feature/summary-language-per-execution and its worktree, including uncommitted experiments. Main still lacks the per-execution state fix. No acceptance criterion or dependency is waived. Added from the agreed 2026-11-12 discovery. Constructor-captured ViewModel language is an investigation lead, not a reproduced diagnosis. Do not assume response caching or remove model reuse just to force different text. Keep source snapshot semantics and logs free of note bodies/questions. See docs/technical-discovery.md, Language Changes and Execution State. Clarification2026-11-20 supersedes UI/device-language ambiguity: explicitly resume after app-language-and-ai-guidance and generation-model-qualification are accepted; preserve draft PR28 and all historical evidence."
   },
   {
     "id": "embedding-pipeline",
@@ -370,14 +366,25 @@
       "ai-readiness-states",
       "note-chunking-and-index-state"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Fake embedder tests cover document/query formatting, input limits, float-vector dimensions, success/failure, and cancellation.",
-      "An explicitly opt-in instrumented check loads the pinned EmbeddingGemma .tflite from app-private storage; default tests never load or download a real model.",
+      "An explicitly opt-in instrumented check loads the pinned official EmbeddingGemma .task bundle from app-private storage; default tests never load or download a real model.",
       "WorkManager indexing respects cancellation, stores current embeddings/index markers, and makes capability-aware Ask readiness reachable."
     ],
-    "evidence": [],
-    "notes": "Use the pinned embeddinggemma-300M_seq512_mixed-precision.tflite, RETRIEVAL_DOCUMENT/RETRIEVAL_QUERY, 768-dimensional float vectors, and the 512-token model limit. Write embeddingModelId/hnswIndexVersion and retain the existing loader/warm-up integration contract without restoring the excluded telemetry upload backend. See docs/technical-discovery.md. Real-device functional/quality evidence replaces exhaustive embedding benchmarks."
+    "evidence": [
+      "2026-11-15 implementer IN PROGRESS, base9d165e5 plus isolated uncommitted worktree. Startup PASS /tmp/embedding-codex-baseline.log. Historical311unit/42connected results did not prove native compatibility. Raw opt-in exposed CCTDestination, then missing tokenizer ExternalFile; both were repaired narrowly. Official /1/ task183816181 SHA256913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad contains byte-identical original TFLite weights SHA256ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a. Intermediate native PASS1test2.32s, load330ms, document/query768 finite floats, repeated cosine1.00000 and related pair0.59717 (/tmp/embedding-codex-real-bundle.log), before final adoption followup. Final gate screenshot comparison failed6of38 previews after pinned metadata changed; inspect/regenerate expected references and rerun full comparison. Other gates/final-APK real rerun remain to be recorded; no passing/acceptance/commit/push claimed.",
+      "2026-11-15 implementer SELF-VERIFIED, ready for independent validation; no acceptance/commit/push. Base 9d165e5 plus isolated working tree. Final executable/test/build scope: 322 files, SHA256 6ae1b75a259055ca78ef6a3a3caca8582d4ba6514972bda92df6e0be620121c9. Gate and final real test ran at fingerprint 5f07fb8f4d841402e159f98fd197c4972e1beb5f935964edad65f3c548a26ba0; only verified trailing blank lines were removed afterward, with per-file before/after hashes in /tmp/embedding-codex-cleanup.log. No code body, tests, model pins or reference pixels changed after the passing gate. Canonical algorithm/scope and per-file manifest: C:/Users/JP/AppData/Local/Temp/embedding-codex-evidence/snapshot.json and source-fingerprint.txt.",
+      "Final gate: ANDROID_SERIAL=emulator-5554 timeout 600 bash scripts/gw.sh :buildSrc:test :app:testDebugUnitTest :app:testDebugScreenshotTestDefaultTestSuite :app:lintDebug :app:connectedDebugAndroidTest :app:transformReleaseClassesWithAsm :app:dependencyInsight --dependency transport-backend-cct --configuration debugRuntimeClasspath. PASS in 3m 51s, 144 tasks; raw /tmp/embedding-codex-final-gate.log. Unit: 45 suites / 318 tests / 0 failures / 0 errors / 1 intentional download skip. Connected: 43 tests / 0 failures / 0 errors / 2 opt-in skips on Thoughts_Test emulator-5554, Android 17/API37; raw XML app/build/outputs/androidTest-results/connected/debug/TEST-Thoughts_Test(AVD) - 17.xml. Default per-test logcats contain zero native-model load/result tags even with the task provisioned. Build logic: 3 real-AAR/fail-closed tests. Screenshots: 38/38, every diffPercent0.0; six AI setup references were reviewed/regenerated solely for visible version/task-size metadata changes after an initial honest 6/38 mismatch. Lint: 0 errors / 4 warnings.",
+      "Final real pinned TASK gate: adb -s emulator-5554 push C:/Users/JP/AppData/Local/Temp/opencode/thoughts-models/embedding_gemma.task /sdcard/Android/data/com.thoughts.app/files/models/embedding_gemma.task, then adb -s emulator-5554 shell am instrument -w -r -e class com.thoughts.app.ai.RealEmbeddingDeviceTest -e thoughtsRealEmbedding 1 com.thoughts.app.test/androidx.test.runner.AndroidJUnitRunner. PASS 1 executed test / 0 failures in 2.937s, native load488ms, document and query each768 finite floats, repeated-input cosine1.00000, related pair0.59717, file183816181 bytes, model_version embeddinggemma-300m-task-v1. Raw /tmp/embedding-codex-real-final.log and /tmp/embedding-codex-real-final-logcat.log, host metrics timestamp2026-11-15 02:23:57.033+01:00. Exact official task SHA913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad and byte-identical original TFLite entry proof are in the spec. Earlier CCT/tokenizer failures remain historical evidence, not passing results.",
+      "Guards PASS: dependencyInsight reports no CCT backend; schema diff exit0, generated .bak removed, git diff --check exit0. Snapshot and javap reports in C:/Users/JP/AppData/Local/Temp/embedding-codex-evidence verify preserved public factory descriptor, exactly one existing Dummy logger invocation and zero Proto/remote calls in transformed runtime artifacts. ALL scope is registered for all app variants; debug and release transform tasks completed. Runtime dependencies, LLM pin, manifest, ObjectBox schema and init remain unchanged; only the explicitly documented complete embedding TASK pin replaces the incompatible raw packaging. Independent validation and later compatible physical bilingual airplane-mode MVP acceptance remain pending.",
+      "2026-11-15 independent review followup: returned to in_progress to separate stable vector family embeddinggemma-300m from manifest pin version embeddinggemma-300m-task-v1. Previous gate/native evidence remains historical for its fingerprint; focused fresh runner/provider/ObjectBox verification is pending. Runtime adapter, logger instrumentation, task artifact, schema and UI are unchanged.",
+      "2026-11-15 identity repair self-verification: independent review found that the DI pin version was incorrectly reused as Embedding.modelId. Corrected the runner to store the stable family embeddinggemma-300m, while the separately named embeddingModelVersion parameter writes manifest.embeddingModelId=embeddinggemma-300m-task-v1. DI still supplies the compiled pin version. Replaced the test that asserted the conflation; real ObjectBox regressions use distinct family/version values, invoke the production provider and reopen the store. A model-free instrumented regression exercises the same provider with production repositories and pins.",
+      "Fresh repair gate: ANDROID_SERIAL=emulator-5554 timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.thoughts.app.ai.EmbeddingWorkSchedulingTest -> PASS in 1m 20s, 96 tasks (26 executed/70 up-to-date); /tmp/embedding-codex-identity-gate.log. Unit 45 suites/319 tests/0 failures/0 errors/1 intentional skip; focused connected 6 tests/0 failures/0 errors/0 skips, timestamp2026-11-15T13:11:01. The 4-case ObjectBox persistence suite passes, including production-provider family/version separation; default native load log matches remain zero. Preserved raw reports and exact timestamps in C:/Users/JP/AppData/Local/Temp/embedding-codex-identity-evidence/.",
+      "Current source/build fingerprint: 322 files SHA2567062af9e53ac3adb19b4b9ac2af3221c0cca6b4bd4574e89570f648ff4d8b2c3, same canonical algorithm/scope as prior evidence. Comparison against prior6ae1b75a259055ca78ef6a3a3caca8582d4ba6514972bda92df6e0be620121c9 changes exactly five runner/provider/test sources; changed-source-files.json records all before/after hashes. The remaining317 files, including native adapter, real-model test, model pins, buildSrc/Gradle instrumentation and screenshot references, are byte-identical. Reuse prior43-test full connected baseline (raw archived under embedding-codex-evidence/prior-connected), 38/38 screenshots, 3 build-logic checks, lint0errors/4warnings, CCT-absent/release-transform proof and real-model1PASS only for their unchanged components; fresh319-unit/6-device results establish this repair. Schema and whitespace guards pass, generated backup removed. Passing remains self-verification, not independent acceptance; physical bilingual offline MVP acceptance is still pending.",
+      "2026-11-15 independent Codex validator ACCEPT after the family/version repair. No blocking findings. Reviewed complete tracked/untracked inventory, source, spec amendments, architecture/security and six updated references. Independently verified all 322 source/build hashes (7062af9e53ac3adb19b4b9ac2af3221c0cca6b4bd4574e89570f648ff4d8b2c3), the five-file repair scope and EOF-only predecessor mapping. Inspected fresh 319-unit/6-device results, archived full 43-device run, 38 screenshot comparisons, 3 build-logic tests, lint, dependency/bytecode guards and real-model PASS; no duplicate Gradle/ADB execution was needed. Record: docs/validations/embedding-pipeline.md. The orchestrator persists acceptance; physical bilingual airplane-mode MVP acceptance remains a later feature."
+    ],
+    "notes": "MediaPipe Text Embedder uses the official versioned embedding_gemma.task (TASK; embeddinggemma-300m-task-v1), containing byte-identical historical TFLite weights plus the required SentencePiece tokenizer. Keep retrieval document/query formats, 768 finite floats, the estimated 512-token budget, body-guarded INDEXED/manifest writes, CHUNKED-preserving preflight, independent per-note retries and a bounded KEEP backlog. Build-only all-variant instrumentation selects the existing dummy logger while the CCT backend stays excluded. See the spec repair amendments. Final physical bilingual offline MVP acceptance remains separate."
   },
   {
     "id": "hnsw-semantic-retrieval",
@@ -387,13 +394,23 @@
     "depends_on": [
       "embedding-pipeline"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "A small deterministic fixture compares nearest-neighbor results with brute-force cosine as a correctness check.",
       "Dimension mismatch, empty index, deleted or superseded chunks, and source-note mapping are handled.",
       "Expected source chunks are retrieved from the agreed bilingual cases; observed timings are contextual, with no mandatory 1k/5k/10k scale benchmark."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-15 (implementer): base 43271c4 (accepted embedding-pipeline merge) plus uncommitted worktree feature/hnsw-semantic-retrieval. ./init.sh -> 'Baseline verification passed.' (BUILD SUCCESSFUL).",
+      "Unit: bash scripts/gw.sh :app:testDebugUnitTest --rerun -> BUILD SUCCESSFUL; 48 suites / 0 failures / 0 errors, including SemanticRetrieverTest 12, HnswEmbeddingQueryTest 7, SemanticRetrievalPersistenceTest 6 (25 new tests, fake vectors only, no socket/native model).",
+      "Screenshot: bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite -> BUILD SUCCESSFUL; 38 previews / 0 failures / diffPercent 0.0 (no reference change).",
+      "Lint: bash scripts/gw.sh :app:lintDebug -> BUILD SUCCESSFUL; 0 errors (pre-existing warnings only).",
+      "Schema: git diff --exit-code -- app/objectbox-models/default.json -> exit 0; git diff --check -> exit 0; no dependency/permission/UI/string change.",
+      "Opt-in real gate: ANDROID_SERIAL=emulator-5554, provisioned embedding_gemma.task, -e thoughtsRealRetrieval 1 -> RealSemanticRetrievalDeviceTest 1 test / 0 failures / 0 skipped; both EN and ES questions retrieved their expected note in top-3 (logged timings/model version, no note text).",
+      "Connected: ANDROID_SERIAL=emulator-5554 full :app:connectedDebugAndroidTest -> BUILD SUCCESSFUL; 45 tests / 0 failures / 0 errors / 3 skipped (the three opt-in real tests).",
+      "Scope guards: feature/ has no ai/data import; nearestNeighbors only in repository + retriever; no manifest/dependency/permission/backup/init change.",
+      "2026-11-15 (independent validator): ACCEPT. All 8 scenarios pass; 0 Critical/High/Medium/Low findings. Validation record: docs/validations/hnsw-semantic-retrieval.md. Reran no checks (evidence fresh); inspected unit 48 suites / 25 new tests, screenshot 38/38, lint 0 errors, schema guard exit 0, git diff --check, opt-in real gate 1/0/0, connected 45/0/3 skipped, scope guards. Durable docs reviewed."
+    ],
     "notes": "Keep the existing 768-dimensional COSINE HNSW contract and bounded candidates. Exhaustive recall/latency studies and parameter sweeps are deferred by the 2026-11-12 discovery. See docs/technical-discovery.md."
   },
   {
@@ -404,13 +421,22 @@
     "depends_on": [
       "note-chunking-and-index-state"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Unit tests cover bilingual tokenization, stopwords, title boost, and length normalization.",
       "Exact names and dates are found in the small agreed bilingual fixture set.",
       "Empty/no-match queries and source mapping have deterministic checks without requiring an FTS5 prototype or algorithm benchmark campaign."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-16 (Codex planner only): docs/specs/lexical-scorer.md prepared on feature/lexical-scorer from main 8933f78e9b450b75380e90bd18fa4a7b2a0b59dd, issue #33. Defines bilingual BM25-lite, source-valid corpus snapshots, title/length scoring, atomic manifest preservation and focused verification. ./init.sh passed on main (19s) and isolated worktree (21s); raw logs /tmp/lexical-scorer-base-init.log and /tmp/lexical-scorer-worktree-init.log. No implementation or independent validation; status remains not_started. Await owner instruction before implementer.",
+      "2026-11-16 (Codex implementer): implemented docs/specs/lexical-scorer.md in the uncommitted feature/lexical-scorer worktree based on 8933f78e9b450b75380e90bd18fa4a7b2a0b59dd, issue #33. Model-free bilingual BM25-lite, coherent valid CHUNKED/INDEXED corpus snapshots, raw-score/source mapping, cancellation and atomic lexical/chunk/embedding manifest preservation. No UI/schema/dependency/permission/model changes. Shared domain chunk version preserves the existing NoteChunker alias at 1.",
+      "Startup: timeout 600 ./init.sh -> BUILD SUCCESSFUL in 14s; 46 tasks up-to-date; Baseline verification passed. Raw /tmp/lexical-scorer-implementer-init.log.",
+      "Final required checks: timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug -> BUILD SUCCESSFUL in 43s; 53 tasks (9 executed, 44 up-to-date). Raw C:/Users/JP/AppData/Local/Temp/lexical-scorer-implementer-checks-final.log. Unit XML app/build/test-results/testDebugUnitTest: 52 suites / 381 tests / 0 failures / 0 errors / 1 intentional RealModelPackDownloadTest opt-in skip. New suites LexicalTokenizerTest 6, Bm25LexicalScorerTest 9, LexicalRetrieverTest 10, LexicalRetrievalPersistenceTest 7; five additional manifest/writer regressions.",
+      "Lint raw app/build/reports/lint-results-debug.xml: 0 errors / 4 existing warnings (ModifierParameter, DataExtractionRules, ObsoleteSdkInt, UsableSpace), all outside changed files. Initial run: 381 tests / 2 assertion failures / 1 skip; fixed only test assertions to require exact type/message and original cause identity across coroutine stack-trace recovery, plus an explicit test API opt-in. Production behavior was unchanged; final full rerun passed.",
+      "Freshness: all 331 app/src files SHA256 1c5caac4e0a1160380ec7cb1fbc999e3f5fc9c4a3a2d97b223ad683452afd9e8. Canonical algorithm: repo-relative paths with / sorted StringComparer.Ordinal; each line path + TAB + lowercase SHA256(file bytes) + LF; hash the UTF-8 no-BOM concatenation. No source/test changes after the final run. git diff --check and ObjectBox schema guard exited 0; generated schema-only line-ending rewrite/.bak were cleaned without changing schema. No connected/screenshots/real-model checks required by backend-only spec.",
+      "State: passing means implementer self-verification only, not accepted. Durable architecture/domain/technical/glossary/risks and PROGRESS updated. User explicitly requires approval before validator; no validator, commit, push, or PR. Full-scan cost and documented accent/stopword/date limitations remain; final physical bilingual acceptance remains separate.",
+      "2026-11-16 (independent validator): ACCEPT. All 8 scenarios and all 6 Validator Checklist items pass; 0 Critical/High/blocking findings. Validator reran focused suites (9 suites / 82 tests / 0 failures), reproduced the 331-file fingerprint 1c5caac..., inspected the full 381-test XML, lint 0 errors / 4 pre-existing warnings, schema guard exit 0, git diff --check, scope guards, atomic manifest merge and writer regressions. Medium delivery-hygiene finding only: untracked generated gradle/gradle-daemon-jvm.properties (toolchainVersion=25) must not be committed; orchestrator deleted it. Low findings: PROGRESS wording, missing trailing newlines in four docs, dispatcher wording, one test name/observation gap. Record: docs/validations/lexical-scorer.md."
+    ],
     "notes": "ObjectBox has no FTS or BM25; keep the planned Kotlin BM25-lite scorer. A SQLite FTS5 sidecar is a later fallback, not an MVP dependency. See docs/risks-and-open-questions.md."
   },
   {
@@ -422,14 +448,25 @@
       "hnsw-semantic-retrieval",
       "lexical-scorer"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Unit tests cover normalization, weights, relevance threshold, bounded context candidates, and deduplication.",
       "The small agreed bilingual fixture set checks expected source retrieval and supported answers.",
       "No-context queries return an empty retrieval result; exhaustive lexical-only/semantic-only/hybrid recall comparisons are deferred."
     ],
-    "evidence": [],
-    "notes": "Keep hybrid retrieval, starting with 0.4 lexical/0.6 semantic and top 5-8 chunks within the 2k context budget. The reduced evaluation does not replace hybrid retrieval with a single ranking path. See docs/build-brief.md."
+    "evidence": [
+        "2026-11-16 independent validation: ACCEPT, completed by parent validator after the Sol subagent hit its usage limit. Subagent reviewed core code and reproduced 339-file app/src SHA256 2189cacc758999c2118dbf8ce15d80d9ea332b235296313731405683a0470de5. Parent completed code/test/security/docs review and raw evidence inspection: 55 JVM suites, 409 tests, 0 failures/errors, 1 intentional skip; lint 0 errors/15 pre-existing warnings; schema/scope/diff guards clean. Recovered original emulator-5554 RealHybridRetrieval logcat at 18:29:32/38: EN/ES expected_rank=0 and fact_present=true, lexical_candidates=1, semantic_candidates=6, context_tokens=32/39, embeddinggemma-300m-task-v1, consistent with successful hybrid-real-gate3.log. Later semantic run overwrote connected XML, so exact original XML count is historical rather than freshly inspected. No Gradle/device rerun needed: source fingerprint unchanged and recovered real execution evidence resolves skip concern. No blocking security issues. Clarified docs to say no generation model; generated Java 25 daemon criteria moved outside worktree and excluded from delivery. Physical bilingual airplane-mode MVP acceptance remains separate.",
+      "2026-11-16 (implementer): implemented docs/specs/hybrid-ranking.md in the uncommitted feature/hybrid-ranking worktree based on 2bbec226540059bfc81a92aa1b3db54fcdb811f7 (already contains accepted hnsw-semantic-retrieval and lexical-scorer), issue #35. Added domain/retrieval/HybridRetrieval.kt (HybridRetriever port, HybridChunk/HybridSearchResult, weights 0.4/0.6, inclusive 0.4 floor, 6 default / 8 maximum chunks, 20-candidate pools, 3 chunks per note, 1,336-token budget, 16-token overhead, estimatedContextTokens), the pure ai/retrieval/HybridScoreFusion.kt (raw/maxRaw lexical, clamped 1-distance semantic, literal weights without renormalization, non-finite and below-floor drops, best-score chunk union with lexical metadata, deterministic ties fused/semantic/lexical/chunkId, per-note cap, budget skip without truncation), ai/retrieval/WeightedHybridRetriever.kt (1..8 validation, blank-query short circuit, semantic-then-lexical 20-candidate calls, unchanged failure/cancellation propagation, no retry/cache/log/write), the RetrievalModule binding and AiEntryPoint.hybridRetriever(). No Ask AI UI/prompt/generation/persistence, schema, dependency, permission, manifest, backup, string, navigation, screenshot or init.sh change.",
+      "Startup baseline: ./init.sh exited 0 with BUILD SUCCESSFUL in 33s and printed Baseline verification passed on this base before implementation. No separate assembleDebug was run after the change because :app:testDebugUnitTest compiled the changed debug variant sources and resources.",
+      "Final required checks: bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug -> BUILD SUCCESSFUL in 52s; raw log C:/Users/JP/AppData/Local/Temp/opencode/hybrid-final-checks.log. Unit XML app/build/test-results/testDebugUnitTest: 55 suites / 409 tests / 0 failures / 0 errors / 1 intentional RealModelPackDownloadTest opt-in skip. New suites: HybridScoreFusionTest 10, HybridRetrieverTest 11, HybridRankingPersistenceTest 7 (28 tests; 381 -> 409). Fusion tests use hand-calculated values for both weights, missing modality, the inclusive floor, clamping, non-finite drops, exact 0.7/0.5 ties, chunk union, the 3-per-note cap, the 8-chunk cap, the small-budget skip-and-continue case, an oversized single chunk and the 2,048-512-200 arithmetic; the real-store suite covers EN/ES expected sources, a CHUNKED lexical-only note, the note cap, 7-of-8 chunks under the budget and no note/chunk/embedding writes.",
+      "Lint raw app/build/reports/lint-results-debug.xml: 0 errors / 15 warnings, none in the new files (7 GradleDependency and 4 NewerVersionAvailable in the untouched gradle/libs.versions.toml, plus pre-existing ModifierParameter, DataExtractionRules, ObsoleteSdkInt and UsableSpace).",
+      "2026-11-16 (opt-in real gate): pushed the pinned 183,816,181-byte embedding_gemma.task to /sdcard/Android/data/com.thoughts.app/files/models/ on serial emulator-5554 (Thoughts_Test(AVD), API 37, sdk_gphone16k_x86_64), then ANDROID_SERIAL=emulator-5554 bash scripts/gw.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.thoughts.app.ai.RealHybridRetrievalDeviceTest -Pandroid.testInstrumentationRunnerArguments.thoughtsRealRetrieval=1 -> BUILD SUCCESSFUL; XML app/build/outputs/androidTest-results/connected/debug: 1 test / 0 failures / 0 errors / 0 skipped in 64.456s. Logged counts only: en elapsed_ms=6762 lexical_candidates=1 semantic_candidates=6 hits=1 max_chunks_per_note=1 context_tokens=32 expected_rank=0 fact_present=true model_version=embeddinggemma-300m-task-v1; es elapsed_ms=6171 lexical_candidates=1 semantic_candidates=6 hits=1 max_chunks_per_note=1 context_tokens=39 expected_rank=0 fact_present=true. Raw logs C:/Users/JP/AppData/Local/Temp/opencode/hybrid-real-gate3.log and hybrid-real-gate.log. No question, note or chunk text was logged; the run uninstalls the app, and the pushed model path was verified absent afterwards.",
+      "2026-11-16 (fixture correction found by the gate): the first opt-in run failed with lexical_candidates=0 and an empty context because the shared agreed fixture wrote contentHash='fixture-hash', which the production lexical snapshot rejects. app/src/androidTest/kotlin/com/thoughts/app/ai/RetrievalFixtures.kt now writes the real lowercase SHA-256 of each body and adds expectedFact per question; no production code, semantic assertion or note text changed. The same provisioned model reran the accepted gate RealSemanticRetrievalDeviceTest -> 1 test / 0 failures / 0 skipped in 63.103s (C:/Users/JP/AppData/Local/Temp/opencode/hybrid-semantic-regression.log), so the accepted semantic expectation still holds.",
+      "Guards: git diff --exit-code -- app/objectbox-models/default.json exit 0 after removing the generated CRLF rewrite and default.json.bak; git diff --check exit 0; no com.thoughts.app.ai or com.thoughts.app.data import exists under app/src/main/kotlin/com/thoughts/app/feature; SemanticRetrieval.kt, LexicalRetrieval.kt, EmbeddingSemanticRetriever.kt, ChunkLexicalRetriever.kt, Bm25LexicalScorer.kt and LexicalTokenizer.kt are unchanged; git status shows only the eight new files, RetrievalModule.kt, AiEntryPoint.kt, the androidTest fixture, hybrid-ranking.md, feature_list.json and the four docs; no gradle/gradle-daemon-jvm.properties was left behind.",
+      "Freshness: base plus this uncommitted worktree; all 339 files under app/src SHA256 2189cacc758999c2118dbf8ce15d80d9ea332b235296313731405683a0470de5 (pre-change: 331 files / a2ded19cfeacd0a47642b74b27281cdb553c4d9356c528ee68180ed9ff48eaff). Canonical algorithm: repo-relative paths with / sorted StringComparer.Ordinal; each line path + TAB + lowercase SHA256(file bytes) + LF; hash the UTF-8 no-BOM concatenation. No source/test changes followed the final verification; documentation/state edits do not affect that fingerprint.",
+      "State: passing means implementer self-verification only, not accepted. ARCHITECTURE.md, docs/technical-discovery.md, docs/domain-model.md, docs/risks-and-open-questions.md and PROGRESS.md were updated as-built. The owner explicitly requires approval before the validator, so no independent validator, commit, push or PR happened. Residual risks: untuned 0.4/0.6 weights and 0.4 floor, relative lexical normalization admitting a lone rare-token match, strict semantic-only evidence (~0.667 similarity), CHUNKED notes surfacing only as the strongest lexical match, legitimate under-fill below 5 chunks, sequential retrieval latency, and non-atomic cross-retriever snapshots; emulator evidence is not physical-device acceptance."
+    ],
+    "notes": "Keep hybrid retrieval, starting with 0.4 lexical/0.6 semantic and top 5-8 chunks within the 2k context budget. The reduced evaluation does not replace hybrid retrieval with a single ranking path. See docs/build-brief.md. As-built 2026-11-16: normalization, weights, the inclusive 0.4 floor, chunk union, the 3-chunks-per-note cap and the 1,336 estimated-token budget are implemented behind HybridRetriever; Ask AI wiring, prompts, grounded answers and answer source mapping remain in ask-ai-chat-ui and ask-ai-grounded-answer."
   },
   {
     "id": "transform-note-selection",
@@ -499,14 +536,51 @@
       "ai-readiness-states",
       "hybrid-ranking"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Compose UI test renders messages and streaming state.",
       "Stop cancels generation and clears the partial reply.",
       "Leaving the screen discards the Ask Session."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-16 independent native validator: ACCEPT; docs/validations/ask-ai-chat-ui.md. Reproduced exact 355-file app/src fingerprint b4ecd7603e9735973de2d19a19ffe5833968ce36e793cb2d2da4877d8232b7b0; inspected raw 420 JVM / 53 Android / 46 screenshot results with zero failures, lint 0 errors / 6 warnings, full diff, lifecycle/privacy/locale behavior and narrow/dark screenshots. No Critical/High/Medium findings; three Low notes recorded. Parent persisted acceptance after validator verdict.",
+      "2026-11-16 implementer self-verification only, base 1bde458773fa27b78af5565f7be40fa8aae6cffb plus uncommitted feature/ask-ai-chat-ui worktree, issue #37. Parent startup timeout 600 ./init.sh passed (BUILD SUCCESSFUL in 30s); log C:/Users/JP/AppData/Local/Temp/thoughts-ask-ai-baseline.log. Native sequential planner/implementer fallback followed failed opencode session ses_e19b8a24cffeEBoprayA4HOMjb (expired provider API key, HTTP401 before work). No independent acceptance or commit by implementer.",
+      "Final gate: ANDROID_SERIAL=emulator-5556 timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug :app:testDebugScreenshotTestDefaultTestSuite :app:connectedDebugAndroidTest -> exit0, BUILD SUCCESSFUL in 4m49s. Raw log C:/Users/JP/AppData/Local/Temp/thoughts-ask-verified-final.log. Unchanged applicable JVM/screenshot inputs reused up-to-date successful results; changed instrumented test compiled and full device suite executed.",
+      "Raw unit XML app/build/test-results/testDebugUnitTest: 56 suites / 420 tests / 0 failures/errors / 1 intentional RealModelPackDownloadTest skip; 11 new AskAiViewModelTest cases cover gate/blank rejection, stages/coalescing/final flush, single flight, Stop/clear, replacement/no history, EN-ES-EN snapshots, failure/empty streams, honest unavailable and actual late non-cooperative emission invalidation. Successful execution also recorded in C:/Users/JP/AppData/Local/Temp/thoughts-ask-final-checks.log.",
+      "Full device XML app/build/outputs/androidTest-results/connected/debug/TEST-Pixel_9(AVD) - 17.xml: 53 tests / 0 failures/errors / 4 intentional real-model opt-in skips. Pixel_9 AVD, Android17/API37, sdk_gphone16k_x86_64, serial emulator-5556 exclusively assigned and run serially. All 7 new AskAiTest cases and 9 AppNavigationTest cases passed. Focused Ask run also passed 7/7 (thoughts-ask-focused-connected.log). No real model/download needed. Tests verify keyboard-hidden insets with bounded waitUntil, streaming/Stop, clear and replacement, tab/Back/setup exits, reselect/recreation and configuration-language snapshots.",
+      "Screenshots: updateDebugScreenshotTestDefaultTestSuite then testDebugScreenshotTestDefaultTestSuite, 46 cases / 0 failures/errors/skips; raw compare XML app/build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results. Eight new Ask references and the intentionally updated prior blocked Ask reference were visually inspected, including dark and 320dp at 1.3x/2x with visible Stop/composer/clear controls. Update log thoughts-ask-final-checks.log; compare logs thoughts-ask-final-device-screenshots.log and thoughts-ask-verified-final.log.",
+      "Lint raw app/build/reports/lint-results-debug.xml: 0 errors / 6 warnings: four existing (ModifierParameter, DataExtractionRules, ObsoleteSdkInt, UsableSpace) plus two Low new warnings (EmptySuperCall on super.onCleared; AppBundleLocaleChanges in debug-only locale test host). No rule suppressed. Initial internal Kotlin FIR lint crash resolved on stable-source rerun; initial UI failures led to IME dismissal and corrected answer assertion, then bounded IME synchronization fixed a flaky Back test. Failed logs thoughts-ask-unit-lint.log, thoughts-ask-connected.log and thoughts-ask-final-device-screenshots.log are retained in host Temp.",
+      "Freshness: 355 files under app/src, canonical SHA256 b4ecd7603e9735973de2d19a19ffe5833968ce36e793cb2d2da4877d8232b7b0. Algorithm: repo-relative / paths sorted ordinal; each line path+TAB+lowercase SHA256(file bytes)+LF; UTF8 no-BOM concatenation hashed. No app/src change after final gate. git diff --check passed; normalized ObjectBox schema equals HEAD and generated .bak removed; no main manifest/dependency/pin/init change, no ai/data imports in new feature code, no user-content logging or persistence. Only non-exported debug host injects a fake; production honestly reports answering unavailable until ask-ai-grounded-answer. Real grounding/sources/save and physical bilingual/TalkBack acceptance remain successors."
+    ],
     "notes": "Keep the existing ephemeral Ask Session and its exit/stop behavior; sources remain hidden by default. Each new execution takes the current UI language while running work/drafts retain their initial language. This revision adds no follow-up capability, conversation memory, or persisted history. The stable feature id is retained. See DESIGN.md and docs/domain-model.md."
+  },
+  {
+    "id": "ask-ai-answer-pipeline",
+    "area": "ask-ai",
+    "title": "Run the Ask AI answer pipeline and disclose context sources",
+    "user_visible_behavior": "Ask AI executes local hybrid retrieval and generation, streams a temporary draft, returns an app-owned refusal without generation when no usable context exists, and exposes retained context sources on demand. This engineering slice does not certify model factual accuracy, semantic refusal, or generated output language.",
+    "depends_on": [
+      "hybrid-ranking",
+      "ask-ai-chat-ui"
+    ],
+    "status": "accepted",
+    "verification": [
+      "Deterministic prompt, retrieval, persistence, ViewModel and UI tests cover bounded context, source mapping/opening, empty-context zero-generation refusal, failures, cancellation and frozen per-execution language requests.",
+      "Production DI reaches the actual pinned runtime; native-boundary evidence verifies source/question/language/configuration and fresh conversations without claiming generated output quality.",
+      "Debug observation is opt-in and synthetic-only, release contains no callback/content storage, and no diagnostic protocol or few-shot probe is adopted as product behavior."
+    ],
+    "evidence": [
+      "2026-11-17 independent native validator: ACCEPT under authorized engineering-only contract; docs/validations/ask-ai-answer-pipeline.md. Reproduced369-file SHA25661e59c49f54e5b4039c627c27dde5ca580f549e12079c5471ac58c9772d73c62; raw441JVM/2affectedE2E green, lint0errors6existingwarnings; prior56device/53screens reused for unchanged UI; actual4native request pairs equal reconstructed requests; release no callback/content capture. DAG30acyclic,19accepted records preserved; original grounding/language BLOCK and final qualification gates retained. No Critical/High/Medium engineering findings. Parent persists acceptance and local commit; no push/PR.",
+      "2026-11-17 implementer self-verification for NEW owner-authorized mechanical contract docs/specs/ask-ai-answer-pipeline.md, issue40. Continues inherited feature/ask-ai-grounded-answer worktree on base1a3eae61a4f4f167cdea75757d882cf456580452 without reset/copy. passing means engineering only, ready for independent validator; no acceptance/commit/push/PR. Original ask-ai-grounded-answer stays blocked and generation-model-qualification not_started; semantic fixture gates unchanged.",
+      "Reviewed inherited generator/prompt/source/DI/runtime/language/lifecycle against new explicit contract. Found narrow competing source-open race: an earlier cancelled non-cooperative lookup could navigate before a newer selection within same exchange. Added per-open sequence invalidation and observable navigation regression newerSourceSelectionInvalidatesAnEarlierNoncooperativeLookup. No prompt/model/retrieval change. Removed exploratory protocol matrix and unused debug InferenceTestEntryPoint; archived source in host Temp thoughts-grounded-probe-source-before-pipeline.kt, preserving diagnostic output history and all original real fact/refusal/native-boundary assertions.",
+      "Generated untracked updateDaemonJvm criteria explicitly pinned machine toolchain25; preserved in C:/Users/JP/AppData/Local/Temp/thoughts-pipeline-generated-daemon-9e89425166fb42569a7ddab3462098f5.properties, excluded from repo. Standard timeout 600 bash ./init.sh WITHOUT it passed BUILD SUCCESSFUL in 10s; raw thoughts-pipeline-no-daemon-criteria-baseline.log in same host Temp. Parent split startup had passed12s separately (thoughts-pipeline-split-baseline.log). ObjectBox JSON normalized equal to HEAD; generated backup removed; init/pins/dependencies/main manifest unchanged.",
+      "Fresh affected gate: timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest -> exit0 BUILD SUCCESSFUL in 1m40s; C:/Users/JP/AppData/Local/Temp/thoughts-pipeline-focused-checks.log. Raw app/build/test-results/testDebugUnitTest:58 suites/441 tests/0 failures/errors/1 intentional opt-in skip. Includes15 AskAiViewModel tests, prompt/generator real-store/budget/no-write/cancellation tests. Lint XML app/build/reports/lint-results-debug.xml:0 errors/6 existing warnings; test APK compiled. Later only instrumented Back synchronization changed; main/JVM inputs unchanged, so these results remain fresh.",
+      "Focused affected UI gate: ANDROID_SERIAL=emulator-5556 timeout 600 bash scripts/gw.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.thoughts.app.askai.AskAiTest#sourcesStartCollapsedExpandSurviveRecreationAndOpenCurrentNote,com.thoughts.app.askai.AskAiTest#deletedSourceShowsUnavailableWithoutNavigatingOrCreatingANote -> exit0 BUILD SUCCESSFUL in 49s,2 tests/0 failures/errors/skips. Raw thoughts-pipeline-source-open-device-final.log in host Temp; current connected XML app/build/outputs/androidTest-results/connected/debug/TEST-Pixel_9(AVD) - 17.xml. First attempt failed because negative message checks ran before async Back returned to Ask; retained thoughts-pipeline-source-open-device.log. Added bounded wait for actual ask_send destination, preserving all assertions, with no extra Back/keyboard action or product-navigation workaround. Only emulator5556 was used; phone not touched in this phase.",
+      "Prior unaffected evidence explicitly reused: full56 default-device tests (all9 Ask/all9 navigation) and53 screenshot comparisons, zero failures; full device XML preserved C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/full-device, screenshot XML app/build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results, raw thoughts-grounded-device.log. Source-open behavior changed and was freshly covered by two focus cases; all other UI/navigation/screenshot inputs remain unchanged. All7 source/refusal PNG references were visually inspected, including dark and320dp1.3x/2x. No redundant broad suite/assemble rerun.",
+      "Actual native artifacts reviewed and equality checked all4 synthetic requests: physical-final-grounded-native-boundary.jsonl matches corresponding reconstructed system/prompt exactly; thread litert-lm-engine, initial_messages0/tools0, output512, topK10/topP.95/temp0/seed0. Artifact SHA2564b84f769727eef9abbdec0d64602454e16d5e792b40f56d776bab1816840ae9a; baseline native artifact SHA2568fe84392aadffb822c4eaa2c35430116fd2a9cb8772a6d1fb7d0a07a494181a3, under host Temp thoughts-grounded-evidence. Existing actual phone24129PN74G Android16/API36 and exact pinned model/version evidence retained. Failed native text remains FAILED semantic evidence, not certified by pipeline passing. Native adapter/debug/release observer files unchanged since physical capture and successful release packaging; javap release class independently confirms no callback/content field. Ordinary debug callback null; opt-in real teardown clears it even on failure. No production content logging.",
+      "Final freshness: 369 files app/src canonical SHA256 61e59c49f54e5b4039c627c27dde5ca580f549e12079c5471ac58c9772d73c62; ordinal repo-relative / paths, each path+TAB+lowercase fileSHA256+LF, UTF8 noBOM concatenation hashed. No relevant source changed after final checks. All19 accepted feature objects equal HEAD exactly;30-node DAG acyclic, Save/Offline require pipeline, final retains original grounding+qualification+summary-language gates. No new model/network/schema/configuration-cache rule. Ready for independent mechanical/privacy/DAG review only."
+    ],
+    "notes": "Owner-authorized contract split on 2026-11-17. Existing uncommitted engineering work and raw evidence originate in ask-ai-grounded-answer, which remains blocked with its original semantic gates/history intact. This feature requires implementer review and independent validator acceptance; no status is inherited from prior tests. Spec: docs/specs/ask-ai-answer-pipeline.md. Save remains separate; final MVP requires grounding, generation qualification and summary language acceptance."
   },
   {
     "id": "ask-ai-grounded-answer",
@@ -515,50 +589,33 @@
     "user_visible_behavior": "Ask AI retrieves top chunks, answers only from that context, and shows sources on demand; when no context is relevant it refuses instead of inventing.",
     "depends_on": [
       "hybrid-ranking",
-      "ask-ai-chat-ui"
+      "ask-ai-chat-ui",
+      "ask-ai-answer-pipeline",
+      "generation-model-qualification",
+      "app-language-and-ai-guidance"
     ],
-    "status": "not_started",
+    "status": "blocked",
     "verification": [
       "Fake retrieval and LLM tests cover grounded answers and source mapping; insufficient context returns the fixed response without invoking generation.",
-      "The small agreed Spanish/English fixture set checks supported facts, expected source notes, and questions with no usable answer.",
-      "Sources expand and open the source note; new executions follow the current UI language without changing running output or existing drafts."
+      "The agreed same-language English and Spanish note/question/output fixtures check supported facts, expected source notes and contextual refusal without invented entity counts. Translation/cross-language retrieval is best effort, not guaranteed; all notes remain eligible.",
+      "Sources expand and open source notes; new executions use the persisted app-language setting, independently of device locale, without changing running output or existing drafts."
     ],
-    "evidence": [],
-    "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md."
-  },
-  {
-    "id": "save-answer-as-note",
-    "area": "ask-ai",
-    "title": "Save an Ask AI answer as a note",
-    "user_visible_behavior": "The user saves an Ask AI answer as a Generated Note with provenance, or discards it without changing the library.",
-    "depends_on": [
-      "ask-ai-grounded-answer"
+    "evidence": [
+      "2026-11-17 independent native validator: BLOCK; docs/validations/ask-ai-grounded-answer.md. Independently reproduced final 367-file app/src SHA256 71c80bc41f936e3923b47a91a270deac513d43ad770de108558c9e181d4c3e00 and inspected raw 440 JVM/56 device/53 screenshot results, lint0errors6warnings, exact synthetic requests and actual native outputs. High finding: false refusals for supported Friday/viernes and invented2attendees from2demos. Actual native-boundary request instrumentation remains the next diagnostic step; no additional concrete pipeline defect or established capacity/cache cause. Feature remains blocked; no acceptance/commit/push/PR.",
+      "2026-11-17 implementer: BLOCKED on actual grounded-answer quality; not passing or independently accepted. Implemented only docs/specs/ask-ai-grounded-answer.md on base 1a3eae61a4f4f167cdea75757d882cf456580452 plus uncommitted feature/ask-ai-grounded-answer, issue #39. User explicitly chose native sequential planner/implementer/validator subagents. No commit, push, PR, model change or retrieval retuning.",
+      "Startup parent timeout 600 bash ./init.sh passed BUILD SUCCESSFUL in 19s; raw C:/Users/JP/AppData/Local/Temp/thoughts-grounded-baseline.log. Final affected gate timeout 600 bash scripts/gw.sh :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest passed BUILD SUCCESSFUL in 1m14s; raw thoughts-grounded-repair2-checks.log in same host Temp. Packaging assembleDebug was needed to put the changed prompt into the real-device APK. Raw unit XML:58 suites/440 tests/0 failures/errors/1 intentional model-download opt-in skip; lint0 errors/6 existing warnings. Latest capture-only instrumentation evidence addition compiled in19s (thoughts-grounded-capture-package.log).",
+      "Full UI/default device gate before prompt-only repairs: ANDROID_SERIAL=emulator-5556 timeout 600 bash scripts/gw.sh :app:testDebugScreenshotTestDefaultTestSuite :app:connectedDebugAndroidTest passed BUILD SUCCESSFUL in 6m39s; log thoughts-grounded-device.log.56 device tests/0 failures/errors/5 real-model opt-in skips; all9 AskAiTest and9 AppNavigationTest passed. Full XML preserved C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/full-device.53 screenshot comparisons/0 failures/errors/skips; all7 new source/refusal PNGs inspected including dark/320dp1.3x/2x. UI/navigation implementation and tests unchanged since this successful run; later changes are prompt, corresponding JVM expectations and opt-in real evidence only. Reference update log thoughts-grounded-checks.log.",
+      "Mandatory real quality FAILED, final raw C:/Users/JP/AppData/Local/Temp/thoughts-grounded-real-capture.log: direct adb -s emulator-5556 shell am instrument -w -r -e class com.thoughts.app.ai.RealGroundedAnswerDeviceTest -e thoughtsRealGroundedAnswer 1 com.thoughts.app.test/androidx.test.runner.AndroidJUnitRunner under timeout 600;1 executed test/1 failure/no skip. adb process exit0 does not mean test success. English supported question falsely refuses; Spanish supported question gives shorter false refusal; absent attendee count invents2/2. in EN/ES from notes mentioning two demos. Both empty-library bypasses passed with no GENERATING stage. Prior raw thoughts-grounded-real.log, thoughts-grounded-real-repair1.log and thoughts-grounded-real-repair2.log preserve initial false refusal and scoped repairs; requirements were not relaxed.",
+      "Real environment: exclusively assigned emulator-5556, Pixel_9 AVD Android17/API37 sdk_gphone16k_x86_64; pinned gemma-3-1b-it-int4-qat (584417280 bytes) and embeddinggemma-300m-task-v1 (183816181 bytes), prompt ask-v1, CPU. Used existing hash-verified host cached models, no downloads. Full synthetic outputs preserved outside git in C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/real-final-synthetic-review.txt; all content-free metrics real-all-metrics.log. Initial and repair1/repair2 private reviews also preserved there. No physical-phone or final airplane-mode acceptance claimed.",
+      "Request/state inspection: real-final-synthetic-requests.txt in same evidence directory reconstructs each request immediately before real generation through the same production LlmAskAnswerGenerator plus real retrieval/current note/chunk repositories and a recorder engine. This is NOT interception of the actual native invocation and cannot satisfy native output assertions. Inspection confirms Friday/viernes in exact correct source note, current question, English/Spanish execution instructions, output512/temp0.0, estimated whole budgets735/749/740/753<=2048, no previous turns. Runtime adapter creates fresh Conversation per request; repeated output alone is not diagnosed as caching. Unsupported attendee counts and false refusals remain an unresolved prompt/runtime/model-quality blocker; model capacity is not established as root cause.",
+      "Freshness: final 367 files under app/src canonical SHA256 71c80bc41f936e3923b47a91a270deac513d43ad770de108558c9e181d4c3e00; sorted repo-relative / paths, path+TAB+lowercase fileSHA256+LF, UTF8 noBOM concatenation hashed. Production/real-gate code unchanged after final run. New ObjectBox tests use dedicated read owner with owner-thread closeThreadResources, eliminating initial fixture-only non-owner close warnings. Schema normalized equal to HEAD, generated backup removed; pins/dependencies/main manifest/init unchanged. Provisioned model files and two test-only synthetic cache files removed from emulator after host preservation. Branch remains uncommitted for independent blocker review.",
+      "2026-11-17 resumed repair after independent validator BLOCK; owner explicitly authorized physical phone7ab30a4b and deleting/recreating notes, not models/setup/tags. Physical24129PN74G Android16/API36 app0.1.0 code1; installed/new APK signing certificate matches SHA2563cd92124536dbc437bf53242964746d1f0698b4685465093eb23f30f9b047a7a. Used install-r-t and direct instrumentation only; no uninstall/pm-clear/physical connected Gradle run. Existing downloaded model SHA256s match both pins before and after tests. Notes-only fixture purge preserved license/model rows/tags and restored prior manifest; preservation assertions passed.",
+      "Actual native observation added through debug-only NativeLlmTestObserver at exact createConversation and sendMessageAsync call sites. Callback disabled outside opt-in synthetic test; release has no callback/state and only no-op. Physical native baseline fails all4 facts/refusals, matching emulator. Actual SDK objects confirm correct context/question/language, engine owner thread, initial_messages0/tools0, maxOutput512, sampler topK10/topP.95/temp0/seed0/default template. Request reconstruction matches those actual arguments. Exact0.19.1 SDK source supports temperature0 and expected Gemma3 system-prefix merge; no concrete runtime/template mismatch found. No capacity/caching certainty claimed.",
+      "Controlled same-model protocol probes: inline tasks/quoted data fix some refusals but long literal refusal is copied onto supported answers; typed marker alone still invents counts. Final generic unrelated few-shot+alternate-fact probe passes Friday/viernes and Wednesday/miercoles, but invents two attendees from demos and seven artists from easels; Spanish also mixes English ('Six artistas') or returns English. No experimental protocol adopted in production and no acceptance criteria/model/retrieval changes. Raw final thoughts-grounded-physical-fewshot-final.log reports1 test/1 failure; all real-output assertions remain independent of probe outcomes.",
+      "Physical evidence under C:/Users/JP/AppData/Local/Temp/thoughts-grounded-evidence/: physical-baseline-grounded-native-boundary.jsonl and matching request/review; physical-protocol-grounded-protocol-probe.txt; physical-typed-probe.txt; physical-final-grounded-native-boundary.jsonl (actual calls, cases labeled), physical-final-grounded-protocol-probe.txt (10 controlled cases), physical-final-grounded-synthetic-review.txt, physical-final-grounded-synthetic-requests.txt, physical-all-metrics.log. Only agreed synthetic data persisted. Four test-only phone cache files removed after host preservation; phone retains latest debug app/test APKs and all original downloaded models/setup outside deleted notes.",
+      "Final repair freshness: 370 app/src files canonical SHA256 7f7d973bf4ce2f947af7d29fd6b48711da0d720c75fb2dc327bb965de67f9f2a. Native-boundary build (timeout600 scripts/gw.sh testDebugUnitTest/assembleDebug/assembleDebugAndroidTest/assembleRelease) passed2m, JVM440/0 failures/1 opt-in skip; release compiled with no observer state. Test-only final probe package passed20s; focused lintDebug passed49s,0 errors/6 existing warnings. Logs thoughts-grounded-native-boundary-build.log, thoughts-grounded-fewshot-regression-build.log and thoughts-grounded-native-boundary-lint.log in host Temp. Earlier unchanged UI56/screenshots53 evidence remains applicable. No source change after final physical run; schema normalized equal to HEAD. Status remains blocked, uncommitted, ready for independent mechanical/native-observation audit, not quality acceptance."
     ],
-    "status": "not_started",
-    "verification": [
-      "UI test saves and discards an answer.",
-      "Saved notes have origin AI and AI Sources.",
-      "The answer text is editable before saving."
-    ],
-    "evidence": [],
-    "notes": "Only an answer can be saved; the Ask Session itself is not persisted."
-  },
-  {
-    "id": "generated-note-provenance",
-    "area": "notes",
-    "title": "Show generated-note provenance",
-    "user_visible_behavior": "Generated notes show an AI badge and source count; opening provenance lists source notes, and deleted sources are marked unavailable.",
-    "depends_on": [
-      "summarize-selection"
-    ],
-    "status": "not_started",
-    "verification": [
-      "UI tests show the AI badge and source count.",
-      "Deleting a source note marks the provenance entry unavailable.",
-      "Editing a generated note keeps origin AI."
-    ],
-    "evidence": [],
-    "notes": "Use AI Sources with a title snapshot. See docs/domain-model.md. Re-scoped on 2026-11-09: the provenance UI is shared by Transform and Ask, but it must not wait for the Ask answer flow. Transform-generated notes ship the badge, source count and source-unavailable state; Ask answers reuse the same model when save-answer-as-note arrives. 2026-11-12 discovery: dedicated Generate note is deferred, so it is no longer a prerequisite. Accepted summaries already supply Generated Notes and AI Sources; Ask answers reuse this UI when their save flow arrives. Preserve source-unavailable snapshots and origin after edits."
+    "notes": "Use the existing strict context-only prompt and insufficient-information path. Preserve hybrid retrieval and on-demand sources; no new conversational capabilities or exhaustive algorithm comparisons. See docs/build-brief.md. Owner-authorized split 2026-11-17: engineering integration is tracked separately as ask-ai-answer-pipeline; this original feature keeps its supported-fact, source, generated-language and semantic-refusal acceptance and all recorded failures. It remains blocked pending generation-model-qualification and independent real-output revalidation. Clarification2026-11-20: Gemma4 E2B integration target and same-language acceptance; visible cross-language guidance tracked separately. Historical failures remain unchanged."
   },
   {
     "id": "ai-settings-and-diagnostics",
@@ -567,37 +624,48 @@
     "user_visible_behavior": "Settings keeps AI readiness and model versions, shows index state and actionable failures, and exposes reindex with progress while notes stay usable.",
     "depends_on": [
       "ai-readiness-states",
-      "hnsw-semantic-retrieval",
-      "generated-note-provenance"
+      "hnsw-semantic-retrieval"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "UI checks cover readiness/model information, index state, actionable errors, and the reindex entry point.",
       "Reindex rebuilds the index and reports progress through the existing planned indexing/recovery contract.",
       "Any local timing/error logs contain no note bodies or questions; no advanced diagnostic screen or debug export is required."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-17 independent native validator ACCEPT after finalization-race REVISE; docs/validations/ai-settings-and-diagnostics.md. Reproduced final384-file app/src SHA256fbbd397caa569b55b953be2cc5d5172a8eadb2a6049114e00c9389fdfb9cbb88; fresh18 coordinator/persistence tests zero failures, lint0errors6existingwarnings. Reviewed prior462JVM, corrected11focused Navigation/Settings and58screens with scoped reuse. Cancel/commit admission regression verified against persisted ObjectBox. No remaining Critical/High/Medium findings; parent persists acceptance and owns commit/publish.",
+      "2026-11-17 implementer self-verification for issue #42, base 10d8c2d13732423d41c2ae23056c074a39feb5a2, feature/ai-settings-and-diagnostics worktree: observable application-owned finite-snapshot rebuild through real chunk/embed stages, shared automatic/manual stage mutex, embedding-only preflight, cancellation/supersession/lastFullIndexAt safety, aggregate Settings/model rows and guarded backup SAF. No acceptance/commit/push by implementer.",
+      "Fresh app/src fingerprint: 384 files; canonical SHA256 2671fb21da2ae4fc1449d985d2e4893b1930e5990d080edca77a34105da390e3 (sorted POSIX path + NUL + raw SHA256(file) + LF, then SHA256 concatenation). JVM61 suites/462 tests,0 failures/errors,1 intentional skip; lint0 errors/6 existing warnings. Real temporary ObjectBox57-note production-stage tests and deterministic fake768-dimensional embedder, title/body edits/deletion/new membership/cancel/preflight/continuation, source observation retry and screen lifetime tested. No real model runs or downloads.",
+      "Device emulator-5556 exclusively, Pixel_9 AVD Android17/API37 x86_64: full default connected task58 cases,52 passed/1 failed/5 opt-in real-model skips; only failure was backup action outside LazyColumn composition. Corrected test navigation with performScrollToNode preserving display assertions; final focused AppNavigationTest+IndexSettingsTest11/11 passed on final implementation. Unaffected full-run survivors reused; late manual-counter/revision checks are covered by final JVM and manual port is explicitly fake in device host. Raw initial fullfail preserved at C:/Users/JP/AppData/Local/Temp/thoughts-settings-full-device-results and thoughts-settings-full-device-initial.log; final thoughts-settings-final-gates.log BUILD SUCCESSFUL4m05s. Screenshot update58/58 and comparison58/58 passed; thoughts-settings-screens-compare.log BUILD SUCCESSFUL49s. Five new Settings PNGs and changed existing Settings reference visually inspected including light/dark,320dp1.3x/2x. PROGRESS Session054 has commands, freshness and paths. Independent validator next; process-kill/durable/corruption/storage recovery and semantic blockers unchanged.",
+      "2026-11-17 independent review REVISE addressed narrowly: atomic completion admission shared with Cancel. Prior Cancel preserves previous marker; admitted completion commits non-cancellably without holding monitor across IO and cannot become CANCELLED. Two deterministic real ObjectBox regressions prove both orders, including clock invoking cancel at old race boundary. Fresh coordinator10+persistence8 JVM tests18/18 and lint0 errors/6 existing warnings; raw C:/Users/JP/AppData/Local/Temp/thoughts-settings-finalization-fix-final.log BUILD SUCCESSFUL46s, XML thoughts-settings-finalization-results. Updated spec/architecture/domain and PROGRESS Session055. Current app/src384-file canonical SHA256 fbbd397caa569b55b953be2cc5d5172a8eadb2a6049114e00c9389fdfb9cbb88; prior2671fb21 fingerprint and full462/UI11/screens58 are historical reused evidence for unchanged code. No UI/device/screens rerun or model operation needed. Passing pending independent revalidation; no commit/accept/push."
+    ],
     "notes": "The stable feature id is retained for existing references. Re-scoped by the agreed 2026-11-12 discovery to basic operation, index state, and reindex; advanced diagnostics, score inspectors, expanded metric collection, and debug export are deferred. The index-rebuild-and-resilience contract is unchanged. See docs/technical-discovery.md."
   },
   {
     "id": "offline-and-no-network-guard",
     "area": "quality",
     "title": "Enforce offline inference",
-    "user_visible_behavior": "After model setup, all AI actions work in airplane mode and make zero network requests.",
+    "user_visible_behavior": "After model setup, Summarize and Ask AI execute locally in airplane mode and make zero network requests; this feature certifies execution/privacy rather than model factual accuracy, refusal quality or generated language.",
     "depends_on": [
       "model-pack-download",
       "embedding-pipeline",
       "summarize-selection",
-      "ask-ai-grounded-answer"
+      "ask-ai-answer-pipeline"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
-      "Airplane-mode functional checks cover Summarize and Ask AI after setup.",
+      "Airplane-mode execution checks cover the real local Summarize and Ask AI paths after setup, including cancellation/failure without network fallback.",
       "A strict no-network check confirms zero AI requests without requiring a new HTTP client.",
       "Notes-Only Mode remains usable when AI is unavailable."
     ],
-    "evidence": [],
-    "notes": "The only allowed network operation is the one-time model download. Keep the excluded telemetry upload backend absent; default tests use deterministic fakes. Final acceptance uses a compatible physical phone. See docs/build-brief.md."
+    "evidence": [
+      "2026-11-19 independent native validator ACCEPT; docs/validations/offline-and-no-network-guard.md. Reproduced393-file SHA25689703f2dbe9788e0cae48268247751cca5549bc4f034be7c4b7cd0fe8c1d962a. Independently inspected467JVM/12NotesOnly,10PID-associated native positivecontrols+IPC,4actual cold-runtime modes under TSYNC before model loads, zeroHTTP, matching SO/APK and final radio restoration. No Critical/High/Medium findings; ABI/runtime/Binder scope limits preserved. No redundant validator test/device reruns. Semantic and final physical acceptance remain pending.",
+      "2026-11-18 self-verification on base d0c2046c737351639719e2368e9a6811dce1a2a0 plus feature/offline-and-no-network-guard, issue44. JVM63suites/467tests/0failures/errors/1intentional skip, lint0errors/17warnings (6 existing plus11 version checks; pins unchanged); debug/test/release packaging passed. Raw host Temp thoughts-offline-implementation-build2.log and thoughts-offline-final-lint.log. No independent acceptance yet.",
+      "Actual exclusive emulator5556 x86_64 user build: test-only seccomp TSYNC0/errno0 guard normalIPC passes and10 positive controls terminate with exact PID-associated SIGSYS31 (Java/native IPv4/IPv6/DNS/inherited-fd/thread cases). Raw C:/Users/JP/AppData/Local/Temp/thoughts-offline-final-controls. SO hash b391cbe7abe742b61dac062d8a95437448f482d4bcca1da60794431195a19b0c, C hash045b3635bad9784bb294feb5a5910e264452e35a7a505add6549bfceb1d986f7, testAPKhash8c99934de03141549b10cd62886c0889ce4aadc0e9585c35da78e53c84694acc; guard same effective bytes for controls and real modes, absent from app debug/release APKs. Platform entropy prewarm only, before all model initialization; fixed connected logdw exception, no blanket AF_UNIX. Not a universal Binder-broker sandbox.",
+      "Actual real modes4/4 PASS under airplane1/WiFi0/data0/no default network: real Summary+Ask success with native nonempty Ask context; cancel-summary+recovery; cancel-ask+recovery; cold LLM missing typed failure/no fallback. All zero HTTP attempts with fixture cleanup. Raw thoughts-offline-real-modes2/results.json/logs; prior invalid JUnit-return attempt retained and rejected. Notes-Only12UI tests PASS, zero HTTP/native calls, raw thoughts-offline-notes-only. Host/device cached model hashes exact; no downloads. BuildSrc3 logger tests cached success and default native-task absence checked in thoughts-offline-default-and-logger-guards.log; packaging/native audit thoughts-offline-native-audit.",
+      "Final393app/src canonical SHA25689703f2dbe9788e0cae48268247751cca5549bc4f034be7c4b7cd0fe8c1d962a. Radios restored0/1/1 with enabledWiFi/defaultnetwork127; processes stopped. Parent removed only provisioned model files, preserved host cache, restored equal generated schema and moved generated backup to hostTemp. Baseline normal init24s passed with process-only temp truststore from JDK roots plus trusted Windows Avast root, preserving TLS/global config; thoughts-offline-baseline-scoped-trust.log. No screenshots changed; semantic and final physical quality gates remain pending."
+    ],
+    "notes": "The only allowed network operation is the one-time model download. Keep the excluded telemetry upload backend absent; default tests use deterministic fakes. Final acceptance uses a compatible physical phone. See docs/build-brief.md. Owner-authorized contract split 2026-11-17: depends on accepted Ask pipeline. Semantic factual/refusal/language quality remains mandatory in generation-model-qualification, ask-ai-grounded-answer, summary-language-per-execution and final physical acceptance; this task cannot discharge those gates."
   },
   {
     "id": "index-rebuild-and-resilience",
@@ -608,13 +676,20 @@
       "embedding-pipeline",
       "ai-settings-and-diagnostics"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Fault-injection tests cover corrupt checksum, missing pack, app kill, and storage full.",
       "The app returns to a usable readiness state.",
       "Reindex recovers a damaged index."
     ],
-    "evidence": [],
+    "evidence": [
+      "Independent validator ACCEPT after durability repair; final403 app/src SHA256 ea7f81afc8db775347672ad55b5f17014a42cbbcf7081f4f6a2186d1d9003d3e; 30 fresh focused tests pass; prior478 JVM, lint and actual two-process device proof inspected. See docs/validations/index-rebuild-and-resilience.md.",
+"Validator-revise repair self-verified2026-11-19: durable per-note STALE responsibility before replacement version publication in every production stage; interruption/current-marker/failed-row/competing-worker regressions pass. Focused recovery12+coordinator10+persistence8=30 tests/0failures/errors/skips, raw Temp/thoughts-resilience-repair.log and current XML. Final403 app/src SHA256ea7f81afc8db775347672ad55b5f17014a42cbbcf7081f4f6a2186d1d9003d3e supersedes402-file fingerprint. Earlier device result remains historical for unchanged startup/fixture/UI behavior; no new device run for this stage-version repair. Independent revalidation pending.",
+  "Self-verified 2026-11-19 on base5d3d4e8 working tree:402 app/src files canonical SHA25668223950752f93d838c543714a150a717b033991f4e80313e16764305d7aa207. Independent validation pending.",
+  "JVM478 tests/0failures/0errors/1existing intentional skip; nine real ObjectBox recovery tests plus two model/storage cases. Raw C:/Users/JP/AppData/Local/Temp/thoughts-resilience-final2.log and app/build/test-results/testDebugUnitTest. Final lint0errors/19warnings (6existing source+13version checks), thoughts-resilience-final-lint.log.",
+  "Device emulator5554 Thoughts_Test x86_64 Android17/API37: Settings1 plus seed1/verify1 all pass using scripts/verify-index-restart.ps1. Actual persisted INDEXING note automatically CHUNKED after process5898 ->6123, remains readable/editable; owned fixture purged. Raw Temp/thoughts-resilience-restart/*.stdout.txt and process-proof.txt. Full fake-embedding interrupted intent recovery covered separately by ObjectBox close/reopen.",
+  "Finite startup/import/install recovery, serialized import/stages, local installed-pack hash audit, derived chunk/vector/version repair and durable explicit-run intent; contained storage/secondary-write failures. No model download or semantic-quality claim. Primary database/native file corruption outside derived-row repair. See Session059/spec."
+],
     "notes": "See docs/domain-model.md edge cases and docs/risks-and-open-questions.md."
   },
   {
@@ -629,20 +704,72 @@
       "transform-note-selection",
       "ask-ai-chat-ui"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Accessibility scanner and TalkBack manual pass on core flows.",
       "Screenshots verify 320dp width and 1.3x and 2x font scale.",
       "No status or selection relies on color alone."
     ],
-    "evidence": [],
+    "evidence": ["Implementation verified automatically:482 JVM0fail1skip,72screenshots0fail,8device0fail including default ATF and landscape2xIME. Owner reported manual TalkBack review Todo ok on prepared emulator5554 fixture on2026-11-20; independent validator ACCEPT. Error announcements not manually injected; existing code/test evidence retained. See spec and validation record."],
     "notes": "See DESIGN.md accessibility baseline."
+  },
+  {
+    "id": "generation-model-qualification",
+    "area": "quality",
+    "title": "Qualify one production generation model for bilingual grounded output",
+    "user_visible_behavior": "Gemma4 E2B produces faithful same-language English and Spanish summaries and grounded Ask answers; translation/cross-language quality is best effort. Integration and physical checks remain required.",
+    "depends_on": [
+      "ask-ai-answer-pipeline",
+      "ai-settings-and-diagnostics",
+      "offline-and-no-network-guard",
+      "index-rebuild-and-resilience",
+      "accessibility-and-design-pass",
+      "summarize-selection",
+      "summary-source-sections"
+    ],
+    "status": "accepted",
+    "verification": [
+      "Qualify owner-selected Gemma4 E2B on a newly declared same-language EN and ES set preserving equivalent facts, counts, sources, contextual refusals and summary source isolation/long inputs. Preserve earlier cross-language outputs as limitation evidence; no new model search.",
+      "Observe the actual production model/runtime/prompt/configuration, verify exact artifact size/SHA256/license/chat-template compatibility, and review real outputs on a compatible physical phone; timings are contextual, with no exhaustive benchmark requirement.",
+      "Integrate one selected production LLM pin/configuration, preserve the embedding/index stack unless separately justified, and rerun affected setup/download/runtime/quality checks. Do not accept a comparison report alone or add a production model picker/multi-download flow."
+    ],
+    "evidence": [
+      "2026-11-21 independent validator ACCEPT under the resumed same-language EN/ES contract. Reproduced final426app/src SHA256 2c55a2133e5b74e55c545dadf824e925dc49629cc44c6dcb8892a18545d575bf and frozen fixture SHA256 39bce97150449f87841dd27991b30377c8d7331aeb2d514de0ca1329c2b7bf55. Independently reviewed all14nonemptyAsk+2empty+2x S1-S4 production outputs, 136 real native-boundary records across34 conversations, production Gemma4 pin/license/downloader adoption, and the final operational strictOK1test9.386s. Current486JVM/0fail1skip,72screens0fail,lint0errors22warnings after final test-only changes; lint rerun0errors22. No Critical/High/Medium finding. Record docs/validations/generation-model-qualification-same-language-v1.md; earlier BLOCK record preserved.",
+      "2026-11-21 same-language-v1 self-verified: actual production-Hilt14Ask+2empty+8summary outputs pass declaredEN/ES facts/sources/refusals and final long mapping; production downloader adopts verifiedGemma4 with0HTTPattempts. ActualMainActivity source opened; nativecancel/closed/RetryEN-to-ES andES-to-EN plus running/draft snapshots pass. 486JVM0fail1skip,72screens0fail,lint0errors22warnings. Independent validator ACCEPT recorded separately. See docs/artifacts/generation-model-qualification/same-language-v1/evaluation.md.",
+      "Final426app/src SHA2562c55a2133e5b74e55c545dadf824e925dc49629cc44c6dcb8892a18545d575bf; canonical manifest HostTemp/thoughts-qualification-final-source-manifest.txt. Final operational9.386s strictOK1test in HostTemp/thoughts-qualification-operational-production4; no radio/connectivity checks or changes.",
+      "Physical bounded evaluation: original Gemma3 and Qwen0.6B fail Ask; Gemma4E2B passes14Ask cases but final deterministic summary-v3 still mistranslates easels as cabaleros in short Spanish summary. No production winner/pin change. Raw matrix and outputs: docs/artifacts/generation-model-qualification/evaluation.md. Original blocked/final gates remain pending."
+    ],
+    "notes": "Owner-authorized end-of-implementation quality task on 2026-11-17 after reproduced physical/emulator failures. It resolves engineering-independent quality blockers; it must not depend on ask-ai-grounded-answer or summary-language-per-execution, which await its real results. Selection may retain the current model if it genuinely passes. No candidate is selected and no download, model swap, expanded context or GPU change occurs in this reorganization; its future spec must bound and justify concrete changes. Original blocked semantic features require their own independent revalidation afterward. Owner clarification2026-11-20: Gemma4 E2B selected for integration, not accepted. Required quality is same-language notes/questions/output. Keep blocked until new real evidence and integration; explicit language Settings/guidance is separate app-language-and-ai-guidance work and must not create a dependency cycle. Independent validator ACCEPT2026-11-21 closes this feature for the declared same-language-v1 contract; original grounding/language revalidation and final physical MVP acceptance remain separate."
+  },
+  {
+    "id": "app-language-and-ai-guidance",
+    "area": "settings",
+    "title": "Choose app language and explain cross-language AI limits",
+    "user_visible_behavior": "Settings offers English and Español independently of device language, English by default. Ask and Transform display persistent localized guidance that other-language input may reduce accuracy; every note stays eligible.",
+    "depends_on": [
+      "generation-model-qualification"
+    ],
+    "status": "accepted",
+    "verification": [
+      "First launch defaults to English regardless of device locale; explicit English/Spanish choice persists across restart and updates all UI without modifying stored notes.",
+      "New Ask/summary requests consume the selected app language; running requests and existing drafts retain their snapshots. Complete independent summary lifecycle acceptance in summary-language-per-execution.",
+      "Ask and Transform show localized persistent guidance. No automatic language detection, excluded notes, per-note dialogs or dismiss checkbox; narrow/large-text accessibility remains usable."
+    ],
+    "evidence": [
+      "2026-11-30 independent validator ACCEPT after scoped repairs: write-failure containment/retry, actual provider English default over Spanish base, and reproducible451-file source manifest b814a9992fd521fcff5e4853a33c210debfd25fd529c30ce082de2859701622a. Fresh8JVM/5device/85screens pass, lint0errors. Historical491JVM/51device evidence retained within documented scope. See docs/validations/app-language-and-ai-guidance.md.",
+      "2026-11-30 scoped validator repairs self-verified passing: contained IOException with localized retry/retained persisted language; real Spanish-base English-default provider/config/owners proof. Fresh8JVM/5device/85screens0fail; lint0errors11warnings cached --offline. Final451app/src SHA256b814a9992fd521fcff5e4853a33c210debfd25fd529c30ce082de2859701622a and source-manifest.tsv/repair-evidence.md under docs/artifacts/app-language-and-ai-guidance. Prior110264 fingerprint unreproducible/incorrect historical provenance; original raw results preserved. Independent revalidation next; not accepted.",
+      "2026-11-29 implementer self-verification (passing, no independent acceptance yet) on base7da336a, branchfeature/app-language-and-ai-guidance, issue#52. Added AppLanguage/AppLanguageStore with its own app_language.preferences_pb (absent⇒English, independent of ai_setup), AppLanguageEntryPoint, and AppLanguageProvider that replaces only the Configuration locale while providing a delegating LocalContext wrapper; the first createConfigurationContext-only version broke ActivityResultRegistryOwner and was replaced so SAF export/import and back handling keep working. ThoughtsApp waits for the first value, then passes the resolved language to Settings, AskAiRoute, the TransformPrompt factory and TransformPromptRoute; all three device-locale AI reads removed. Settings Language section (endonym radio rows,48dp) and localized non-dismissible Ask/Transform guidance added; no detection, exclusion, dialog or checkbox.",
+      "JVM66suites/491tests/0failures/0errors/1intentional opt-in skip (new DataStoreAppLanguageStoreTest5; prior486 preserved), raw HostTemp/opencode/app-language-final-unit-lint.log. Screenshot comparison83/83 passed (11 new AppLanguage refs: EN/ES Ask/Transform guidance, Settings language rows, dark,320dp/1.3x/2x; LayoutLib previews verify localized layouts only because they bypass the runtime provider, so device-locale independence is proven by the instrumented tests, not by a crossed preview), raw app-language-screens-lint.log. Lint0errors/23warnings = accepted22 baseline +1 new upstream GradleDependency notice (litertlm-android0.19.1→0.20.0; kapt9.5.2→9.5.3 updated), no new code warning.",
+      "Device emulator-5554 exclusively, Thoughts_Test x86_64 API37, device locale en-US:10classes/51tests/0failures/0errors/0skips, raw HostTemp/opencode/app-language-device2.log. Proves English fresh default with endonyms visible, instant whole-UI ES switch, persistence after leaving/recreate, note title/body/timestamps unchanged, Ask request language es while activity/device locale stays en-US, summary request es then Retry en after switching (earlier request keeps es), localized guidance, Settings scroll/backup rows, navigation and TalkBack/320dp/2x accessibility. Initial run preserved14failures: provider missing ActivityResultRegistryOwner (12) plus two test-assertion defects (ambiguous title match, stale send-button wait); both causes repaired and rerun green.",
+      "Freshness:446 app/src files (426 accepted baseline +20 new), canonical SHA256 11026492ea48dec9a847a0bf66b0d8171ef1e60104f62d4028e733d6a80c074f (sorted repo-relative slash paths, path+TAB+lowercase file SHA256+LF, UTF8 noBOM). Generated ObjectBox schema restored equal to HEAD; default.json.bak and gradle-daemon-jvm.properties moved outside the repo. summary-language-per-execution lifecycle acceptance, grounded-answer revalidation and mvp-offline-acceptance remain open; no commit, push or PR."
+    ],
+    "notes": "Owner approved2026-11-20. Implemented after qualification on2026-11-29, before original language/grounding revalidation and final acceptance. No model selector or device-language option. Spec docs/specs/app-language-and-ai-guidance.md. Status passing is implementer self-verification only; independent validation pending."
   },
   {
     "id": "mvp-offline-acceptance",
     "area": "quality",
     "title": "Validate the reduced offline MVP on a physical phone",
-    "user_visible_behavior": "The complete loop works in airplane mode on a compatible physical Android phone: create/index notes, summarize with per-source sections, ask a grounded question with sources, save Generated Notes with provenance, and export/import a backup.",
+    "user_visible_behavior": "The complete loop works in airplane mode on a compatible physical Android phone: create/index notes, summarize with per-source sections, ask a grounded question with sources, save summaries as Generated Notes, and export/import a backup.",
     "depends_on": [
       "offline-and-no-network-guard",
       "index-rebuild-and-resilience",
@@ -650,16 +777,17 @@
       "summarize-only-transform",
       "summary-source-sections",
       "summary-language-per-execution",
-      "save-answer-as-note",
-      "generated-note-provenance"
+      "ask-ai-grounded-answer",
+      "generation-model-qualification",
+      "app-language-and-ai-guidance"
     ],
     "status": "not_started",
     "verification": [
       "A manual acceptance run passes on a compatible physical phone in airplane mode; evidence identifies the device, Android version, tested app revision, and pinned model versions.",
-      "The small agreed Spanish/English set passes expected-fact/source review for single, related/unrelated multi-note, and long-input summaries plus grounded and insufficient-context Ask AI cases; new executions and Retry honor language changes.",
-      "The retained flows demonstrate responsive UI, usable cancellation, no crashes/OOM/ANR, provenance, accessibility, and the previously planned recovery; observed timings are informative, without former numeric acceptance gates."
+      "The agreed same-language EN and ES sets pass fact/source review for single, related/unrelated and long summaries plus grounded/contextual-refusal Ask. Verify English default, persisted Settings override independent of device locale, new execution/Retry language snapshots and visible Ask/Transform cross-language guidance.",
+      "The retained flows demonstrate responsive UI, usable cancellation, no crashes/OOM/ANR, accessibility, and the previously planned recovery; observed timings are informative, without former numeric acceptance gates."
     ],
     "evidence": [],
-    "notes": "This is the final functional/quality acceptance session over implemented slices, not a new implementation epic. Do not mark passing without real physical-device evidence. Redmi Note 8 Pro, exhaustive stress/thermal/battery/scale benchmarks, mandatory 20-30-question algorithm comparisons, and the former numeric thresholds are not required. Deferred Transform controls must be absent. See docs/build-brief.md."
+    "notes": "This is the final functional/quality acceptance session over implemented slices, not a new implementation epic. Do not mark passing without real physical-device evidence. Redmi Note 8 Pro, exhaustive stress/thermal/battery/scale benchmarks, mandatory 20-30-question algorithm comparisons, and the former numeric thresholds are not required. Deferred Transform controls must be absent. See docs/build-brief.md. Owner-authorized dependency split 2026-11-17: explicit grounded-answer and generation-model-qualification prerequisites retain the semantic gates after Save and Offline depend on the engineering pipeline. All retained final criteria and summary-language prerequisite remain mandatory. Owner scope reductions 2026-11-17 defer saving Ask answers and the saved-note provenance UI; summary saving, existing provenance metadata and on-demand Ask sources remain included."
   }
 ]

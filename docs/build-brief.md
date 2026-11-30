@@ -51,7 +51,7 @@ This MVP revision was agreed on 2026-11-12. The working tree was clean before th
 The MVP proves this loop on a compatible physical device:
 
 1. First launch works in Notes-Only Mode. The user can create notes immediately and may skip AI setup.
-2. The user downloads the language model pack and the embedding model pack once (target total: about 0.7-0.9 GB installed, with about 1.5 GB free recommended during download and verification), with progress, storage checks, checksum verification, and retry. After that, AI actions work in airplane mode.
+2. The user downloads the language model pack and the embedding model pack once (verified total: about 2.77 GB decimal installed, with about 6 GB free recommended during download and verification, including temporary-copy fallback), with progress, storage checks, checksum verification, and retry. After that, AI actions work in airplane mode.
 3. The user writes a Markdown note, adds tags, and finds it through search and tag filters. Saving triggers background chunking, embedding, and indexing.
 4. In Transform, the user selects one or more notes and runs Summarize, the only available action. The editable result has one section per source for a multi-note selection. Unrelated notes are valid input: preserve their independent facts without inventing relationships. Long-input processing must retain this separation. The draft can be saved as a Generated Note or discarded.
 5. The user asks a question across the whole library. The app retrieves chunks with hybrid search, streams a grounded answer, and exposes sources on demand. The answer can be saved as a note.
@@ -90,3 +90,30 @@ Acceptance is functional and qualitative. The earlier numeric latency, memory, i
 - ObjectBox's published license is a beta license; review the exact version's terms before any public distribution or open-sourcing.
 - The visual direction is inspired by the Stitch "Fluid Emerald M3 Notes" concepts. The fictional cloud, Gemini, and sync claims in those mockups are not product requirements.
 - The product is local-first by design. Any future sync or cloud feature would be a separate product decision and a new architecture.
+
+## Authorized Engineering and Model-Quality Sequencing (2026-11-17)
+
+After reproducible emulator and physical-phone factual/refusal/language failures, the owner approved
+finishing application engineering before a bounded end-stage generation-model qualification.
+`ask-ai-answer-pipeline` covers real local invocation, bounded context, deterministic empty-context
+refusal, source snapshots/navigation and request-language/lifecycle rules. Its acceptance is not
+acceptance of generated factual accuracy, semantic refusal or output language. Save and Offline can
+consume this accepted engineering slice; Offline certifies local execution and no network.
+
+`ask-ai-grounded-answer` and `summary-language-per-execution` remain blocked with their existing
+criteria/evidence. `generation-model-qualification` will evaluate the current configuration as a
+control and only a small justified compatible candidate set if needed, integrate one production
+choice, and verify real bilingual facts/sources/refusal and summary-language/source preservation.
+No production model picker or multiple-download workflow is added. Original semantic features need
+independent revalidation, and final physical offline acceptance explicitly depends on grounding,
+qualification and all original gates. This changes delivery order, not MVP quality requirements.
+
+## Approved language and generation-model contract (2026-11-20)
+
+Owner-approved clarification,2026-11-20; requirements pending implementation, not acceptance:
+- Keep English and Spanish UI/resources. Settings offers exactly English and Español, persisted independently of the device language; English is the first-launch default. No automatic device-language following.
+- The selected app language controls UI and each new AI execution, including Retry. In-flight requests and existing drafts retain their initial language snapshot. Changing language does not translate stored notes.
+- Retain every note in Ask retrieval; no language detection, language metadata, automatic exclusion or per-note warning dialog. Ask and Transform show discreet persistent localized guidance: use notes (and Ask questions) in the selected language; other languages may reduce accuracy. No dismiss checkbox is needed.
+- Required quality is same-language English notes/questions/output and same-language Spanish notes/questions/output. Translation, cross-language retrieval and mixed-language selections remain usable on a best-effort basis, without a quality guarantee. This does not waive fidelity, source isolation, correct counts, supported answers or contextual refusal within the supported contract.
+- Gemma4 E2B is the owner-selected production integration target, not yet an accepted/integrated model. Retain Gemma3/Qwen/Gemma4 prior failures and raw outputs as historical evidence, especially cross-language failures. No further model comparison is planned. The current compiled Gemma3 pin remains until verified Gemma4 integration passes.
+- Revalidate Spanish-to-Spanish and English-to-English summaries/Ask with semantically equivalent facts, source coverage, absent-entity/count questions and long/related/unrelated inputs. Declare localized fixture text and expected facts before running; do not overwrite earlier fixtures or certify the new cases from old outputs.

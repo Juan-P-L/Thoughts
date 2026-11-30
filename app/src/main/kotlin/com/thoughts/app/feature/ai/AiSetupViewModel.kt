@@ -59,7 +59,7 @@ class AiSetupViewModel(
         },
       ) { (packs, manifest), (accepted, checked), (status, active), (transformWarmup, askWarmup) ->
         buildState(
-          snapshot = deriveAiReadiness(packs, manifest),
+          snapshot = deriveAiReadiness(packs, manifest, pinnedPacks),
           licenseAccepted = accepted,
           licenseChecked = checked,
           status = status,

@@ -1,3 +1,11 @@
+import java.util.Properties
+import com.android.build.api.instrumentation.InstrumentationScope
+import com.thoughts.buildlogic.MediaPipeLoggerVisitor
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import org.objectweb.asm.ClassVisitor
 import com.android.build.api.variant.HasHostTestsBuilder
 import com.android.build.api.variant.HostTestBuilder
 
@@ -77,6 +85,13 @@ configurations.configureEach {
 // disabled by default, so enable them here. AGP 9 hides the old `enableUnitTest` property; the
 // supported replacement is the host-task builder entry.
 androidComponents {
+  // All app variants must avoid initializing the excluded telemetry upload backend.
+  onVariants(selector().all()) { variant ->
+    variant.instrumentation.transformClassesWith(
+      MediaPipeLoggerTransform::class.java,
+      InstrumentationScope.ALL,
+    ) {}
+  }
   beforeVariants(selector().withBuildType("release")) { variantBuilder ->
     val hostTests = (variantBuilder as HasHostTestsBuilder).hostTests
     hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
@@ -105,6 +120,10 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
+  // ATF calls ImmutableMap.Builder.buildOrThrow; the app classloader otherwise supplies MediaPipe Guava27.
+  // Match ATF in debug only. Release keeps its existing runtime dependency graph.
+  debugImplementation(libs.guava.accessibility.debug)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
   // Local tests: jUnit, coroutines, Android runner
@@ -137,4 +156,39 @@ dependencies {
   // On-device AI runtimes (no engine code yet; packs are downloaded in a later feature)
   implementation(libs.litertlm.android)
   implementation(libs.mediapipe.tasks.text)
+}
+
+
+// The factory compiles against this project's AGP plugin classpath. The pinned ASM visitor remains
+// build-only Java in buildSrc, avoiding a second AGP/Kotlin plugin graph in the parent classloader.
+abstract class MediaPipeLoggerTransform : AsmClassVisitorFactory<InstrumentationParameters.None> {
+  override fun isInstrumentable(classData: ClassData): Boolean =
+    classData.className == MediaPipeLoggerVisitor.FACTORY
+
+  override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
+    MediaPipeLoggerVisitor(nextClassVisitor)
+}
+
+// Explicit opt-in only: default builds do not discover or require an NDK.
+if (providers.gradleProperty("thoughtsNativeGuard").orNull == "true") {
+  val sdkRoot = System.getenv("ANDROID_HOME") ?: Properties().apply {
+    rootProject.file("local.properties").inputStream().use { load(it) }
+  }.getProperty("sdk.dir") ?: error("Android SDK required for opted-in native guard")
+  val ndkRoot = file(sdkRoot).resolve("ndk").listFiles()?.filter { it.isDirectory }
+    ?.maxByOrNull { it.name } ?: error("An installed NDK is required only for native guard verification")
+  val host = if (System.getProperty("os.name").startsWith("Windows")) "windows-x86_64" else "linux-x86_64"
+  val llvm = ndkRoot.resolve("toolchains/llvm/prebuilt/$host")
+  val output = layout.buildDirectory.dir("generated/offlineGuard/jniLibs")
+  val buildGuard = tasks.register<Exec>("compileOfflineNetworkGuard") {
+    inputs.file("src/androidTest/native/network_guard.c")
+    outputs.file(output.map { it.file("x86_64/libthoughts_network_guard.so") })
+    doFirst { output.get().dir("x86_64").asFile.mkdirs() }
+    commandLine(llvm.resolve("bin/clang" + if (host.startsWith("windows")) ".exe" else "").path,
+      "--target=x86_64-linux-android29", "--sysroot=${llvm.resolve("sysroot").path}",
+      "-shared", "-fPIC", "-O2", "-Wall", "-Wextra", "-Werror", "-Wl,-z,max-page-size=16384",
+      file("src/androidTest/native/network_guard.c").path,
+      "-o", output.get().file("x86_64/libthoughts_network_guard.so").asFile.path)
+  }
+  android.sourceSets.getByName("androidTest").jniLibs.srcDir(output.get().asFile)
+  tasks.matching { it.name == "mergeDebugAndroidTestJniLibFolders" }.configureEach { dependsOn(buildGuard) }
 }

@@ -35,7 +35,7 @@ colors:
   dark-surface-container: "#1E293B"
   dark-surface-container-high: "#334155"
   dark-on-surface: "#E2E8F0"
-  dark-on-surface-variant: "#94A3B8"
+  dark-on-surface-variant: "#A9B7CB"
   dark-primary: "#68DBA9"
   dark-on-primary: "#003825"
   dark-tertiary: "#93CCFF"
@@ -198,7 +198,7 @@ None. The project uses the existing Stitch concepts as inspiration; `imagegen` w
 - **Surface Container (`#1E293B`)**: note cards and grouped content.
 - **Surface Container High (`#334155`)**: chips, badges, and elevated surfaces.
 - **On Surface (`#E2E8F0`)**: primary text.
-- **On Surface Variant (`#94A3B8`)**: secondary text.
+- **On Surface Variant (`#A9B7CB`)**: secondary text.
 - **Primary (`#68DBA9`)**: product actions and selection.
 - **Tertiary (`#93CCFF`)**: AI actions and badges.
 - **Outline (`#8899A6`)**: borders and separators.
@@ -381,3 +381,13 @@ The navigation keeps Notes, Transform, and Ask AI with nested editor, result, se
 - Should the AI badge remain on a generated note after the user edits it substantially? Recommendation: yes, with provenance visible; origin does not change.
 - How prominent should the model download be on first launch? Recommendation: a dismissible card on Home plus a Settings entry; never a blocking gate.
 - Should Transform and Ask AI be separate bottom-navigation destinations or entry points from Home? Recommendation: keep three destinations (Notes, Transform, Ask AI) for fast access, matching the Stitch flow.
+
+## Accessibility corrections (2026-11-20)
+
+Dark on-surface-variant is #A9B7CB so secondary text on surface-container-high (#334155), including tag labels, has5.09:1 contrast (formerly4.04:1). The light selected pair already meets4.5:1 and stays unchanged. Populated editor fields keep semantic labels; tag entry uses a persistent Material label. Editor content scrolls above the fixed status/formatting dock when the keyboard reduces height. Formatting controls have explicit48dp bounds and horizontal scrolling; Ask places the question field above its action to retain input width at large text sizes.
+
+## Language setting and AI guidance (implemented 2026-11-29)
+
+Settings shows a two-option English/Español control in a Language section placed before Appearance. The choice is persisted locally, independent of the Android locale, with English on first launch; option labels stay as endonyms ("English", "Español") while the section title and body are translated. Selecting a language re-renders the whole UI immediately, including bottom-bar labels, Settings, Ask, Transform, editor labels and formatted dates, without restarting or modifying stored notes. Rows are full-width `selectable` targets with a radio indicator, a48dp minimum height and explicit semantics; no status relies on color alone.
+
+Ask shows one persistent, non-dismissible guidance line in its scroll column, visible in both the empty and answered states. Transform shows the equivalent line directly below the Summarize header. Both state that notes/questions in the app language work best and that other-language input may reduce accuracy, while every note stays eligible: no modal warning, language detection, note filtering, per-note dialog or dismiss checkbox. Text uses `bodyMedium`/`bodySmall` on `onSurfaceVariant` and remains readable and reachable at320dp and2x font scale.

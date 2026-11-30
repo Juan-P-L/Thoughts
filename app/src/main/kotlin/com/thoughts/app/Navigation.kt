@@ -5,15 +5,16 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,8 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.thoughts.app.domain.ai.AskAnswerGenerator
+import com.thoughts.app.feature.askai.AskAiViewModel
 import com.thoughts.app.domain.ai.GeneratedNoteRepository
 import com.thoughts.app.domain.ai.SelectionSummaryGenerator
 import com.thoughts.app.domain.model.ModelPackRole
@@ -35,10 +38,14 @@ import com.thoughts.app.domain.model.PinnedModelPack
 import com.thoughts.app.domain.repository.AiRepository
 import com.thoughts.app.domain.repository.IndexManifestRepository
 import com.thoughts.app.domain.repository.ModelPackRepository
+import com.thoughts.app.domain.settings.AppLanguage
 import com.thoughts.app.domain.setup.AiCapability
 import com.thoughts.app.domain.setup.AiEngineWarmup
 import com.thoughts.app.domain.setup.LicenseAcceptanceStore
 import com.thoughts.app.domain.setup.ModelSetup
+import com.thoughts.app.feature.settings.AppLanguageEntryPoint
+import com.thoughts.app.feature.settings.AppLanguageSelection
+import com.thoughts.app.feature.settings.IndexSettingsViewModel
 import com.thoughts.app.feature.ai.AiEntryPoint
 import com.thoughts.app.feature.ai.AiSetupViewModel
 import com.thoughts.app.feature.notes.NoteEditorViewModel
@@ -46,9 +53,10 @@ import com.thoughts.app.feature.notes.NotesEntryPoint
 import com.thoughts.app.feature.notes.NotesViewModel
 import com.thoughts.app.feature.transform.TransformPromptViewModel
 import com.thoughts.app.feature.transform.TransformSelectionViewModel
+import com.thoughts.app.ui.AppLanguageProvider
 import com.thoughts.app.ui.TransformPromptRoute
 import com.thoughts.app.ui.ai.AiSetupRoute
-import com.thoughts.app.ui.askai.AskAiScreen
+import com.thoughts.app.ui.askai.AskAiRoute
 import com.thoughts.app.ui.notes.NoteEditorRoute
 import com.thoughts.app.ui.notes.NotesRoute
 import com.thoughts.app.ui.settings.BackupSettingsRoute
@@ -56,6 +64,7 @@ import com.thoughts.app.ui.shell.AppBottomBar
 import com.thoughts.app.ui.shell.TopLevelRoutes
 import com.thoughts.app.ui.transform.TransformRoute
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.launch
 
 /**
  * Application shell.
@@ -69,6 +78,49 @@ import dagger.hilt.android.EntryPointAccessors
 fun ThoughtsApp(
   modifier: Modifier = Modifier,
   summaryGenerator: SelectionSummaryGenerator? = null,
+  askGenerator: AskAnswerGenerator? = null,
+  libraryReindexer: com.thoughts.app.domain.index.LibraryReindexer? = null,
+) {
+  val context = LocalContext.current
+  val appLanguageStore =
+    remember(context) {
+      EntryPointAccessors.fromApplication(
+        context.applicationContext,
+        AppLanguageEntryPoint::class.java,
+      ).appLanguageStore()
+    }
+  // Gate the shell on the first resolved value. The stored choice is independent of the device
+  // locale, so composing before it resolves would flash English for an owner who chose Spanish.
+  val resolvedLanguage by appLanguageStore.language.collectAsStateWithLifecycle(initialValue = null)
+  val language = resolvedLanguage ?: return
+  val scope = rememberCoroutineScope()
+  val languageSelection = remember(appLanguageStore) { AppLanguageSelection(appLanguageStore) }
+  val failedLanguage by languageSelection.failedLanguage.collectAsStateWithLifecycle()
+
+  AppLanguageProvider(language) {
+    ThoughtsAppContent(
+      language = language,
+      onSelectLanguage = { selected -> scope.launch { languageSelection.select(selected) } },
+      languageWriteFailed = failedLanguage != null,
+      onRetryLanguage = { failedLanguage?.let { selected -> scope.launch { languageSelection.select(selected) } } },
+      modifier = modifier,
+      summaryGenerator = summaryGenerator,
+      askGenerator = askGenerator,
+      libraryReindexer = libraryReindexer,
+    )
+  }
+}
+
+@Composable
+private fun ThoughtsAppContent(
+  language: AppLanguage,
+  onSelectLanguage: (AppLanguage) -> Unit,
+  languageWriteFailed: Boolean,
+  onRetryLanguage: () -> Unit,
+  modifier: Modifier = Modifier,
+  summaryGenerator: SelectionSummaryGenerator? = null,
+  askGenerator: AskAnswerGenerator? = null,
+  libraryReindexer: com.thoughts.app.domain.index.LibraryReindexer? = null,
 ) {
   val navigationState = rememberAppNavigationState(startRoute = Notes, topLevelRoutes = TopLevelRoutes)
   val navigator = remember(navigationState) { AppNavigator(navigationState) }
@@ -97,6 +149,7 @@ fun ThoughtsApp(
           AiEntryPoint::class.java,
         )
       AiRepositories(
+        reindexer = entryPoint.libraryReindexer(),
         modelPacks = entryPoint.modelPackRepository(),
         indexManifest = entryPoint.indexManifestRepository(),
         licenseAcceptance = entryPoint.licenseAcceptanceStore(),
@@ -106,6 +159,7 @@ fun ThoughtsApp(
         aiRepository = entryPoint.aiRepository(),
         generatedNoteRepository = entryPoint.generatedNoteRepository(),
         summaryGenerator = entryPoint.selectionSummaryGenerator(),
+        askGenerator = entryPoint.askAnswerGenerator(),
         llmModelVersion =
           entryPoint.pinnedModelPacks().firstOrNull { it.role == ModelPackRole.LLM }?.version,
       )
@@ -172,18 +226,34 @@ fun ThoughtsApp(
               LaunchedEffect(aiState.readiness.ask.isReady) {
                 if (aiState.readiness.ask.isReady) aiViewModel.prepare(AiCapability.ASK)
               }
-              AskAiScreen(
+              val askViewModel: AskAiViewModel = viewModel(factory = AskAiViewModel.Factory(askGenerator ?: aiRepositories.askGenerator, repositories.notes))
+              DisposableEffect(navigator, askViewModel) {
+                navigator.onLeaveAsk = askViewModel::clearSession
+                onDispose { navigator.onLeaveAsk = null }
+              }
+              AskAiRoute(
+                viewModel = askViewModel,
                 state = aiState,
+                language = language,
                 onOpenSetup = { navigator.push(AiSetup) },
                 onRetryEngine = { aiViewModel.prepare(AiCapability.ASK) },
+                onOpenSource = { navigator.push(NoteEditor(it)) },
               )
             }
             entry<Settings> {
               val aiViewModel: AiSetupViewModel = viewModel(factory = aiRepositories.factory())
+              val indexViewModel: IndexSettingsViewModel = viewModel(
+                factory = IndexSettingsViewModel.Factory(repositories.notes, aiRepositories.indexManifest, libraryReindexer ?: aiRepositories.reindexer),
+              )
               BackupSettingsRoute(
+                indexViewModel = indexViewModel,
                 onBack = navigator::goBack,
                 aiSetupViewModel = aiViewModel,
                 onOpenAiSetup = { navigator.push(AiSetup) },
+                language = language,
+                onSelectLanguage = onSelectLanguage,
+                languageWriteFailed = languageWriteFailed,
+                onRetryLanguage = onRetryLanguage,
               )
             }
             entry<AiSetup> {
@@ -211,7 +281,6 @@ fun ThoughtsApp(
                   key.sourceNoteIds.size,
                   key.sourceNoteIds.size,
                 )
-              val language = LocalConfiguration.current.locales[0].language
               val viewModel: TransformPromptViewModel =
                 viewModel(
                   factory =
@@ -219,7 +288,7 @@ fun ThoughtsApp(
                       sourceNoteIds = key.sourceNoteIds,
                       presetId = key.presetId,
                       generatedTitle = generatedTitle,
-                      language = language,
+                      language = language.code,
                       llmModelVersion = aiRepositories.llmModelVersion,
                       noteRepository = repositories.notes,
                       aiRepository = aiRepositories.aiRepository,
@@ -230,7 +299,6 @@ fun ThoughtsApp(
               TransformPromptRoute(
                 viewModel = viewModel,
                 language = language,
-                generatedTitle = generatedTitle,
                 onBack = navigator::goBack,
                 onOpenNote = { noteId -> navigator.push(NoteEditor(noteId)) },
                 onOpenAiSetup = { navigator.push(AiSetup) },
@@ -246,6 +314,7 @@ fun ThoughtsApp(
 
 /** The AI setup ports, resolved once per application and shared by the entry ViewModel factories. */
 private data class AiRepositories(
+  val reindexer: com.thoughts.app.domain.index.LibraryReindexer,
   val modelPacks: ModelPackRepository,
   val indexManifest: IndexManifestRepository,
   val licenseAcceptance: LicenseAcceptanceStore,
@@ -255,6 +324,7 @@ private data class AiRepositories(
   val aiRepository: AiRepository,
   val generatedNoteRepository: GeneratedNoteRepository,
   val summaryGenerator: SelectionSummaryGenerator,
+  val askGenerator: AskAnswerGenerator,
   val llmModelVersion: String?,
 ) {
   fun factory(): AiSetupViewModel.Factory =
@@ -364,17 +434,23 @@ fun rememberAppNavigationState(
  */
 class AppNavigator(private val state: AppNavigationState) {
 
+  // Called before explicit navigation mutates retained stacks; never on composition disposal.
+  internal var onLeaveAsk: (() -> Unit)? = null
+
   fun switchTo(route: NavKey) {
     require(route in state.topLevelRoutes) { "$route is not a top-level route" }
+    if (state.currentRoute == AskAi && route != AskAi) onLeaveAsk?.invoke()
     state.topLevelRoute = route
   }
 
   fun push(route: NavKey) {
     require(route !in state.topLevelRoutes) { "$route is a top-level route; use switchTo" }
+    if (state.currentRoute == AskAi) onLeaveAsk?.invoke()
     state.backStacks.getValue(state.topLevelRoute).add(route)
   }
 
   fun goBack() {
+    if (state.currentRoute == AskAi) onLeaveAsk?.invoke()
     val currentStack = state.backStacks.getValue(state.topLevelRoute)
     val currentRoute = currentStack.last()
     if (currentRoute == state.topLevelRoute) {

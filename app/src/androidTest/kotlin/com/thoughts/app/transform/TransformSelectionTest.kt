@@ -35,6 +35,7 @@ import com.thoughts.app.notes.clearLibrary
 import com.thoughts.app.notes.noteTagRepository
 import com.thoughts.app.notes.notesRepository
 import com.thoughts.app.notes.tagRepository
+import com.thoughts.app.waitForShell
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -324,6 +325,7 @@ class TransformSelectionTest {
   }
 
   private fun openTransform() {
+    composeTestRule.waitForShell()
     composeTestRule.onNodeWithTag("bottom_nav_transform").performClick()
     composeTestRule.onNodeWithTag("transform_screen").assertIsDisplayed()
   }

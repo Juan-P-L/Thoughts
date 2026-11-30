@@ -27,8 +27,8 @@ The 2026-11-12 product scope in `docs/build-brief.md` keeps Summarize, hybrid As
 | Home search | Pure Kotlin title/body lexical matching | Local, synchronous search over active notes; all query terms must match and title matches rank above body-only matches. This is separate from BM25-lite AI retrieval. |
 | Preferences | DataStore | Onboarding, AI setup, theme, language override. |
 | Background work | WorkManager for embedding/reindex; in-process chunk stage | The chunk stage is cheap, model-free text processing and runs on an application coroutine scope so save-to-chunk behavior is deterministic and testable. Embedding model load, constraints, retries, and cancellation use WorkManager in `embedding-pipeline`. |
-| LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load `gemma3-1b-it-int4.litertlm` from an absolute device path. CPU default; GPU optional with CPU fallback. |
-| Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.tflite` file (`embeddinggemma-300M_seq512_mixed-precision.tflite`, 179,132,472 bytes). Use `TextFormatContext` for retrieval query/document formatting. |
+| LLM runtime | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Load the pinned `gemma-4-E2B-it.litertlm` (2,588,147,712 bytes) from an absolute device path on LiteRT-LM0.19.1 CPU; no backend matrix/fallback was added. |
+| Embedding runtime | MediaPipe Text Embedder (`com.google.mediapipe:tasks-text`) | Load the EmbeddingGemma 300M `.task` bundle (`embedding_gemma.task`, 183,816,181 bytes). Use `TextFormatContext` for retrieval query/document formatting. |
 | Micro-framework | Kotlin coroutines + Flow | Streaming tokens, cancellation, structured concurrency. |
 | Serialization | Kotlinx Serialization | Model pack manifest and export/import metadata. |
 | Export/import | Storage Access Framework | User-chosen ZIP location; no storage permission required. |
@@ -41,13 +41,14 @@ Suggested module shape for the MVP: a single `app` module with package boundarie
 
 ## On-Device Model Candidates
 
-The selected stack remains Gemma 3 1B IT INT4 QAT and EmbeddingGemma 300M with the existing verified pins. Validate Spanish/English quality on a compatible physical phone; no particular model of phone is required. The stack is about 0.7 GB of model files; about 1.5 GB free is recommended while downloading and verifying. Candidate alternatives below are background context, not a requirement to reopen model selection or benchmark every runtime for this MVP.
+The integrated generation stack uses the owner-selected standard Gemma4 E2B IT and unchanged EmbeddingGemma300M task. Required quality is same-language EN/ES on the compatible physical phone. Verified combined files total2,771,963,893bytes (~2.77GB decimal); about6GBfree is recommended for download/checksum/temporary-copy fallback. Candidate alternatives below are background context, not a requirement to reopen model selection or benchmark every runtime for this MVP.
 
 ### Language Model
 
 | Candidate | Approx. size | License | Role |
 | --- | --- | --- | --- |
-| Gemma 3 1B IT INT4 QAT `.litertlm` | 529 MB | Gemma license | Selected. CPU memory around 1.0 GB in the published benchmark; 2,048-token KV cache in the 529 MB build. |
+| Gemma 4 E2B IT standard `.litertlm` | 2,588,147,712 bytes | Apache License 2.0 | Current integrated owner-selected generation artifact; same-language-v1 physical evidence, CPU0.19.1. |
+| Gemma 3 1B IT INT4 QAT `.litertlm` | 529 MB | Gemma license | Historical original control, not the current pin. CPU memory around 1.0 GB in the published benchmark; 2,048-token KV cache in the 529 MB build. |
 | Qwen3-0.6B `.litertlm` | ~0.6 GB | Apache 2.0 | Fallback if Gemma quality or license is a problem. |
 | Gemma 4 E2B IT `.litertlm` | ~2.6 GB | Gemma license | Too large for the target device. |
 | Gemma 2 2B `.task` | ~1.5 GB or more | Gemma license | Not recommended: larger download and higher memory pressure on a 6 GB device. |
@@ -56,7 +57,7 @@ The selected stack remains Gemma 3 1B IT INT4 QAT and EmbeddingGemma 300M with t
 
 | Candidate | Approx. size | Dimensions | Max tokens | Notes |
 | --- | --- | --- | --- | --- |
-| EmbeddingGemma 300M `.tflite` | 179,132,472 bytes | 768 | 512 | Selected. Multilingual, supported by MediaPipe Text Embedder, good Spanish/English retrieval. The hosted `model-packs-v1` artifact is `embeddinggemma-300M_seq512_mixed-precision.tflite`. |
+| EmbeddingGemma 300M `.task` | 183,816,181 bytes | 768 | 512 | Selected. Multilingual, supported by MediaPipe Text Embedder, good Spanish/English retrieval. The official versioned MediaPipe bundle adds the required tokenizer to the unchanged raw weights. |
 | Universal Sentence Encoder | ~100 MB | 512 | 256 | English-centric; not suitable for the bilingual MVP. |
 
 ### Runtime Rules
@@ -133,11 +134,11 @@ The picker now offers Summarize only, without a preset chooser; its selection, c
 
 ObjectBox provides HNSW vector search but not full-text search or BM25. The hybrid is built from two independent scores:
 
-1. **Lexical score.** Tokenize the question and chunk text (lowercase, Spanish/English stopwords, simple stemming not required for the MVP). Use ObjectBox string conditions (`contains` with case-insensitive matching) to gather candidate chunks for the query terms, then compute a BM25-lite score in Kotlin using term frequency, title boost, and length normalization. If the candidate set is too small, fall back to scoring all chunks; 10,000 chunks is still small enough for an on-device scan.
+1. **Lexical score.** Version-1 Kotlin BM25-lite scans a coherent full corpus of valid active CHUNKED/INDEXED chunks and current titles. The ObjectBox adapter uses a read transaction and validates chunk version, source text/UTF-16 offsets and SHA-256 before computing corpus statistics. It deliberately does not prefilter with raw `contains`: that loses accent-folded/title-only matches and changes IDF. Tokenization lowercases with ROOT, folds NFD marks (including ñ), splits Unicode letters/digits, and removes fixed conservative ES/EN stopwords. It uses exact tokens, k1=1.2, b=0.75 and binary title boost=2.0, orders by descending raw score then chunk id, and caps returned hits at 1..20 (default 8). Transient metadata is rebuilt each call on a background dispatcher; no model, cache, sidecar, or persistent token index is used. Full scans have unmeasured cost; the historical 10k estimate is not a capacity guarantee.
 2. **Semantic score.** Embed the question with MediaPipe Text Embedder and call ObjectBox `nearestNeighbors(queryVector, k)` on the HNSW index. Use cosine distance and retrieve more candidates than the final context needs.
-3. Normalize both score sets and combine them with configurable weights (start with 0.4 lexical / 0.6 semantic).
-4. Apply a minimum relevance threshold, deduplicate by note, and keep the top 5-8 chunks, with at most 3 chunks per note.
-5. Build a context block with note titles, note IDs, and chunk text. The model must answer only from this block.
+3. **Normalize and fuse.** The as-built stage asks both retrievers for the same fixed pool of 20 raw candidates and makes the scales comparable without renormalizing weights: lexical is `raw / maxRaw` over that pool (the strongest lexical hit becomes `1.0`), semantic is `(1 - distance)` clamped to `0.0..1.0`, and the fused score is exactly `0.4 * lexical + 0.6 * semantic`. An absent modality contributes `0.0`, so a lexical-only chunk tops out at `0.4` and a semantic-only chunk at `0.6`; being present with zero similarity is therefore never worse than being absent. Weights and threshold are starting values from discovery, not a sweep result.
+4. **Threshold, deduplicate and bound.** Keep scores `>= 0.4` (inclusive) and drop non-finite values, union duplicate chunk ids (best raw lexical score, closest distance, lexical metadata when both pools contain the chunk), keep at most 3 chunks per note, and return 6 chunks by default with a hard maximum of 8. Ties break by fused descending, then semantic similarity, then lexical score, then ascending chunk id. Chunks are added in fused-rank order while they fit the 1,336 estimated-token context budget (`2,048 - 512 - 200`), each costing 16 overhead tokens plus title and text at `ceil(chars / 4)`; an oversized chunk is skipped without truncation and the scan continues, so the budget may legitimately return fewer than 5 chunks. No candidates or no candidate above the floor is an empty retrieval result, never a placeholder chunk. The semantic retriever runs before the lexical one, so a missing embedder fails fast before the full-corpus scan.
+5. Build a context block with note titles, note IDs, and chunk text. The model must answer only from this block. The grounded-answer stage below assembles the request and refusal path; ranking itself calls the on-device embedding model for the question but no generation model.
 
 If the Kotlin lexical scorer does not reach the retrieval-quality target, add a SQLite FTS5 sidecar for lexical candidates in a later iteration. The MVP does not carry a second database.
 
@@ -147,8 +148,9 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - `objectbox-domain-storage` declares the annotation and proves that 768-float vectors persist
   across a store reopen. Generated `MyObjectBox.java` contains
   `.hnswParams(768, ..., HnswDistanceType.Cosine, ...)`; the model JSON only records that `vector` is
-  indexed. The nearest-neighbor query API remains pending in `hnsw-semantic-retrieval`;
-  exhaustive insert/delete benchmarks and recall tuning are deferred.
+  indexed. `hnsw-semantic-retrieval` implements the query with the resolved 5.4.2 API
+  (`Property.nearestNeighbors`, `.and(modelId.equal(...))`, `Query.findWithScores()`); exhaustive
+  insert/delete benchmarks and recall tuning are deferred.
 - The existing starting guidance is `neighborsPerNode = 30` and `indexingSearchCount = 100`. Validate retrieval correctness on the small bilingual fixture set; broad parameter tuning is deferred.
 - Insert embeddings inside a transaction during note indexing.
 - Delete the old embedding object before inserting the new one when a chunk changes.
@@ -180,13 +182,17 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   handled as `FAILED`. External app storage is preferred; `filesDir/models` is the fallback when it
   is unavailable.
 - Production pins are a single compile-time `PinnedModelPacks.PRODUCTION` constant with one entry
-  per role, fully configured from the public `model-packs-v1` release: the LLM
-  `gemma3-1b-it-int4.litertlm` (`LITERTLM`, 584,417,280 bytes) and the embedding
-  `embeddinggemma-300M_seq512_mixed-precision.tflite` (`TFLITE`, 179,132,472 bytes), each with its
-  lowercase SHA-256. The artifacts are unmodified LiteRT Community Gemma builds; the notice and terms
-  live in `model-packs/`. The release assets are immutable for these pins; changing one needs a new
-  release tag plus re-verification. Validation still rejects partial pins, non-HTTPS URLs,
-  non-lowercase-64-hex digests, non-positive sizes, blank versions, and unsafe file names. There is no
+  per role: the LLM is the official Gemma 4 E2B IT artifact
+  `gemma-4-E2B-it.litertlm` (`LITERTLM`, 2,588,147,712 bytes, Apache 2.0) and the embedding
+  `embedding_gemma.task` (`TASK`, 183,816,181 bytes), each with its
+  lowercase SHA-256. The LLM comes from the immutable Hugging Face revision
+  `2e12bfd869b2962984f97a1f2a26807316d534cc`; the embedding task comes from the official
+  MediaPipe versioned source (see correction below); the notice and licence texts
+  live in `model-packs/`. No pack is mirrored in a project release: the official sources are
+  public, ungated and immutable per revision/version. Changing a pin is an explicit artifact action that
+  needs a new immutable revision or versioned path plus re-verification. Validation still rejects
+  partial pins, non-HTTPS URLs, non-lowercase-64-hex digests, non-positive sizes, blank versions, and
+  unsafe file names. There is no
   remote manifest fetch or update check.
 - Retry policy: three attempts with 1 s initial backoff, 2x multiplier, 8 s cap. `408`, `429`, `5xx`,
   IO/timeouts, and clean truncated bodies are retryable and resume from the partial; other `4xx`
@@ -209,7 +215,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   treats `INSTALLED` as the only usable pack state, keeps the first row per role, and derives the
   ordered blockers. Transform needs the language pack; Ask needs both packs and a usable index
   (`embeddingModelId` non-blank, `hnswIndexVersion > 0`). Product `READY` requires both capabilities,
-  so it stays unreachable until `embedding-pipeline` writes the markers; seeded test data covers it.
+  and the embedding pipeline writes these markers after a successful note pass.
 - Observation is revision-counter based, not an ObjectBox reactive query:
   `ModelPackRepository.observeAll()` and `IndexManifestRepository.observe()` emit immediately and
   re-query after successful writes. No entity, column, index, or schema change is involved.
@@ -252,10 +258,10 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 ### Language Changes and Execution State
 
-- The retained-state defect was reproduced deterministically on 2026-11-13: the old parameterless Retry reused constructor `en` when the next execution required `es`. `Navigation.kt` reads `LocalConfiguration.current.locales[0].language` and the localized plural title for initial construction and passes their current values to the route's explicit Retry callback. Recreating a factory alone does not replace an entry-scoped ViewModel.
-- Each action synchronously captures immutable language/title execution inputs before asynchronous source loading. Retry reloads selected source notes separately. Running work and completed/edited drafts preserve their original inputs; Save uses the completed execution's title. Locale-only recomposition/recreation does not rerun generation. Unchanged valid input may legitimately yield identical output.
+- The reviewed baseline read `LocalConfiguration.current.locales[0].language` in `Navigation.kt`, `AskAiRoute` and `TransformPromptRoute`, so the device locale chose the execution language. Implemented in `app-language-and-ai-guidance`: `AppLanguageStore` (own `app_language.preferences_pb`, English default) is resolved once in `ThoughtsApp`; `AppLanguageProvider` replaces only the `Configuration` locale and provides a delegating `LocalContext` wrapper; the shell passes the resolved `AppLanguage` to Settings, `AskAiRoute`, the `TransformPrompt` factory and `TransformPromptRoute`. The ViewModel seams are unchanged, so each new execution snapshots the value and Retry uses the current one. `LocalConfiguration` is no longer read for AI language.
+- Each execution reloads the selected source notes into a snapshot. Inspect source freshness and language freshness separately; unchanged valid input may legitimately yield identical output.
 - `LlmSummaryGenerator` passes the request language into the system instruction and the single-pass/map/reduce/synthesis prompts. `LiteRtLmEngine` reuses the loaded model in-process but creates and closes a conversation for each request. An engine cache directory or model reuse alone does not establish stale-response caching.
-- Deterministic request captures distinguish an existing draft, a retained entry/session, a retried job, and a genuinely new session. The reproduced stale boundary is the retained Retry state, not an established engine cache defect. Generator tests inspect language across source/map/reduce/final requests; scoped device resource overrides exercise the real route without changing device-global locale. Real-model language compliance remains a separate physical acceptance check.
+- Investigate by distinguishing an existing draft, a retained entry/session, a retried job, and a genuinely new session; verify effective locale, captured snapshots, prompt language, actual generation invocation, and runtime lifecycle. No root cause has been reproduced or confirmed in this discovery review.
 - Required outcome: each new execution, including Retry, uses the current UI language; existing drafts and running work keep the initial language. Do not invalidate a result merely because it repeats valid text. Diagnostics should use request identity, language, phases, and error/timing metadata without logging note bodies or questions.
 
 ### Context Budget
@@ -288,9 +294,8 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 - ObjectBox 5.4.2 does not persist Kotlin enums directly; enums are stored as their `name` strings
   and mapped back with `valueOf`. `List<Long>` is stored as `LongArray` (`AiJob.sourceNoteIds`), and
   the embedding vector is an optional/nullable `FloatArray` property.
-- HNSW index on the chunk embedding property; ObjectBox handles persistence and reactive queries.
-  This slice declares and persists the index but does not query it; nearest-neighbor retrieval ships
-  with `hnsw-semantic-retrieval`.
+- HNSW index on the chunk embedding property; ObjectBox handles persistence, and
+  `EmbeddingRepositoryImpl.nearestNeighbors` now queries it with cosine distance.
 - Note list observation: `NoteRepositoryImpl.observeActive()` uses a `MutableStateFlow<Long>`
   revision counter bumped after every note write, mapped to `queryActive()` on the IO dispatcher.
   This keeps the single-writer repository deterministic without new ObjectBox reactive APIs or a
@@ -329,13 +334,20 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 - No backend, no accounts, no sync, no analytics, and no cloud AI.
 - The only network operation is the one-time model pack download. The MVP installs one pinned model version and does not check for updates; model updates are a later feature. Downloads use HTTPS with pinned manifest URLs and SHA-256 verification.
-- Model hosting: settled as the public GitHub Release `model-packs-v1` in
-  `Juan-P-L/Thoughts-model-packs`, with a compile-time pinned manifest (one entry per role: HTTPS URL,
-  exact size, SHA-256, runtime, format, version, license). Both pins are verified against the hosted
-  bytes. Treat the tag as immutable: a changed artifact requires a new release tag and updated pins.
-  There is no remote manifest fetch and no model update check. Developer sideloading still requires
-  `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for this project;
-  `model-packs/NOTICE.txt` carries the required notice and `model-packs/GEMMA_TERMS.md` the terms.
+- Model hosting: no pack is hosted by this project. The compile-time pinned manifest (one entry per
+  role: HTTPS URL, exact size, SHA-256, runtime, format, version, license) points at official sources:
+  the LLM at the public, ungated Hugging Face revision
+  `2e12bfd869b2962984f97a1f2a26807316d534cc` for `litert-community/gemma-4-E2B-it-litert-lm`, and the
+  embedding at the official versioned MediaPipe task bundle. Both pins are verified against the bytes
+  served by those URLs. The historical GitHub Release `model-packs-v1` in
+  `Juan-P-L/Thoughts-model-packs` stays immutable as history (it carries the retired Gemma3 LLM and an
+  earlier embedding artifact) and is no longer referenced by the app. Treating a revision or version
+  as immutable remains the rule: a changed artifact requires a new immutable revision/version and
+  updated pins. There is no remote manifest fetch and no model update check. Developer sideloading still requires
+  `verifyInstalled` and a verified digest. The owner accepted the Gemma Terms for EmbeddingGemma;
+  the Gemma 4 E2B artifact declares Apache License 2.0. `model-packs/NOTICE.txt` carries the required
+  notices, `model-packs/APACHE-2.0.txt` the Apache 2.0 text, and `model-packs/GEMMA_TERMS.md` the
+  Gemma terms.
   Any visibility, distribution-channel, or commercial-use change needs a fresh license review.
 - No cleartext traffic. The `INTERNET` permission is used only for model downloads. The
   network-capable MediaPipe telemetry backend `transport-backend-cct` is excluded; only the
@@ -361,7 +373,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 
 ## Testing and Verification
 
-- Tests: `chunking` and chunk offsets/hashes are covered by JVM `NoteChunkerTest`; `IndexNoteUseCaseTest` covers the chunk-stage transitions, CAS supersession, failure and manifest markers on fakes; `InProcessReindexSchedulerTest` covers coalescing and serialization; `NoteRepositoryIndexStateTest` uses a real temporary ObjectBox store. BM25-lite lexical scoring, hybrid normalization, source mapping and prompt construction remain later coverage.
+- Tests: `chunking` and chunk offsets/hashes are covered by JVM `NoteChunkerTest`; `IndexNoteUseCaseTest` covers the chunk-stage transitions, CAS supersession, failure and manifest markers on fakes; `InProcessReindexSchedulerTest` covers coalescing and serialization; `NoteRepositoryIndexStateTest` uses a real temporary ObjectBox store. Lexical tokenizer/scorer/retriever and real-store suites cover BM25-lite arithmetic, bilingual source mapping, source validity, cancellation, mutation/reopen and atomic manifest preservation. Hybrid normalization and grounded prompt construction remain later coverage.
 - Model-pack download tests: the default JVM suite never opens a socket or loads a model.
   `ModelPackDownloaderTest` covers progress ordering, Range resume, `200`-ignores-Range,
   checksum mismatch, overshoot and server-total disagreement, retry/backoff success and exhaustion,
@@ -369,7 +381,7 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   manifests, already-installed/adoption, and `verifyInstalled`; `DownloadProtocolTest` covers header
   building, `Content-Range` parsing, and status classification; `FileModelPackFileStoreTest` covers
   file operations, SHA-256 vectors, atomic install, and traversal-unsafe names; `PinnedModelPacksTest`
-  asserts the exact fully-configured `model-packs-v1` pins and the fail-closed synthetic cases;
+  asserts the exact fully-configured LLM release and official embedding task pins and the fail-closed synthetic cases;
   `ModelPackDownloadPersistenceTest` uses a real temporary ObjectBox store and proves the row reaches
   `INSTALLED`/`CORRUPT` without a schema change.
 - AI readiness tests: `AiReadinessTest` covers the matrix, blocker order, index markers, duplicate and
@@ -395,9 +407,9 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
   the variable set it downloads both production packs into a temporary directory through the
   production `HttpUrlConnectionModelPackHttpClient`, `FileModelPackFileStore`, and
   `ModelPackDownloader`, asserts monotonic progress ending at the pinned size, exact byte size,
-  lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 764 MB, needs roughly
-  1 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
-- ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. HNSW query correctness is still deferred to `hnsw-semantic-retrieval`.
+  lowercase SHA-256, and `INSTALLED`, then deletes the files. It downloads about 2.77 GB, needs roughly
+  3 GB free, and is unsuitable for CI; the default `:app:testDebugUnitTest` run reports it skipped.
+- ObjectBox tests: note/tag/chunk transactions, HNSW insert/delete/update, dimension mismatch, provenance on source deletion, migration tests. `objectbox-domain-storage` runs these as local JVM tests via `ObjectBoxTestBase`: a real store in a temporary directory, close-before-delete cleanup, explicit reopen for the note-tag relation, and `Dispatchers.Unconfined` under `runTest`. The ObjectBox Gradle plugin supplies the host native library for local tests, so no emulator is needed. `hnsw-semantic-retrieval` adds `HnswEmbeddingQueryTest`, which compares the real HNSW query with brute-force cosine over the vectors read back from the same temporary store; exhaustive recall/latency benchmarks remain deferred.
 - AI fakes: a deterministic `FakeLlm`, `FakeEmbedder`, and `FakeLexicalScorer` for UI and domain tests. Tests must not download or load real models.
 - Compose tests: home, editor, selection, transform preview, Ask AI, model setup, error states, empty states.
   `note-editor-crud` adds `NoteEditorCrudTest` (create/edit, activity relaunch, delete/undo/expiry) and
@@ -454,15 +466,161 @@ If the Kotlin lexical scorer does not reach the retrieval-quality target, add a 
 ## Open Technical Decisions
 
 - Selected baseline: Gemma 3 1B IT INT4 QAT, EmbeddingGemma 300M, and the 2,048-token generation context remain in place. Alternative models, larger contexts, and CPU/GPU benchmark comparisons are later investigations unless a reproducible functional or quality blocker requires revisiting them.
-- Lexical scorer design and whether a SQLite FTS5 sidecar is needed later for retrieval quality.
+- Whether a SQLite FTS5 sidecar is needed later for lexical scale or retrieval quality; the current full-corpus BM25-lite contract is explicit.
 - HNSW parameters (`neighborsPerNode`, `indexingSearchCount`) and vector cache size.
 - Chunking parameters (150-250 words, about 15% overlap) are fixed at version 1 by
   `note-chunking-and-index-state`; tune them with the bilingual evaluation set only by bumping
   `CHUNKER_VERSION` and rebuilding the index.
 - Prompt templates and output caps, tuned for Spanish and English.
-- Model hosting: resolved as the public `model-packs-v1` release with fully verified pins (see
-  Integrations). Changing a pin is a release action: publish a new tag, re-download, and re-hash.
+- Model hosting: no project-hosted pack. The LLM downloads from the official Hugging Face immutable
+  revision and the embedding from the official versioned MediaPipe task, both with fully verified pins (see
+  Integrations). Changing a pin is an explicit artifact action: pick a new immutable revision/version,
+  re-download, and re-hash. The retired `model-packs-v1` GitHub release stays immutable as history.
 - Single-module package boundaries and pinned Hilt/build versions are established in `ARCHITECTURE.md`; they are not open discovery decisions.
 - Resolved by `note-editor-crud`: Markdown rendering uses an in-house renderer (no library), the
   delete undo window is 5 seconds with no trash screen, and autosave debounces for 500 ms with a
   documented process-death window.
+
+## Implemented Embedding Adapter and Scheduling
+
+MediaPipe tasks-text 1.2.2 wraps the pinned EmbeddingGemma artifact using `TextEmbedder.TextFormatContext`, `RETRIEVAL_DOCUMENT` with title/`DOCUMENT`, or `RETRIEVAL_QUERY` with `QUERY`. It returns 768 finite float values with `quantize=false` and `l2Normalize=false`; COSINE HNSW does not require a normalized stored vector. Native creation and calls run on one confined background executor. The 512-token budget uses a deterministic character heuristic, including bounded title/template; it is not the real tokenizer's measured count.
+
+WorkManager performs installed-row/exact-pin/local-file-size preflight before the state-writing use case. It preserves `CHUNKED` on unavailable packs and never downloads. Saves enqueue unique per-note `REPLACE`; an embedding install enqueues one unique backlog `KEEP`, whose background dispatch sorts `CHUNKED`/`INDEXING` by updatedAt/id and limits 50. Dispatch awaits independent per-note `KEEP` operations; a retry remains owned by its note with three total transient attempts. No aggregate failure can be overwritten by a later success. Startup recovery, manual rebuild and lexical metadata remain later features.
+
+The CCT backend remains excluded. Native initialization otherwise reaches `TasksStatsProtoLogger` and its missing `CCTDestination`. Public AGP 9.5.1 instrumentation (ALL scope, all app variants) substitutes only the existing factory call with `TasksStatsDummyLogger.create`; its invocation returns Dummy rather than Proto while the public factory continues returning `TasksStatsLogger`. Exact context/string/string method and invocation descriptors, public/static access, and exactly one replacement are fail-closed upgrade guards in `buildSrc` (ASM 9.9). Tests inspect the real pinned AAR; transformed bytes are recorded under `buildSrc/build/reports/mediapipe/`. This adds no app runtime dependency or upload backend.
+
+Default unit/device tests never load/download a model. The explicit `thoughtsRealEmbedding=1` device gate alone uses the already provisioned pinned file for document/query finite-dimension and repeated-input cosine checks. Model pins and real device/revision evidence accompany the run; compatible physical bilingual/offline final acceptance remains separate.
+
+
+The transformer factory is an abstract top-level class in `app/build.gradle.kts`, compiled against the already applied AGP classpath. Its Java visitor and real-AAR guard remain in `buildSrc`, which depends only on pinned ASM 9.9 and test-only JUnit/AAR. An AGP API dependency in `buildSrc` splits parent/child class identities (and can shadow the configured Kotlin API); do not introduce a second AGP plugin graph there. This location preserves public instrumentation integration while avoiding duplicate plugin loading.
+
+## Implemented Semantic Retrieval (2026-11-15)
+
+`hnsw-semantic-retrieval` turns the persisted index into the first real read path; no schema, annotation, dependency or model change was needed.
+
+- `EmbeddingRepositoryImpl.nearestNeighbors` runs `embeddings.query(EmbeddingEntity_.vector.nearestNeighbors(queryVector, maxResults).and(EmbeddingEntity_.modelId.equal(EMBEDDING_MODEL_ID)))` and reads it with `Query.findWithScores()`. The resolved ObjectBox 5.4.2 artifact exposes `Property.nearestNeighbors(FloatArray, Int): PropertyQueryCondition<T>`, `QueryCondition.and(...)`, and `Query.findWithScores(): List<ObjectWithScore<T>>` with `get()`/`score`. The combined HNSW + equality condition works in practice: `HnswEmbeddingQueryTest` returns only the current model family, and an exact-match row from another family is excluded. `findWithScores()` rejects a query that also sets `order`, `filter` or `comparator`, so determinism comes from an explicit `(distance, chunkId)` sort instead.
+- Scores are ObjectBox's raw COSINE distance: `0.0` for an identical vector and non-decreasing output. They are kept as `Double` distances rather than converted to similarities; the hybrid ranking stage converts them to `(1 - distance)` clamped to `0.0..1.0` when it fuses them.
+- A malformed query never reaches ObjectBox: a non-positive limit, a vector that is not exactly 768 floats, or a non-finite value raises `IllegalArgumentException` inside the repository, and the same invariant in `EmbeddingSemanticRetriever` raises `EmbeddingUnavailableException` before any storage call.
+- The candidate budget is `min(limit * 4, 50)` for accepted limits `1..20`, so one question can never trigger a full-table scan. `examinedCandidates` reports the raw neighbour count and `candidateLimitReached` reports budget consumption; there is no retry loop and no cached result.
+- Post-filtering is deliberate: after the query, candidates whose chunk row is missing, whose note is missing, soft-deleted, or not `INDEXED` are dropped, so a search can return fewer than `limit` hits. `chunkId`-keyed deduplication and the `(distance, chunkId)` sort keep the output deterministic.
+- `RealSemanticRetrievalDeviceTest` (`thoughtsRealRetrieval=1`) embeds a six-note Spanish/English fixture through the production `EmbedNoteUseCase` and searches through the production `SemanticRetriever`. On the emulator run (API 37, `sdk_gphone16k_x86_64`), both the English and Spanish launch-review questions returned the expected note and chunk at rank 0, with 6 examined candidates of a 12 budget, in about 2.6 s per query. Timings are contextual; ANN recall tuning, HNSW parameter sweeps and scale benchmarks remain deferred.
+
+## Official Embedding Task Packaging Correction (2026-11-15)
+
+The original raw TFLite pin cannot initialize MediaPipe's SentencePiece preprocessor: it contains no associated tokenizer and fails with an empty `ExternalFile`. The official `embedding_gemma.task` ZIP provides the required `sentencepiece.model` and manifest alongside **byte-identical weights**. It is now pinned as `TASK`, version `embeddinggemma-300m-task-v1`, at the explicit versioned source:
+
+`https://storage.googleapis.com/mediapipe-models/text_embedder/embedding_gemma/int4int8/1/embedding_gemma.task`
+
+The task has 183,816,181 bytes and SHA-256 `913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad`. Its `gemma.tflite` entry has 179,132,472 bytes and SHA-256 `ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a`, exactly the historical raw model pin. `sentencepiece.model` has 4,683,319 bytes and SHA-256 `d6daa52d93d7aad10e8388bd526c4e501d914b47177398d1d9621f1fe48438c7`. The 50-byte `manifest.pb` hashes to `c476161445720a7eb8e418927ad668e0dc6aa8945d6cf559adbd0b609241fe85`. The versioned `/1/` artifact was downloaded and independently hashed, matching the discovery `latest` copy; `latest` is not the production URL. No weights, LLM pin, runtime dependency, backend or schema changed. The family vector model id stays `embeddinggemma-300m`; manifest version follows the new pinned task version.
+
+Existing raw-installed rows fail `matchesInstalled` and the worker preflight; setup downloads the new filename or hash-adopts an already provisioned task. The downloader's `AlreadyInstalled` fast path now requires matching full pin metadata, so old rows cannot bypass verified adoption of the new task file. Old raw files are left as historical local artifacts; no automatic destructive cleanup or schema migration occurs. Downgrading to the raw pin restores the tokenizer failure. The app continues enforcing local Gemma acceptance, HTTPS, exact size and SHA-256; the official tokenizer uses the same Gemma Terms of Use. No app inference download or remote manifest/update check is added.
+
+This is a supporting packaging correction discovered by the mandatory real-model gate, replacing the earlier claim that the raw TFLite artifact alone is loadable. Existing accepted-feature evidence describes its original revision and remains untouched. New default, real-model and packaging evidence must target this task pin.
+
+### Lexical Metadata Ownership
+
+Lexical token counts, title sets, body lengths and corpus statistics exist only during each search. A completed nonempty corpus pass publishes lexical algorithm version 1 (including no-match searches), while empty/stopword queries and empty corpora leave the marker unchanged. It signals successful algorithm processing, not persisted statistics, complete library coverage, or READY. Publication preserves other fields and never lowers a newer lexical version. Chunking, embedding and lexical publication now use `IndexManifestRepository.update`, which reads/transforms/writes inside one transaction; equal transforms do not write or emit, and observer invalidation follows commit. Existing whole-row `upsert` remains for explicit replacement/fixtures.
+
+## Implemented Ask UI Boundary (2026-11-16)
+
+`ask-ai-chat-ui` adds the single-exchange UI and domain stream port, not the retrieval/prompt/runtime
+integration. The production default returns a typed unavailable failure, localized by the UI,
+without loading a model, retrieving notes or writing data. Controlled debug-only streams verify
+streaming, Stop, replacement, clear, explicit navigation exits, recreation and language snapshots.
+The successor `ask-ai-grounded-answer` owns hybrid retrieval, strict prompts, insufficient-context
+judgment and source disclosure. Saving still belongs to `save-answer-as-note`.
+
+## Implemented Grounded Ask Boundary
+
+Production resolves `LlmAskAnswerGenerator` through `InferenceModule` and the domain-only
+`AiEntryPoint`. The existing `LlmEngine` retains its single executor/CPU lifecycle, fresh conversation,
+pack guards and cancellation. No runtime dependency, model pin, manifest, schema or retrieval weight changes.
+
+Before model invocation, the generator batch-reads candidate notes/chunks, validates current active
+CHUNKED/INDEXED state and chunk identity/version/text/offset/hash, then freezes text/title/id snapshots.
+The `ask-v1` prompt JSON-escapes untrusted note titles/text/questions and requires only explicit supplied
+facts, the captured language and exact localized refusal when the fact is absent. Every rendered
+instruction, question and context field counts against `ceil(chars/4)` within 2,048 estimated tokens
+including 512 reserved output tokens. Skip whole non-fitting chunks; never truncate the question.
+An oversized base question fails before retrieval. No usable context bypasses the LLM entirely.
+
+Completed sources identify context actually supplied to the model, grouped by first retained note rank;
+they do not prove every model sentence is supported. A matching exact refusal removes claimed sources.
+The existing Ask exchange publishes sources collapsed, supports safe current-note opening, and clears
+all metadata on stop/error/clear/replacement/navigation. No saved note or persisted Ask history is added.
+Real bilingual quality and final physical-phone airplane-mode acceptance remain evidence requirements.
+
+## Authorized Pipeline and Generation Qualification Boundary (2026-11-17)
+
+The owner split engineering integration into `ask-ai-answer-pipeline`. Its current real DI/engine,
+validated bounded context, deterministic no-context path and source/request-language lifecycle can
+be independently reviewed while actual output quality remains blocked. Supplied context sources
+are not verified model citations. Save depends on accepted pipeline; Offline checks real local
+execution and zero AI network requests, not semantic fidelity.
+
+A later `generation-model-qualification` task uses the same app/runtime interfaces and agreed
+bilingual fixtures, current pins as control, and a small bounded evaluation if another configuration
+is needed. It must integrate and verify one production choice, including artifact/license/template,
+setup/download/runtime implications; no multi-model product UI or embedding/index swap is assumed.
+It depends on engineering slices, not the semantic blockers it resolves, avoiding a dependency
+cycle. Original grounding and summary-language features remain independently gated; final physical
+MVP acceptance explicitly includes grounding and qualification. Existing failures are not reclassified
+as successful real output. See the new pipeline spec and feature_list dependency graph.
+
+Pipeline cleanup removes the exploratory protocol matrix and debug direct-engine entrypoint while
+retaining the original opt-in real semantic assertions and actual native-boundary observer. Release
+observer bytecode has no callback/content field. Archived synthetic diagnostics remain evidence of
+failed quality. Competing source-open requests now use a dedicated lookup token; JVM regression
+covers a cancelled earlier lookup completing before the later selection and otherwise navigating wrong.
+
+## Settings index controls implemented (2026-11-17)
+
+Normal manual rebuilding now executes the existing chunk and embedding stages directly in an
+application-owned, single-flight finite batch. A shared stage mutex coordinates that sequence
+with automatic editor chunks and WorkManager embeddings, releasing between notes without
+locking note saves. This manual operation covers libraries larger than the backlog discovery
+cap. It uses embedding-only installed-pin/file-size preflight; it neither loads an LLM nor
+downloads models. Settings observation exposes aggregate note states, both pinned pack rows,
+activity/full-rebuild times, progress and localized retry/setup/cancel controls without inference.
+SAF backup launch and result delivery guard against a concurrent manual run.
+
+Snapshot revision checks and existing CAS/chunk identity safeguards preserve edits/deletions;
+title-only edits remain STALE because embedding input includes the title. No lexical marker
+is manufactured. Only complete unchanged nonempty success updates lastFullIndexAt atomically
+while retaining all other fields. The run is process-local: startup/process-kill resume and
+corruption/storage-full recovery are still owned by index-rebuild-and-resilience. This engineering
+operation makes no claim about grounded answer or output-language quality.
+
+## Offline inference verification (2026-11-18)
+
+App-owned HTTP remains confined to explicit model download via ModelPackHttpClient. A debug-only attempt observer runs before HttpURLConnection access; release is a no-op with no capture state. Default architecture/positive-negative HTTP tests guard this boundary and the existing MediaPipe CCT/logger exclusions remain intact.
+
+scripts/verify-offline-inference.ps1 is an opt-in host runner with explicit serial/modes/log directory, verified airplane/WiFi/data/default-network state and finally restoration. It runs disposable instrumented processes. An explicitly opted-in x86_64 NDK task packages a seccomp JNI library only in androidTest, never the app debug/release APK and never required by default build tasks. The filter is irreversible per process, requires TSYNC success and positive controls; the runner distinguishes expected SIGSYS from ordinary crashes and rejects skipped/unexecuted real modes. Review the spec for exact invocation/build options and PROGRESS for raw evidence.
+
+The audited guard covers native Internet calls and inherited socket descriptors, with only a protected connected logdw descriptor allowance. SecureRandom/UUID platform prewarm avoids late local entropy initialization, without warming AI runtimes. This is bounded proof for the actual x86_64 runtimes/dependency graph and test window, not protection against arbitrary unreviewed Binder brokers or all future Android code. Source/dependency checks complement rather than replace actual real-runtime proof. Semantics, output language and final physical-phone acceptance remain separate gates.
+## Implemented recovery (2026-11-19)
+
+Index startup/import/install recovery is finite and local. It verifies installed pack size/checksum, audits derived chunk/vector coverage and pinned versions, and repairs current note snapshots using existing serialized stages. Explicit rebuild intent is durable across process death and cleared by explicit cancellation or successful completion. Storage failures, including failure-marker writes, are contained; recovery succeeds after space becomes available. An unreadable primary database, arbitrary native index-file corruption, and hardware failures remain outside derived-row repair. Real-model factual/language qualification remains a separate unresolved gate.
+
+## Bounded generation qualification branch findings
+
+No candidate was selected; productionpins/runtime remain unchanged. Working-branch summary-v3 separates JSON data/instructions and measures escaped input budgets before word-boundary-safe mapping. Retry captures rendered UI language at execution. These mechanical repairs are self-verified only; failed model semantics and original feature acceptance remain unresolved. Detailed bounded matrix: docs/artifacts/generation-model-qualification/evaluation.md.
+
+## Pending same-language qualification and explicit language setting (2026-11-20)
+
+Owner-approved clarification,2026-11-20; requirements pending implementation, not acceptance:
+- Keep English and Spanish UI/resources. Settings offers exactly English and Español, persisted independently of the device language; English is the first-launch default. No automatic device-language following.
+- The selected app language controls UI and each new AI execution, including Retry. In-flight requests and existing drafts retain their initial language snapshot. Changing language does not translate stored notes.
+- Retain every note in Ask retrieval; no language detection, language metadata, automatic exclusion or per-note warning dialog. Ask and Transform show discreet persistent localized guidance: use notes (and Ask questions) in the selected language; other languages may reduce accuracy. No dismiss checkbox is needed.
+- Required quality is same-language English notes/questions/output and same-language Spanish notes/questions/output. Translation, cross-language retrieval and mixed-language selections remain usable on a best-effort basis, without a quality guarantee. This does not waive fidelity, source isolation, correct counts, supported answers or contextual refusal within the supported contract.
+- Gemma4 E2B is the owner-selected production integration target, not yet an accepted/integrated model. Retain Gemma3/Qwen/Gemma4 prior failures and raw outputs as historical evidence, especially cross-language failures. No further model comparison is planned. The current compiled Gemma3 pin remains until verified Gemma4 integration passes.
+- Revalidate Spanish-to-Spanish and English-to-English summaries/Ask with semantically equivalent facts, source coverage, absent-entity/count questions and long/related/unrelated inputs. Declare localized fixture text and expected facts before running; do not overwrite earlier fixtures or certify the new cases from old outputs.
+Gemma4 standard artifact evidence is recorded in docs/artifacts/generation-model-qualification/. Its measured model footprint supersedes original Gemma3 size estimates only after integration; update setup storage/download/license copy from verified bytes, not the old0.7GB assumption. Existing embedding/index stack stays unchanged.
+
+## Current integrated generation configuration (2026-11-21)
+
+Gemma4 E2B IT standard artifact is integrated in the feature branch with immutable official source, exact2,588,147,712bytes/SHA256181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c and Apache License2.0. EmbeddingGemma183,816,181bytes and its Gemma Terms acceptance remain unchanged. Runtime staysLiteRT-LM0.19.1CPU; generation uses deterministictemperature0 and source-isolatedsummary-v3 JSON/budget/word-boundary handling. Prior no-selection/size/hosting claims above describe historical stages and are superseded for current integration.
+
+The new frozen same-language-v1 physical candidate and actualproduction-Hilt outputs pass individually reviewedEN/ES facts, contextual refusal and S1-S4source isolation. Old cross-language failures are retained as best-effort limitations; no translation or mixed-language guarantee is inferred. Final independent acceptance, downstream explicit Settings language/guidance, original language/grounding revalidation and final physical MVP gate remain separate.
+
+Combined installed bytes2,771,963,893 (~2.77GB decimal). The6GBfree advisory covers normal partial-to-final rename plus worst-case simultaneous LLMpartial/tmp copy, embedding and64MiBmargin (~5.43GB). Runtime storage preflight remains remainingbytes+64MiB, not a new mandatory6GBthreshold. Existing old-model metadata safely fails pin matching; startup verification/setup can adopt a matching newfinal file by size/hash or expose re-download, without deleting personal notes or the historical model file.

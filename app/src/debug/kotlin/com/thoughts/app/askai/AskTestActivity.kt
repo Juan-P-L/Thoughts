@@ -1,0 +1,41 @@
+package com.thoughts.app.askai
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.thoughts.app.ThoughtsApp
+import com.thoughts.app.domain.ai.*
+import com.thoughts.app.ui.theme.ThoughtsTheme
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+
+/**
+ * Explicit debug-only seam, installed on every recreation; never bundled in release.
+ *
+ * The app language now comes from the real persisted preference, so tests seed it through
+ * `AppLanguageTestEntryPoint` instead of overriding `LocalConfiguration`.
+ */
+class AskTestActivity : ComponentActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    window.isNavigationBarContrastEnforced = false
+    setContent { ThoughtsTheme { ThoughtsApp(askGenerator = DeviceAskGenerator) } }
+  }
+}
+
+object DeviceAskGenerator : AskAnswerGenerator {
+  val requests = java.util.concurrent.CopyOnWriteArrayList<AskRequest>()
+  @Volatile var sources: List<AskSource> = emptyList()
+  @Volatile var cancellations = 0
+  override fun generate(request: AskRequest) = flow {
+    requests += request
+    try {
+      emit(AskEvent.Stage(AskStage.GENERATING))
+      emit(AskEvent.Delta("Partial test answer"))
+      if (request.question.startsWith("Slow")) awaitCancellation()
+      emit(AskEvent.Completed("Test answer: ${request.question} (${request.language})", sources))
+    } finally { cancellations++ }
+  }
+}

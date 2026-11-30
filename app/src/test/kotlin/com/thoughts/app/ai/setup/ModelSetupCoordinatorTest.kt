@@ -8,12 +8,14 @@ import com.thoughts.app.ai.download.RetryPolicy
 import com.thoughts.app.ai.download.modelPackResponse
 import com.thoughts.app.ai.download.sha256Hex
 import com.thoughts.app.domain.download.ModelPackHttpResponse
+import com.thoughts.app.domain.index.EmbeddingScheduler
 import com.thoughts.app.domain.model.ModelPackDownloadStatus
 import com.thoughts.app.domain.model.ModelPackFormat
 import com.thoughts.app.domain.model.ModelPackRole
 import com.thoughts.app.domain.model.ModelPackRuntime
 import com.thoughts.app.domain.model.ModelPackState
 import com.thoughts.app.domain.model.PinnedModelPack
+import com.thoughts.app.domain.model.toModelPack
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
@@ -37,6 +39,7 @@ class ModelSetupCoordinatorTest {
   private lateinit var directory: File
   private val http = FakeModelPackHttpClient()
   private val repository = FakeModelPackRepository()
+  private val embeddingScheduler = RecordingEmbeddingScheduler()
 
   private val llmContent = "language-model-bytes".encodeToByteArray()
   private val embeddingContent = "embedding-model-bytes".encodeToByteArray()
@@ -78,6 +81,45 @@ class ModelSetupCoordinatorTest {
     assertEquals(ModelPackState.INSTALLED, repository.getByRole(ModelPackRole.EMBEDDING)?.state)
     assertFalse(coordinator.sessionActive.value)
     assertTrue(coordinator.status.value is ModelPackDownloadStatus.Installed)
+    assertEquals("A successful setup drains the embedding backlog once", 1, embeddingScheduler.pendingCalls)
+  }
+
+  @Test
+  fun anAlreadyInstalledEmbeddingPackAlsoDrainsTheBacklog() = runTest {
+    pinned.forEach { pack ->
+      File(directory, pack.fileName).writeBytes(
+        if (pack.role == ModelPackRole.LLM) llmContent else embeddingContent,
+      )
+      repository.upsert(pack.toModelPack(ModelPackState.INSTALLED, installedAt = 500))
+    }
+    val coordinator = coordinator(this)
+
+    coordinator.downloadAll()
+    advanceUntilIdle()
+
+    assertTrue(http.requests.isEmpty())
+    assertTrue(coordinator.status.value is ModelPackDownloadStatus.AlreadyInstalled)
+    assertEquals(1, embeddingScheduler.pendingCalls)
+    assertFalse(coordinator.sessionActive.value)
+  }
+
+  @Test
+  fun aFailedEmbeddingDownloadDoesNotDrainTheBacklog() = runTest {
+    http.responder = { request, _ ->
+      if (request.url == pinned[0].sourceUrl) {
+        modelPackResponse(200, llmContent)
+      } else {
+        ModelPackHttpResponse(statusCode = 404, contentLength = 0, body = flow {})
+      }
+    }
+    val coordinator = coordinator(this)
+
+    coordinator.downloadAll()
+    advanceUntilIdle()
+
+    assertEquals(ModelPackState.INSTALLED, repository.getByRole(ModelPackRole.LLM)?.state)
+    assertEquals(ModelPackState.FAILED, repository.getByRole(ModelPackRole.EMBEDDING)?.state)
+    assertEquals(0, embeddingScheduler.pendingCalls)
   }
 
   @Test
@@ -151,7 +193,7 @@ class ModelSetupCoordinatorTest {
   }
 
   private fun coordinator(scope: CoroutineScope): ModelSetupCoordinator =
-    ModelSetupCoordinator(downloader(), scope)
+    ModelSetupCoordinator(downloader(), embeddingScheduler, scope)
 
   private fun downloader(): ModelPackDownloader =
     ModelPackDownloader(
@@ -175,4 +217,19 @@ class ModelSetupCoordinatorTest {
       sourceUrl = "https://example.test/$fileName",
       license = "Gemma Terms of Use",
     )
+
+  /** Counts scheduling calls so the install trigger is observable without WorkManager. */
+  private class RecordingEmbeddingScheduler : EmbeddingScheduler {
+    var pendingCalls: Int = 0
+      private set
+    val noteCalls = mutableListOf<Long>()
+
+    override fun embedNote(noteId: Long) {
+      noteCalls.add(noteId)
+    }
+
+    override fun embedPending() {
+      pendingCalls += 1
+    }
+  }
 }

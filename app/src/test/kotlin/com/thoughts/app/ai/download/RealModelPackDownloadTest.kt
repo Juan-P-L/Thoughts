@@ -21,12 +21,13 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * Opt-in end-to-end check of the hosted `model-packs-v1` artifacts.
+ * Opt-in end-to-end check of the pinned official artifacts (Gemma 4 E2B IT from the immutable
+ * Hugging Face revision and the EmbeddingGemma task from the versioned MediaPipe path).
  *
  * This is the only JVM test allowed to open a socket. It is skipped before any temporary directory,
  * file store, HTTP client, or network work unless `THOUGHTS_MODEL_REAL_DOWNLOAD=1`, so the default
- * `:app:testDebugUnitTest` run never downloads a model. The full run downloads about 764 MB and
- * needs roughly 1 GB free plus enough time to transfer and hash both files.
+ * `:app:testDebugUnitTest` run never downloads a model. The full run downloads about 2.77 GB and
+ * needs roughly 3 GB free plus enough time to transfer and hash both files.
  */
 class RealModelPackDownloadTest {
 

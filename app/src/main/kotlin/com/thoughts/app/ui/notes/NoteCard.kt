@@ -100,7 +100,7 @@ fun NoteCard(
       IconButton(onClick = onDelete, modifier = Modifier.testTag("note_delete")) {
         Icon(
           painter = painterResource(R.drawable.ic_delete),
-          contentDescription = stringResource(R.string.note_delete),
+          contentDescription = stringResource(R.string.note_delete_named, title),
           tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }

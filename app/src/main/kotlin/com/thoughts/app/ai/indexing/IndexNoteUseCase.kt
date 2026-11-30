@@ -41,6 +41,11 @@ class IndexNoteUseCase(
 ) {
 
   suspend operator fun invoke(noteId: Long): IndexResult {
+    return try { execute(noteId) }
+    catch (cancelled: CancellationException) { throw cancelled }
+    catch (_: Exception) { IndexResult(IndexOutcome.FAILED) }
+  }
+  private suspend fun execute(noteId: Long): IndexResult {
     val note = noteRepository.get(noteId) ?: return IndexResult(IndexOutcome.SKIPPED)
     if (note.deletedAt != null) return IndexResult(IndexOutcome.SKIPPED)
     val body = note.bodyMarkdown
@@ -94,8 +99,7 @@ class IndexNoteUseCase(
    * empty string and version 0 explicitly mean "not built yet".
    */
   private suspend fun recordChunkManifest() {
-    val existing = indexManifestRepository.get()
-    indexManifestRepository.upsert(
+    indexManifestRepository.update { existing ->
       IndexManifest(
         embeddingModelId = existing?.embeddingModelId ?: "",
         chunkingVersion = NoteChunker.CHUNKER_VERSION,
@@ -103,7 +107,7 @@ class IndexNoteUseCase(
         hnswIndexVersion = existing?.hnswIndexVersion ?: 0,
         lastFullIndexAt = existing?.lastFullIndexAt,
         lastIndexedNoteAt = clock(),
-      ),
-    )
+      )
+    }
   }
 }

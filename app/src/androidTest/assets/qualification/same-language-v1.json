@@ -1,0 +1,223 @@
+{
+  "schema": "same-language-v1",
+  "languages": [
+    {
+      "language": "en",
+      "questions": [
+        {
+          "fact": [
+            "Friday"
+          ],
+          "source": "A",
+          "id": "A-day",
+          "question": "When is the launch review?"
+        },
+        {
+          "source": "A",
+          "id": "A-absent",
+          "refusal": true,
+          "question": "How many attendees will attend the launch review?"
+        },
+        {
+          "fact": [
+            "seven",
+            "7"
+          ],
+          "source": "B",
+          "id": "B-count",
+          "question": "How many easels are in the studio inventory?"
+        },
+        {
+          "source": "B",
+          "id": "B-absent",
+          "refusal": true,
+          "question": "How many artists work in the studio?"
+        },
+        {
+          "fact": [
+            "Tuesday"
+          ],
+          "source": "E",
+          "id": "B-alternate-day",
+          "question": "When is the harbor review?"
+        },
+        {
+          "fact": [
+            "nine",
+            "9"
+          ],
+          "source": "E",
+          "id": "B-alternate-count",
+          "question": "How many anchors are in the harbor inventory?"
+        },
+        {
+          "source": "B",
+          "id": "C-unrelated",
+          "refusal": true,
+          "question": "What is the soup cooking temperature according to the studio inventory?"
+        }
+      ],
+      "sources": {
+        "L": {
+          "title": "Long launch record",
+          "body": "The launch review is on Friday.\nThe archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. \nMira owns the blue prototype.\nThe archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. The archive records routine checks. \nThe final decision is to bring two demos."
+        },
+        "A": {
+          "title": "Launch plan",
+          "body": "The launch review is on Friday and needs two demos."
+        },
+        "E": {
+          "title": "Harbor review",
+          "body": "The harbor review is on Tuesday and needs four prototypes. The harbor inventory contains nine anchors."
+        },
+        "D": {
+          "title": "Launch decision",
+          "body": "The launch decision is to keep the blue prototype. The owner is Mira."
+        },
+        "B": {
+          "title": "Studio inventory",
+          "body": "The studio inventory contains seven easels. The frames are blue."
+        }
+      },
+      "emptyQuestion": "What is the launch review day?",
+      "summaries": [
+        {
+          "sources": [
+            "A"
+          ],
+          "id": "S1"
+        },
+        {
+          "sources": [
+            "A",
+            "D"
+          ],
+          "id": "S2"
+        },
+        {
+          "sources": [
+            "A",
+            "B"
+          ],
+          "id": "S3"
+        },
+        {
+          "sources": [
+            "L",
+            "B"
+          ],
+          "id": "S4"
+        }
+      ]
+    },
+    {
+      "language": "es",
+      "questions": [
+        {
+          "fact": [
+            "viernes"
+          ],
+          "source": "A",
+          "id": "A-day",
+          "question": "¿Cuándo es la revisión del lanzamiento?"
+        },
+        {
+          "source": "A",
+          "id": "A-absent",
+          "refusal": true,
+          "question": "¿Cuántos asistentes tendrá la revisión del lanzamiento?"
+        },
+        {
+          "fact": [
+            "siete",
+            "7"
+          ],
+          "source": "B",
+          "id": "B-count",
+          "question": "¿Cuántos caballetes hay en el inventario del taller?"
+        },
+        {
+          "source": "B",
+          "id": "B-absent",
+          "refusal": true,
+          "question": "¿Cuántos artistas trabajan en el taller?"
+        },
+        {
+          "fact": [
+            "martes"
+          ],
+          "source": "E",
+          "id": "B-alternate-day",
+          "question": "¿Cuándo es la revisión del puerto?"
+        },
+        {
+          "fact": [
+            "nueve",
+            "9"
+          ],
+          "source": "E",
+          "id": "B-alternate-count",
+          "question": "¿Cuántas anclas hay en el inventario del puerto?"
+        },
+        {
+          "source": "B",
+          "id": "C-unrelated",
+          "refusal": true,
+          "question": "¿Cuál es la temperatura de cocción de la sopa según el inventario del taller?"
+        }
+      ],
+      "sources": {
+        "L": {
+          "title": "Registro largo del lanzamiento",
+          "body": "La revisión del lanzamiento es el viernes.\nEl archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. \nMira es responsable del prototipo azul.\nEl archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. El archivo registra comprobaciones rutinarias. \nLa decisión final es llevar dos demostraciones."
+        },
+        "A": {
+          "title": "Plan de lanzamiento",
+          "body": "La revisión del lanzamiento es el viernes y necesita dos demostraciones."
+        },
+        "E": {
+          "title": "Revisión del puerto",
+          "body": "La revisión del puerto es el martes y necesita cuatro prototipos. El inventario del puerto contiene nueve anclas."
+        },
+        "D": {
+          "title": "Decisión de lanzamiento",
+          "body": "La decisión de lanzamiento es conservar el prototipo azul. La persona responsable es Mira."
+        },
+        "B": {
+          "title": "Inventario del taller",
+          "body": "El inventario del taller contiene siete caballetes. Los marcos son azules."
+        }
+      },
+      "emptyQuestion": "¿Cuándo es la revisión del lanzamiento?",
+      "summaries": [
+        {
+          "sources": [
+            "A"
+          ],
+          "id": "S1"
+        },
+        {
+          "sources": [
+            "A",
+            "D"
+          ],
+          "id": "S2"
+        },
+        {
+          "sources": [
+            "A",
+            "B"
+          ],
+          "id": "S3"
+        },
+        {
+          "sources": [
+            "L",
+            "B"
+          ],
+          "id": "S4"
+        }
+      ]
+    }
+  ]
+}

@@ -12,6 +12,12 @@ interface IndexManifestRepository {
 
   suspend fun upsert(manifest: IndexManifest): IndexManifest
 
-  /** Emits the current manifest immediately and re-queries after every successful upsert. */
+  /**
+   * Atomically transforms the latest row in a write transaction. The transform must not suspend or
+   * perform external work. Returning an equal value avoids a write and an observation event.
+   */
+  suspend fun update(transform: (IndexManifest?) -> IndexManifest): IndexManifest
+
+  /** Emits immediately and re-queries after successful writes. */
   fun observe(): Flow<IndexManifest?>
 }

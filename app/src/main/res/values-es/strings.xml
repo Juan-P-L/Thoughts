@@ -24,7 +24,6 @@
     <string name="notes_loading">Cargando notas</string>
     <string name="note_untitled">Sin título</string>
     <string name="note_no_text">Aún no hay texto</string>
-    <string name="note_delete">Eliminar nota</string>
     <string name="note_deleted">Nota eliminada</string>
     <string name="note_undo">Deshacer</string>
     <string name="relative_just_now">Ahora mismo</string>
@@ -58,6 +57,7 @@
     <string name="transform_empty_title">No hay notas para transformar</string>
     <string name="transform_empty_body">Crea una nota primero y vuelve para elegirla.</string>
     <string name="transform_loading">Cargando notas</string>
+    <string name="transform_language_guidance">Para mayor precisión, resume notas escritas en el idioma de la app. Las notas en otro idioma se incluyen igualmente, pero pueden reducir la calidad del resumen.</string>
     <plurals name="transform_selected_count">
         <item quantity="one">%d nota seleccionada</item>
         <item quantity="many">%d notas seleccionadas</item>
@@ -69,6 +69,7 @@
     <string name="ask_ai_headline">Pregunta a tus notas</string>
     <string name="ask_ai_body">Haz una pregunta y recibe una respuesta basada en tus propias notas. Las preguntas y las respuestas se quedan en este dispositivo.</string>
     <string name="ask_ai_on_device">En el dispositivo</string>
+    <string name="ask_ai_language_guidance">Para mayor precisión, escribe preguntas y notas en el idioma de la app. Las preguntas o notas en otro idioma siguen funcionando, pero pueden reducir la calidad de la respuesta.</string>
 
     <!-- Configuración de IA -->
     <string name="ai_setup_title">Configurar IA</string>
@@ -90,7 +91,8 @@
     <string name="ai_setup_blocker_index">Necesita notas indexadas</string>
     <string name="ai_setup_blocker_redownload">Necesita volver a descargarse</string>
     <string name="ai_setup_total_size">Aproximadamente %1$s de descarga</string>
-    <string name="ai_setup_storage_hint">Mantén unos 1,5 GB libres durante la descarga y la comprobación.</string>
+    <string name="ai_setup_license_scope">Gemma 4 E2B usa la licencia Apache 2.0. Los términos de Gemma siguientes se aplican a EmbeddingGemma.</string>
+    <string name="ai_setup_storage_hint">Mantén unos 6 GB libres durante la descarga y la comprobación.</string>
     <string name="ai_setup_model_language">Modelo de lenguaje</string>
     <string name="ai_setup_model_embedding">Modelo de embeddings</string>
     <string name="ai_setup_model_not_downloaded">No descargado</string>
@@ -148,6 +150,8 @@
         <item quantity="many">%d etiquetas</item>
         <item quantity="other">%d etiquetas</item>
     </plurals>
+    <string name="settings_section_language">Idioma</string>
+    <string name="settings_section_language_body">Elige el idioma de la app y de las nuevas ejecuciones de IA. Se mantiene aunque cambies el idioma del dispositivo.</string>
     <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_section_appearance_body">El tema sigue al sistema. El color dinámico permanece desactivado en el MVP.</string>
     <string name="settings_section_about">Acerca de y licencias</string>
@@ -210,4 +214,44 @@
 
     <!-- Acciones compartidas -->
     <string name="action_back">Atrás</string>
+    <string name="ask_ai_scope">Todas las notas</string>
+    <string name="ask_ai_clear">Limpiar sesión</string>
+    <string name="ask_ai_question_label">Pregunta</string>
+    <string name="ask_ai_send">Preguntar</string>
+    <string name="ask_ai_retrieving">Buscando contexto…</string>
+    <string name="ask_ai_generating">Escribiendo respuesta…</string>
+    <string name="ask_ai_completed">Respuesta completa. Revisa este borrador.</string>
+    <string name="ask_ai_stopped">Detenido. Se ha descartado la respuesta parcial.</string>
+    <string name="ask_ai_failed">No se pudo completar la respuesta. Prueba otra pregunta.</string>
+    <string name="ask_ai_unavailable">Las respuestas aún no están disponibles. Puedes editar o borrar tu pregunta.</string>
+    <string name="ask_sources">Fuentes (%1$d)</string>
+    <string name="ask_sources_expanded">Expandido</string>
+    <string name="ask_sources_collapsed">Contraído</string>
+    <string name="ask_source_untitled">Nota sin título</string>
+    <string name="ask_source_unavailable">Esta nota fuente ya no está disponible.</string>
+    <string name="ask_request_too_long">La pregunta es demasiado larga. Acórtala e inténtalo de nuevo.</string>
+    <string name="ask_retrieval_failed">No se pudieron leer las notas relevantes. Inténtalo de nuevo.</string>
+    <string name="settings_backup_index_busy">Espera a que termine la indexación para usar una copia de seguridad.</string>
+    <string name="settings_index_counts">Notas con contenido: %1$d · Pendientes: %2$d · Indexando: %3$d · Indexadas: %4$d · Fallidas: %5$d</string>
+    <string name="settings_index_last_full">Última reconstrucción completa: %1$s</string>
+    <string name="settings_index_last_activity">Última actividad del índice: %1$s</string>
+    <string name="settings_index_never">Todavía no</string>
+    <string name="settings_index_loading">Cargando estado del índice…</string>
+    <string name="settings_index_observation_error">No se pudo leer el estado del índice. Reintenta para actualizarlo.</string>
+    <string name="settings_index_idle">Reconstruye el índice de las notas actuales. Puedes seguir editando mientras se ejecuta.</string>
+    <string name="settings_index_preparing">Comprobando el modelo de búsqueda y preparando notas…</string>
+    <string name="settings_index_running">Reconstruyendo el índice…</string>
+    <string name="settings_index_cancelling">Cancelando de forma segura…</string>
+    <string name="settings_index_cancelled">Reconstrucción cancelada. Se conserva el trabajo completado; puedes reintentar.</string>
+    <string name="settings_index_completed">Lote procesado. Las notas modificadas o eliminadas se omiten; las nuevas se indexan de forma habitual.</string>
+    <string name="settings_index_no_work">No hay notas con contenido para indexar.</string>
+    <string name="settings_index_setup_required">El modelo de búsqueda necesita configuración. Abre la configuración de IA y reintenta.</string>
+    <string name="settings_index_failed">La reconstrucción no pudo completar todas las notas. Reintenta cuando quieras.</string>
+    <string name="settings_index_progress">Procesadas: %1$d / %2$d · Indexadas: %3$d · Fallidas: %4$d · Modificadas/eliminadas: %5$d</string>
+    <string name="settings_index_start">Reindexar biblioteca</string>
+    <string name="settings_index_cancel">Cancelar reconstrucción</string>
+    <string name="settings_index_retry">Reintentar</string>
+    <string name="note_delete_named">Eliminar nota: %1$s</string>
+    <string name="settings_language_write_error">No se pudo guardar el idioma. Tu selección anterior sigue activa.</string>
+    <string name="settings_language_retry">Reintentar cambio de idioma</string>
 </resources>

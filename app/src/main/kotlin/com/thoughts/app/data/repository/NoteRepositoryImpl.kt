@@ -75,6 +75,15 @@ class NoteRepositoryImpl @Inject constructor(
 
   override suspend fun get(id: Long): Note? = read { notes.get(id)?.toDomain() }
 
+  override suspend fun getByIds(ids: List<Long>): List<Note> {
+    if (ids.isEmpty()) return emptyList()
+    return read {
+      notes.query(NoteEntity_.id.oneOf(ids.toLongArray()))
+        .build()
+        .use { query -> query.find().map(NoteEntity::toDomain) }
+    }
+  }
+
   override suspend fun setIndexStateIfBodyUnchanged(
     id: Long,
     expectedBodyMarkdown: String,

@@ -1,6 +1,7 @@
 package com.thoughts.app.ai.indexing
 
 import com.thoughts.app.domain.model.Chunk
+import com.thoughts.app.domain.model.CURRENT_CHUNK_VERSION
 import java.security.MessageDigest
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -170,7 +171,7 @@ class NoteChunker {
 
   companion object {
     /** Written to [Chunk.indexVersion] and `IndexManifest.chunkingVersion`. */
-    const val CHUNKER_VERSION = 1
+    const val CHUNKER_VERSION = CURRENT_CHUNK_VERSION
 
     const val MAX_CHUNK_WORDS = 250
     const val MIN_CHUNK_WORDS = 150

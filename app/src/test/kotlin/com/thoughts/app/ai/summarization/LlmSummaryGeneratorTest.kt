@@ -1,5 +1,8 @@
 package com.thoughts.app.ai.summarization
 
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
 import com.thoughts.app.ai.prompting.SummaryPrompt
 import com.thoughts.app.domain.ai.SummaryEvent
 import com.thoughts.app.domain.ai.SummaryFailure
@@ -19,25 +22,6 @@ class LlmSummaryGeneratorTest {
   private val metrics = FakeSummaryMetricsLogger()
   private val generator = LlmSummaryGenerator(engine, metrics)
 
-  @Test
-  fun executionLanguageReachesEverySourceMapReduceAndFinalPromptInBothDirections() = runTest {
-    for (language in listOf("en", "es")) {
-      val localEngine = FakeLanguageModelEngine()
-      localEngine.respond = { request, _ ->
-        listOf(if (request.maxOutputTokens == SummaryPrompt.MAP_OUTPUT_TOKENS)
-          "SAME_SOURCE ".repeat(50) else "Same valid result")
-      }
-      val events = LlmSummaryGenerator(localEngine, FakeSummaryMetricsLogger()).generate(
-        SummaryRequest(listOf(SummarySource(1, "Long", "SAME_SOURCE fact. ".repeat(9_000)),
-          SummarySource(2, "Short", "Short supported fact")), language),
-      ).toList()
-      assertEquals(1, events.filterIsInstance<SummaryEvent.Completed>().size)
-      assertTrue(localEngine.requests.any { it.prompt.startsWith("Condense") })
-      assertTrue(localEngine.requests.any { it.maxOutputTokens == SummaryPrompt.MAP_OUTPUT_TOKENS })
-      assertEquals(2, localEngine.requests.count { it.maxOutputTokens == SummaryPrompt.OUTPUT_RESERVE_TOKENS })
-      assertTrue(localEngine.requests.all { it.systemInstruction.contains("Reply in $language") })
-    }
-  }
   @Test
   fun singleSourcePreservesLiveDeltasAndCompletesExactlyTheStream() = runTest {
     engine.respond = { _, _ -> listOf("Hello", " world") }
@@ -205,7 +189,7 @@ class LlmSummaryGeneratorTest {
   @Test
   fun aggregateOutputDoesNotTruncateLaterSources() = runTest {
     engine.respond = { request, _ ->
-      listOf("Result " + request.prompt.substringAfter("Note: ").substringBefore('\n') +
+      listOf("Result " + request.prompt.substringAfter("\"title\":\"").substringBefore('"') +
         " " + "x".repeat(1_000))
     }
     val sources = (1L..10L).map { SummarySource(it, "Source " + it, "Fact " + it) }

@@ -20,7 +20,7 @@ Read optional docs only when relevant:
 
 - Kotlin and Jetpack Compose, Material 3, `minSdk 29`, single `:app` module (`com.thoughts.app`).
 - AGP `9.5.1`, Gradle `9.9.0`, built-in Kotlin `2.3.20`, Hilt `2.60.1` through KSP, ObjectBox `5.4.2`, Navigation 3.
-- LiteRT-LM with Gemma 3 1B IT INT4 QAT for generation.
+- LiteRT-LM 0.19.1 CPU with the pinned standard Gemma 4 E2B IT artifact for generation.
 - MediaPipe Text Embedder with EmbeddingGemma 300M for embeddings.
 - ObjectBox with HNSW for storage and vector search.
 - No backend, accounts, sync, or cloud AI.
@@ -29,11 +29,14 @@ Read optional docs only when relevant:
 ## Revised MVP
 
 - Follow the discovery agreed on `2026-11-12` in `docs/build-brief.md`. `summarize-selection` is accepted and merged into `main`; new requirements are separate unfinished features, not retroactive acceptance.
-- Transform offers Summarize only. Key insights, Action items, Timeline, and the dedicated Generate note action are deferred; remove their controls. Saving summaries/answers as notes remains included.
+- Transform offers Summarize only. Key insights, Action items, Timeline, and the dedicated Generate note action are deferred; remove their controls. Saving summaries as notes remains included; saving Ask AI answers is deferred.
 - Multi-note summaries always retain a section per source, including related and unrelated notes. Do not reject unrelated selections or invent relationships; preserve source identity through long-input processing.
 - Each new execution, including Retry, uses the current UI language. Running generations and existing drafts keep their initial language. Inspect state, snapshots, requests, and generation before diagnosing caching; repeated valid text is acceptable.
-- Keep the existing Ask AI question/answer scope, hybrid retrieval, grounded answers, sources, and save-as-note. Add no conversational capabilities.
-- Keep index state, reindex, previously planned recovery, provenance, and accessibility. Advanced diagnostics, stress suites, and exhaustive benchmarks/comparisons are deferred.
+- Keep the existing Ask AI question/answer scope, hybrid retrieval, grounded answers and sources. Ask AI answers stay ephemeral; no save-as-note action is in the MVP. Add no conversational capabilities.
+- Owner-authorized split (`2026-11-17`): `ask-ai-answer-pipeline` is an engineering contract for invocation/context/sources/request-language/lifecycle; Offline may depend on its independent acceptance. It does not certify generated grounding, semantic refusal or output language. Preserve the blocked original grounding/summary-language evidence; `generation-model-qualification` resolves real quality near the end, and final physical MVP acceptance explicitly requires grounding, qualification and all original gates. No production model picker/multiple-download flow is included.
+- Owner scope reduction (`2026-11-17`): `save-answer-as-note` is deferred and removed from executable features/dependencies. This current scope overrides earlier discovery/design references to saving Ask AI answers. Summary saving, grounded Ask answers/sources and final model/language gates remain required; preserve historical specs/evidence.
+- Owner scope reduction (`2026-11-17`): `generated-note-provenance` UI (badge/source-count disclosure and deleted-source display for saved notes) is deferred outside the MVP. Existing origin/AI Sources storage, summary saving and on-demand Ask AI sources remain intact. This overrides earlier discovery/design requirements for the saved-note provenance screen; preserve accepted implementation evidence.
+- Keep index state, reindex, previously planned recovery and accessibility. Advanced diagnostics, stress suites, and exhaustive benchmarks/comparisons are deferred.
 - Final acceptance uses a compatible physical phone in airplane mode and a small agreed bilingual set with expected facts/sources. Record the actual device/revision/model versions; timings are informative, without the former numeric gates or a mandatory Redmi model.
 
 ## Build And Verification
@@ -101,3 +104,7 @@ Before ending a session:
 2. Update `feature_list.json`.
 3. Record unresolved risks or blockers.
 4. Leave the repo clean enough for the next session to run `./init.sh` immediately.
+
+## Approved pending language/model clarification (2026-11-20)
+
+The approved contract in docs/build-brief.md overrides earlier ambiguity: English/Spanish explicitly chosen in Settings, device-independent, English default; new AI runs use that setting and existing runs/drafts retain snapshots. All notes remain eligible; Ask/Transform display persistent best-effort cross-language guidance. Qualify same-language EN and ES flows. Gemma4 E2B is selected for integration, not yet accepted; preserve historical failed output evidence. Track UI implementation as app-language-and-ai-guidance; do not treat this documentation change as implementation or unblock original semantic gates automatically.

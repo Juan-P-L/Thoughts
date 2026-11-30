@@ -8,11 +8,11 @@ import com.thoughts.app.domain.model.PinnedModelPack
 /**
  * The single production model-pack manifest.
  *
- * Both entries are verified against the public GitHub Release `model-packs-v1` in
- * `Juan-P-L/Thoughts-model-packs`: each `sourceUrl`, lowercase 64-hex `sha256`, and exact
- * `sizeBytes` matches the hosted, unmodified Gemma 3 1B IT INT4 QAT and EmbeddingGemma 300M
- * artifacts. The release assets are immutable for these pins; changing one is a release action, not
- * a runtime update. Any change must publish a new release tag and re-verify the exact size and
+ * The LLM entry pins the verified immutable official Gemma4 E2B artifact. The historical release in
+ * `Juan-P-L/Thoughts-model-packs` remains unchanged. The embedding entry is the official versioned MediaPipe task bundle; its
+ * `sizeBytes` and SHA-256 pin the tokenizer and the unchanged EmbeddingGemma 300M
+ * weights together. The pinned release assets are immutable; changing one is an explicit artifact action, not
+ * a runtime update. Any change must use an explicit versioned source and re-verify the exact size and
  * SHA-256 of the new bytes before the pin is updated here.
  *
  * Validation stays fail-closed: a partial, non-HTTPS, non-lowercase-digest, non-positive-size, or
@@ -25,22 +25,22 @@ object PinnedModelPacks {
       role = ModelPackRole.LLM,
       runtime = ModelPackRuntime.LITERT_LM,
       format = ModelPackFormat.LITERTLM,
-      version = "gemma-3-1b-it-int4-qat",
-      fileName = "gemma3-1b-it-int4.litertlm",
-      sizeBytes = 584_417_280L,
-      sha256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be",
-      sourceUrl = "https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/gemma3-1b-it-int4.litertlm",
-      license = "Gemma Terms of Use",
+      version = "gemma-4-e2b-it",
+      fileName = "gemma-4-E2B-it.litertlm",
+      sizeBytes = 2_588_147_712L,
+      sha256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+      sourceUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/2e12bfd869b2962984f97a1f2a26807316d534cc/gemma-4-E2B-it.litertlm",
+      license = "Apache License 2.0",
     ),
     PinnedModelPack(
       role = ModelPackRole.EMBEDDING,
       runtime = ModelPackRuntime.MEDIAPIPE_TEXT,
-      format = ModelPackFormat.TFLITE,
-      version = "embeddinggemma-300m",
-      fileName = "embeddinggemma-300M_seq512_mixed-precision.tflite",
-      sizeBytes = 179_132_472L,
-      sha256 = "ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a",
-      sourceUrl = "https://github.com/Juan-P-L/Thoughts-model-packs/releases/download/model-packs-v1/embeddinggemma-300M_seq512_mixed-precision.tflite",
+      format = ModelPackFormat.TASK,
+      version = "embeddinggemma-300m-task-v1",
+      fileName = "embedding_gemma.task",
+      sizeBytes = 183_816_181L,
+      sha256 = "913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad",
+      sourceUrl = "https://storage.googleapis.com/mediapipe-models/text_embedder/embedding_gemma/int4int8/1/embedding_gemma.task",
       license = "Gemma Terms of Use",
     ),
   )

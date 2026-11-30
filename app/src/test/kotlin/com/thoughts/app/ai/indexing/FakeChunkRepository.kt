@@ -21,6 +21,12 @@ class FakeChunkRepository : ChunkRepository {
 
   override suspend fun getForNote(noteId: Long): List<Chunk> = replaced[noteId].orEmpty()
 
+  override suspend fun getByIds(ids: List<Long>): List<Chunk> {
+    if (ids.isEmpty()) return emptyList()
+    val wanted = ids.toSet()
+    return replaced.values.flatten().filter { it.id in wanted }
+  }
+
   override suspend fun deleteForNote(noteId: Long) {
     if (failDelete) throw IllegalStateException("chunk delete failed")
     deleted.add(noteId)

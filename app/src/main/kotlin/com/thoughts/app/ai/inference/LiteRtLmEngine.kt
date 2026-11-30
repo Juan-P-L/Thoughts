@@ -67,20 +67,20 @@ constructor(
   override fun generate(request: LanguageModelRequest): Flow<String> =
     flow {
         val loaded = ensureLoaded()
-        val conversation: Conversation =
-          withContext(dispatcher) {
-            loaded.createConversation(
-              ConversationConfig(
-                systemInstruction = Contents.of(request.systemInstruction),
-                samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = request.temperature),
-                maxOutputToken = request.maxOutputTokens,
-              ),
-            )
-          }
+        val configuration = ConversationConfig(
+          systemInstruction = Contents.of(request.systemInstruction),
+          samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = request.temperature),
+          maxOutputToken = request.maxOutputTokens,
+        )
+        val conversation: Conversation = withContext(dispatcher) {
+          NativeLlmTestObserver.record("createConversation", configuration)
+          loaded.createConversation(configuration)
+        }
         // A backstop for runtimes that ignore the configured cap; 4 characters ~= 1 token.
         val maxChars = (request.maxOutputTokens * 4).coerceAtLeast(1)
         var emitted = 0
         try {
+          NativeLlmTestObserver.record("sendMessageAsync", configuration, request.prompt)
           conversation.sendMessageAsync(request.prompt).collect { message ->
             val text = message.toString()
             if (text.isNotEmpty() && emitted < maxChars) {
@@ -92,8 +92,9 @@ constructor(
         } finally {
           // Cancelling the collector must stop the native process before the conversation closes.
           withContext(NonCancellable + dispatcher) {
+            NativeLlmTestObserver.record("cancelProcess", configuration)
             runCatching { conversation.cancelProcess() }
-            runCatching { conversation.close() }
+            runCatching { conversation.close(); NativeLlmTestObserver.record("conversationClosed", configuration) }
           }
         }
       }

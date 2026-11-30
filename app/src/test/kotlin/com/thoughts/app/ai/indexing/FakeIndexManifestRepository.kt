@@ -25,6 +25,14 @@ class FakeIndexManifestRepository : IndexManifestRepository {
 
   override suspend fun get(): IndexManifest? = manifest
 
+  var beforeUpdate: (() -> Unit)? = null
+
+  override suspend fun update(transform: (IndexManifest?) -> IndexManifest): IndexManifest {
+    beforeUpdate?.invoke()
+    val updated = transform(manifest)
+    return if (updated == manifest) updated else upsert(updated)
+  }
+
   override suspend fun upsert(manifest: IndexManifest): IndexManifest {
     upserts.add(manifest)
     this.manifest = manifest

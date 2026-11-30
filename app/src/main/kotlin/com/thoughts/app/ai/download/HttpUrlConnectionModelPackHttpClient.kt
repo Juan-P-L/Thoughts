@@ -25,6 +25,7 @@ class HttpUrlConnectionModelPackHttpClient : ModelPackHttpClient {
 
   override suspend fun execute(request: ModelPackHttpRequest): ModelPackHttpResponse =
     withContext(Dispatchers.IO) {
+      ModelPackHttpTestObserver.beforeRequest()
       val url = URL(request.url)
       require(url.protocol.equals("https", ignoreCase = true)) {
         "Model pack downloads require HTTPS: ${request.url}"

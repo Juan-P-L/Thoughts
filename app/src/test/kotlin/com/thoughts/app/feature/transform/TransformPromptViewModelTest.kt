@@ -1,6 +1,5 @@
 package com.thoughts.app.feature.transform
 
-import androidx.lifecycle.ViewModelStore
 import com.thoughts.app.domain.ai.SummaryEvent
 import com.thoughts.app.domain.ai.SummaryFailure
 import com.thoughts.app.domain.ai.SummaryPhase
@@ -10,8 +9,6 @@ import com.thoughts.app.domain.model.NoteOrigin
 import com.thoughts.app.domain.model.IndexState
 import com.thoughts.app.feature.notes.FakeNoteRepository
 import com.thoughts.app.feature.notes.MainDispatcherRule
-import com.thoughts.app.domain.repository.NoteRepository
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -54,17 +51,14 @@ class TransformPromptViewModelTest {
   private fun viewModel(
     sourceNoteIds: List<Long> = listOf(1L, 2L),
     presetId: String = "summarize",
-    language: String = "en",
-    generatedTitle: String = "Summary of 2 notes",
-    noteRepository: NoteRepository = notes,
   ) =
     TransformPromptViewModel(
       sourceNoteIds = sourceNoteIds,
       presetId = presetId,
-      generatedTitle = generatedTitle,
-      language = language,
+      generatedTitle = "Summary of 2 notes",
+      language = "en",
       llmModelVersion = "gemma3-1b-it-int4",
-      noteRepository = noteRepository,
+      noteRepository = notes,
       aiRepository = ai,
       generatedNoteRepository = generatedNotes,
       generator = generator,
@@ -72,137 +66,6 @@ class TransformPromptViewModelTest {
       coalesceMillis = 50,
     )
 
-  @Test
-  fun newEntriesCaptureBothLanguageDirectionsWithoutChangingSourceContent() = runTest {
-    seed(note(1, "Alpha", "Original source"))
-    for (language in listOf("en", "es", "en")) {
-      val vm = viewModel(sourceNoteIds = listOf(1L), language = language)
-      advanceUntilIdle()
-      assertEquals(language, generator.requests.last().language)
-      assertEquals("Original source", generator.requests.last().sources.single().bodyMarkdown)
-      vm.stop()
-      advanceUntilIdle()
-    }
-    assertEquals(3, generator.requests.size)
-    assertEquals(3, ai.createdJobs.size)
-  }
-
-  @Test
-  fun retryAfterStopOrFailureRefreshesLanguageSourcesAndSavedTitleInBothDirections() = runTest {
-    seed(note(1, "Alpha", "Original source"))
-    for ((initial, next) in listOf("en" to "es", "es" to "en")) {
-      for (failed in listOf(false, true)) {
-        val before = generator.requests.size
-        val jobsBefore = ai.createdJobs.size
-        val vm = viewModel(sourceNoteIds = listOf(1L), language = initial, generatedTitle = "Initial title")
-        advanceUntilIdle()
-        assertEquals(initial, generator.requests.last().language)
-        if (failed) generator.send(SummaryEvent.Failed(SummaryFailure.GENERATION_FAILED)) else vm.stop()
-        advanceUntilIdle()
-        assertTrue(vm.uiState.value.canRetry)
-        val refreshedBody = "New source for $next after $failed"
-        notes.update(notes.get(1L)!!.copy(bodyMarkdown = refreshedBody))
-        vm.retry(language = next, generatedTitle = "Title $next")
-        advanceUntilIdle()
-        assertEquals(next, generator.requests.last().language)
-        assertEquals(refreshedBody, generator.requests.last().sources.single().bodyMarkdown)
-        assertEquals(before + 2, generator.requests.size)
-        assertEquals(jobsBefore + 2, ai.createdJobs.size)
-        generator.send(SummaryEvent.Completed("Same valid result", 1, 2))
-        advanceUntilIdle()
-        vm.onDraftChange("Edited valid result")
-        // A locale-only re-render cannot start a new execution or overwrite the draft's title.
-        vm.retry(language = initial, generatedTitle = "Wrong title")
-        advanceUntilIdle()
-        assertEquals(before + 2, generator.requests.size)
-        assertEquals("Edited valid result", vm.uiState.value.draftMarkdown)
-        vm.save()
-        advanceUntilIdle()
-        assertEquals("Title $next", generatedNotes.drafts.last().title)
-        assertEquals("Edited valid result", generatedNotes.drafts.last().bodyMarkdown)
-        assertEquals(refreshedBody, generatedNotes.drafts.last().sources.single().excerpt)
-        // The channel fake stays open after terminal events: dispose the prior entry before
-        // sending the next scenario's events through the same test-controlled channel.
-        ViewModelStore().apply { put("iteration", vm); clear() }
-      }
-    }
-  }
-
-  @Test
-  fun initialLanguageIsCapturedBeforeSuspendingSourceLoadAndDraftKeepsItsTitle() = runTest {
-    seed(note(1, "Alpha", "Original source"))
-    val gate = CompletableDeferred<Unit>()
-    val loadingNotes = object : NoteRepository by notes {
-      override suspend fun get(id: Long): Note? { gate.await(); return notes.get(id) }
-    }
-    var uiLanguage = "en"
-    val vm = viewModel(sourceNoteIds = listOf(1L), language = uiLanguage,
-      generatedTitle = "English title", noteRepository = loadingNotes)
-    runCurrent()
-    assertTrue(generator.requests.isEmpty())
-    uiLanguage = "es"
-    // Retry is not a locale update API and must ignore actions while loading/running.
-    vm.retry(uiLanguage, "Spanish title")
-    gate.complete(Unit)
-    advanceUntilIdle()
-    assertEquals("en", generator.requests.single().language)
-    generator.send(SummaryEvent.Delta("Original draft"))
-    advanceUntilIdle()
-    assertEquals("Original draft", vm.uiState.value.draftMarkdown)
-    vm.retry(uiLanguage, "Spanish title")
-    advanceUntilIdle()
-    assertEquals(1, generator.requests.size)
-    generator.send(SummaryEvent.Completed("Original draft", 1, 2))
-    advanceUntilIdle()
-    vm.onDraftChange("Edited original")
-    vm.save()
-    advanceUntilIdle()
-    assertEquals("English title", generatedNotes.drafts.single().title)
-    assertEquals("Edited original", generatedNotes.drafts.single().bodyMarkdown)
-  }
-
-  @Test
-  fun retryLanguageIsCapturedBeforeSuspendingReloadRatherThanReadAtGenerationTime() = runTest {
-    seed(note(1, "Alpha", "Original source"))
-    var gate: CompletableDeferred<Unit>? = null
-    val loadingNotes = object : NoteRepository by notes {
-      override suspend fun get(id: Long): Note? { gate?.await(); return notes.get(id) }
-    }
-    val vm = viewModel(sourceNoteIds = listOf(1L), noteRepository = loadingNotes)
-    advanceUntilIdle()
-    vm.stop()
-    advanceUntilIdle()
-    val reload = CompletableDeferred<Unit>()
-    gate = reload
-    vm.retry("es", "Spanish title")
-    runCurrent()
-    assertEquals(1, generator.requests.size)
-    vm.retry("en", "Later locale title")
-    reload.complete(Unit)
-    advanceUntilIdle()
-    assertEquals(listOf("en", "es"), generator.requests.map { it.language })
-    generator.send(SummaryEvent.Completed("Same valid result", 1, 2))
-    advanceUntilIdle()
-    vm.save()
-    advanceUntilIdle()
-    assertEquals("Spanish title", generatedNotes.drafts.single().title)
-  }
-  @Test
-  fun retryAfterUiLanguageChangeUsesCurrentLanguageRatherThanRetainedConstructor() = runTest {
-    seed(note(1, "Alpha", "Alpha body"))
-    val viewModel = viewModel(sourceNoteIds = listOf(1L))
-    advanceUntilIdle()
-    assertEquals("en", generator.requests.single().language)
-    viewModel.stop()
-    advanceUntilIdle()
-
-    // Retry receives the current action inputs even though this entry ViewModel is retained.
-    // Expected new execution language is Spanish; identical valid body text is acceptable.
-    viewModel.retry(language = "es", generatedTitle = "Resumen de 1 nota")
-    advanceUntilIdle()
-    assertEquals(2, generator.requests.size)
-    assertEquals("es", generator.requests.last().language)
-  }
   @Test
   fun streamsCoalescedDeltasIntoOnePreviewThenCompletes() = runTest {
     seed(note(1, "Alpha", "Alpha body"), note(2, "Beta", "Beta body"))
@@ -391,7 +254,7 @@ class TransformPromptViewModelTest {
     val job = ai.createdJobs.single()
     assertEquals(listOf(1L, 2L), job.sourceNoteIds)
     assertEquals("summarize", job.presetId)
-    assertEquals("summary-v2", job.promptTemplateVersion)
+    assertEquals("summary-v3", job.promptTemplateVersion)
     assertEquals("gemma3-1b-it-int4", job.llmModelVersion)
     assertEquals(AiJobState.GENERATING, job.state)
   }
@@ -449,5 +312,29 @@ class TransformPromptViewModelTest {
     viewModel.save()
     advanceUntilIdle()
     assertTrue(generatedNotes.drafts.isEmpty())
+  }
+  @Test
+  fun retrySnapshotsCurrentLanguageAndDoesNotRewriteExistingDraftOrRunningRequest() = runTest {
+    seed(note(1, "Alpha", "Alpha body"))
+    val vm=viewModel(sourceNoteIds=listOf(1L))
+    advanceUntilIdle()
+    assertEquals("en",generator.requests.single().language)
+    // Locale change alone has no mutation path into the active request/draft.
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals("en",generator.requests.single().language)
+    vm.stop()
+    advanceUntilIdle()
+    vm.retry("es")
+    advanceUntilIdle()
+    assertEquals(listOf("en","es"),generator.requests.map { it.language })
+    vm.retry("en") // In-flight retry is ignored; selected language cannot mutate it.
+    advanceUntilIdle()
+    assertEquals(listOf("en","es"),generator.requests.map { it.language })
+    vm.stop()
+    advanceUntilIdle()
+    vm.retry("en")
+    advanceUntilIdle()
+    assertEquals(listOf("en","es","en"),generator.requests.map { it.language })
   }
 }

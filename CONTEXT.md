@@ -66,13 +66,13 @@ A versioned, downloadable bundle containing one on-device model file plus metada
 The lifecycle state of a model pack: absent, downloading, verifying, installed, corrupt, or failed.
 
 ### AI Readiness
-The capability-aware application state derived from the model-pack rows and the index. Product-level states are notes-only, degraded, and ready. Readiness is per capability: `Transform` needs the installed language pack only; `Ask AI` needs the installed language pack and embedding pack plus a usable index (a non-blank embedding model id and a positive HNSW version). The product state is `Ready` only when every capability is ready, so it is unreachable in production until `embedding-pipeline` seeds the index markers. AI controls are disabled with a setup call to action while their capability is not ready.
+The capability-aware application state derived from the model-pack rows and the index. Product-level states are notes-only, degraded, and ready. Readiness is per capability: `Transform` needs the installed language pack only; `Ask AI` needs the installed language pack and embedding pack plus a usable index (a non-blank embedding model id and a positive HNSW version). The product state is `Ready` only when every capability is ready, and the embedding pipeline now writes those markers after a note has usable vectors. AI controls are disabled with a setup call to action while their capability is not ready.
 
 ### Index
 The local search structures derived from notes: chunks, embeddings, lexical metadata, and the HNSW vector index. The index is disposable and can be rebuilt from notes.
 
 ### Index State
-The per-note or global state of the search index: not indexed, stale, indexing, chunked, indexed, or failed. `Chunked` means chunks, offsets, hashes, and the chunking version are current but embeddings and lexical metadata are not built yet; only `Indexed` means the note is ready for semantic retrieval.
+The per-note or global state of the search index: not indexed, stale, indexing, chunked, indexed, or failed. `Chunked` means chunks, offsets, hashes, and the chunking version are current while embeddings are pending; `Indexed` means chunks and embeddings are current; only the embedding pipeline writes it. Model-free lexical retrieval accepts valid chunks in either state and computes transient token/statistical metadata on demand. A positive manifest lexical version records successful algorithm processing, not persistent statistics or full-library coverage.
 
 ### Reference Device
 A compatible physical Android phone used for functional and quality acceptance with the pinned models. Its identity and Android version are recorded with the evidence; no specific model, including Xiaomi Redmi Note 8 Pro, is mandatory. Development and automated tests can run on an emulator.

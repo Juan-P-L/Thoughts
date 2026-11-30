@@ -39,6 +39,15 @@ class ChunkRepositoryImpl @Inject constructor(
       .use { query -> query.find().map(ChunkEntity::toDomain) }
   }
 
+  override suspend fun getByIds(ids: List<Long>): List<Chunk> {
+    if (ids.isEmpty()) return emptyList()
+    return read {
+      chunks.query(ChunkEntity_.id.oneOf(ids.toLongArray()))
+        .build()
+        .use { query -> query.find().map(ChunkEntity::toDomain) }
+    }
+  }
+
   override suspend fun deleteForNote(noteId: Long) = transaction {
     deleteChunksForNote(noteId)
   }
