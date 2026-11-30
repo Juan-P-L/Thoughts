@@ -56,6 +56,7 @@
     <string name="transform_empty_title">No notes to transform</string>
     <string name="transform_empty_body">Create a note first, then come back to choose it.</string>
     <string name="transform_loading">Loading notes</string>
+    <string name="transform_language_guidance">For best accuracy, summarize notes written in the app language. Notes in another language are still included but may reduce summary quality.</string>
     <plurals name="transform_selected_count">
         <item quantity="one">%d note selected</item>
         <item quantity="other">%d notes selected</item>
@@ -66,6 +67,7 @@
     <string name="ask_ai_headline">Ask your notes</string>
     <string name="ask_ai_body">Ask a question and get an answer grounded in your own notes. Questions and answers stay on this device.</string>
     <string name="ask_ai_on_device">On-device</string>
+    <string name="ask_ai_language_guidance">For best accuracy, write questions and notes in the app language. Questions or notes in another language still work but may reduce answer quality.</string>
 
     <!-- AI setup -->
     <string name="ai_setup_title">AI setup</string>
@@ -144,6 +146,10 @@
         <item quantity="one">%d tag</item>
         <item quantity="other">%d tags</item>
     </plurals>
+    <string name="settings_section_language">Language</string>
+    <string name="settings_section_language_body">Choose the language for the app and new AI runs. This stays the same even if you change your device language.</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_spanish" translatable="false">Español</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_appearance_body">The theme follows the system. Dynamic color stays off in the MVP.</string>
     <string name="settings_section_about">About and licenses</string>
@@ -242,4 +248,6 @@
     <string name="settings_index_cancel">Cancel rebuild</string>
     <string name="settings_index_retry">Retry</string>
     <string name="note_delete_named">Delete note: %1$s</string>
+    <string name="settings_language_write_error">Could not save the language. Your previous choice is still active.</string>
+    <string name="settings_language_retry">Retry language change</string>
 </resources>

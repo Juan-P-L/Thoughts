@@ -13,6 +13,7 @@ import com.thoughts.app.domain.ai.SummaryRequest
 import com.thoughts.app.ui.theme.ThoughtsTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
+import java.util.concurrent.CopyOnWriteArrayList
 
 const val TEST_SUMMARY_MARKDOWN = "## Test summary\n\n- Deterministic device-test result"
 
@@ -23,12 +24,19 @@ class SummaryTestActivity : ComponentActivity() {
     enableEdgeToEdge()
     window.isNavigationBarContrastEnforced = false
     // Supply the fake on every creation, including activity recreation, before prompt creation.
-    setContent { ThoughtsTheme { ThoughtsApp(summaryGenerator = DeviceSummaryGenerator(), libraryReindexer = com.thoughts.app.settings.DeviceLibraryReindexer) } }
+    setContent { ThoughtsTheme { ThoughtsApp(summaryGenerator = DeviceSummaryGenerator, libraryReindexer = com.thoughts.app.settings.DeviceLibraryReindexer) } }
   }
 }
 
-private class DeviceSummaryGenerator : SelectionSummaryGenerator {
+/**
+ * Records every request so device tests can assert the language each execution was started with.
+ * The app process owns the singleton, so tests clear [requests] in `@Before`.
+ */
+object DeviceSummaryGenerator : SelectionSummaryGenerator {
+  val requests = CopyOnWriteArrayList<SummaryRequest>()
+
   override fun generate(request: SummaryRequest) = flow {
+    requests += request
     val markdown = if (request.sources.size == 1) TEST_SUMMARY_MARKDOWN else {
       request.sources.mapIndexed { index, source ->
         SourceSummaryMarkdown.heading(index + 1, source.title, request.language) +

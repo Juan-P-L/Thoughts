@@ -173,6 +173,15 @@ private fun TransformHeader(
       )
       TransformOnDeviceBadge()
     }
+    // Persistent, non-dismissible guidance under the Summarize row: other-language notes stay
+    // selectable and are still summarized, but may reduce accuracy. No dialog, exclusion or
+    // dismiss control.
+    Text(
+      text = stringResource(R.string.transform_language_guidance),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag("transform_language_guidance"),
+    )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       TextButton(
         onClick = onSelectAll,

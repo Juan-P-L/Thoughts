@@ -8,6 +8,10 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.thoughts.app.ai.clearAiSetup
 import com.thoughts.app.ai.seedInstalledModelPacks
+import com.thoughts.app.domain.settings.AppLanguage
+import com.thoughts.app.settings.clearAppLanguage
+import com.thoughts.app.settings.seedAppLanguage
+import com.thoughts.app.waitForShell
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -16,18 +20,18 @@ import org.junit.runner.RunWith
 class AskAiTest {
   @get:Rule val rule = createAndroidComposeRule<AskTestActivity>()
   @Before fun before() {
-    clearAiSetup(); DeviceAskGenerator.requests.clear(); DeviceAskGenerator.cancellations = 0
+    clearAiSetup(); clearAppLanguage(); DeviceAskGenerator.requests.clear(); DeviceAskGenerator.cancellations = 0
     DeviceAskGenerator.sources = emptyList()
-    rule.runOnIdle { DeviceAskGenerator.language = null }
     seedInstalledModelPacks(indexUsable = true)
   }
   @After fun after() {
-    rule.runOnIdle { DeviceAskGenerator.language = null }
+    clearAppLanguage()
     DeviceAskGenerator.sources = emptyList()
     com.thoughts.app.notes.clearLibrary()
     clearAiSetup()
   }
   private fun open() {
+    rule.waitForShell()
     rule.onNodeWithTag("bottom_nav_ask_ai").performClick()
     rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("ask_input") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
   }
@@ -86,13 +90,15 @@ class AskAiTest {
     rule.onNodeWithTag("ai_setup_screen").assertIsDisplayed()
     Espresso.pressBack(); empty()
   }
-  @Test fun newExecutionUsesCurrentConfigurationWithoutChangingActiveLanguage() {
-    open(); rule.runOnIdle { DeviceAskGenerator.language = "en" }; ask("Slow English"); waitAnswer()
-    rule.runOnIdle { DeviceAskGenerator.language = "es" }
+  @Test fun newExecutionUsesCurrentAppLanguageWithoutChangingActiveLanguage() {
+    open(); seedAppLanguage(AppLanguage.ENGLISH); ask("Slow English"); waitAnswer()
+    seedAppLanguage(AppLanguage.SPANISH)
+    // The exchange that already started keeps its snapshot, even though the UI is now Spanish.
     assertEquals("en", DeviceAskGenerator.requests.single().language)
-    rule.onNodeWithTag("ask_stop").performClick(); ask("Spanish"); waitAnswer()
+    rule.onNodeWithTag("ask_stop").performClick()
+    ask("Spanish"); waitAnswer()
     assertEquals(listOf("en", "es"), DeviceAskGenerator.requests.map { it.language })
-    rule.runOnIdle { DeviceAskGenerator.language = "en" }; ask("English"); waitAnswer()
+    seedAppLanguage(AppLanguage.ENGLISH); ask("English"); waitAnswer()
     assertEquals(listOf("en", "es", "en"), DeviceAskGenerator.requests.map { it.language })
   }
   @Test fun blockedAndBlankCannotStartRequest() {

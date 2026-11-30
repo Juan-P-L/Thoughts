@@ -16,6 +16,7 @@ import com.thoughts.app.R
 import com.thoughts.app.ai.clearAiSetup
 import com.thoughts.app.notes.clearLibrary
 import com.thoughts.app.transform.createSummaryComposeRule
+import com.thoughts.app.waitForShell
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -29,6 +30,7 @@ class IndexSettingsTest {
   @After fun cleanup() { DeviceLibraryReindexer.reset(); clearLibrary(); clearAiSetup() }
   private fun text(id: Int) = rule.activity.getString(id)
   private fun open() {
+    rule.waitForShell()
     rule.onNodeWithContentDescription(text(R.string.notes_open_settings)).performClick()
     rule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_index_start"))
     rule.waitForIdle()

@@ -1,8 +1,12 @@
 package com.thoughts.app.accessibility
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -106,4 +110,48 @@ class CoreAccessibilityTest {
   }
   @Test fun setupScanner() = audit { AiSetupScreen(setup, {}, {}, {}, {}, {}, {}) }
   @Test fun settingsScanner() = audit { SettingsScreen(readiness, {}) }
+
+  @Test fun settingsLanguageRowsAreSelectableAndAtLeast48Dp() {
+    audit { SettingsScreen(readiness, {}) }
+    rule.onNodeWithTag("settings_list")
+      .performScrollToNode(hasTestTag("settings_language_english"))
+    rule.onNodeWithTag("settings_language_english")
+      .assertIsSelected()
+      .assertHeightIsAtLeast(48.dp)
+    rule.onNodeWithTag("settings_language_spanish")
+      .assertIsNotSelected()
+      .assertHeightIsAtLeast(48.dp)
+  }
+
+  @Test fun askGuidanceStaysReachableAt320DpAnd2x() {
+    narrowLargeText {
+      AskAiScreen(setup, {}, {}, session = AskAiUiState())
+    }
+    rule.onNodeWithTag("ask_language_guidance").performScrollTo().assertIsDisplayed()
+    rule.onRoot().tryPerformAccessibilityChecks()
+  }
+
+  @Test fun transformGuidanceStaysReachableAt320DpAnd2x() {
+    narrowLargeText {
+      TransformScreen(
+        TransformSelectionUiState(isLoading = false),
+        AiGateState(AiCapability.TRANSFORM, readiness.transform, EngineWarmupPhase.Cold),
+        {}, {}, {}, {}, {}, {},
+      )
+    }
+    rule.onNodeWithTag("transform_language_guidance").assertIsDisplayed()
+    rule.onRoot().tryPerformAccessibilityChecks()
+  }
+
+  private fun narrowLargeText(content: @Composable () -> Unit) {
+    rule.setContent {
+      val density = LocalDensity.current
+      CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+        ThoughtsTheme {
+          Box(Modifier.width(320.dp).fillMaxHeight()) { content() }
+        }
+      }
+    }
+    rule.enableAccessibilityChecks()
+  }
 }

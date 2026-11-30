@@ -1,10 +1,6 @@
 package com.thoughts.app.askai
 
 import android.os.Bundle
-import android.content.res.Configuration
-import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalConfiguration
-import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,26 +10,22 @@ import com.thoughts.app.ui.theme.ThoughtsTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 
-/** Explicit debug-only seam, installed on every recreation; never bundled in release. */
+/**
+ * Explicit debug-only seam, installed on every recreation; never bundled in release.
+ *
+ * The app language now comes from the real persisted preference, so tests seed it through
+ * `AppLanguageTestEntryPoint` instead of overriding `LocalConfiguration`.
+ */
 class AskTestActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     window.isNavigationBarContrastEnforced = false
-    setContent {
-      val current = LocalConfiguration.current
-      val configuration = Configuration(current).apply {
-        DeviceAskGenerator.language?.let { setLocale(Locale.forLanguageTag(it)) }
-      }
-      CompositionLocalProvider(LocalConfiguration provides configuration) {
-        ThoughtsTheme { ThoughtsApp(askGenerator = DeviceAskGenerator) }
-      }
-    }
+    setContent { ThoughtsTheme { ThoughtsApp(askGenerator = DeviceAskGenerator) } }
   }
 }
 
 object DeviceAskGenerator : AskAnswerGenerator {
-  var language: String? by mutableStateOf(null)
   val requests = java.util.concurrent.CopyOnWriteArrayList<AskRequest>()
   @Volatile var sources: List<AskSource> = emptyList()
   @Volatile var cancellations = 0
