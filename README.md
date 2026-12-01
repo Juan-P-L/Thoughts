@@ -15,6 +15,12 @@ Thoughts is an experimental Android notes app built as a learning project during
 
 AI outputs are drafts for the user to review. The supported quality scope is notes and requests in the same language: English with English, or Spanish with Spanish. Cross-language and mixed-language use may work, but has no quality guarantee. The app displays this guidance in Ask and Transform.
 
+## Screenshots
+
+| Write | Ask with sources | Summarize |
+|:---:|:---:|:---:|
+| <img src="docs/readme/screenshots/notes.png" width="240" alt="Note editor with tags"> | <img src="docs/readme/screenshots/ask-ai.png" width="240" alt="Ask AI answer with source note expanded"> | <img src="docs/readme/screenshots/summary.png" width="240" alt="Summary screen"> |
+
 ## Models and storage
 
 The current app uses Gemma 4 E2B for text generation and EmbeddingGemma 300M for note retrieval. Both model packs are downloaded once through the app's setup flow. Together they occupy about **2.77 GB**; around **6 GB of free storage** is recommended for download and verification.
