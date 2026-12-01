@@ -62,9 +62,10 @@ class ProductionQualificationOperationalTest {
     fun waitTag(tag:String)=rule.waitUntil(120000){rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
     try {
       val english=seed("en");val spanish=seed("es")
+      waitTag("bottom_nav_ask_ai") // App-language DataStore startup gate resolves asynchronously.
       rule.onNodeWithTag("bottom_nav_ask_ai").performClick()
       rule.waitUntil(30000){rule.onAllNodes(hasTestTag("ask_input") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
-      val language=rule.activity.resources.configuration.locales[0].language.let {if(it=="es") "es" else "en"}
+      val language=EntryPointAccessors.fromApplication(context,com.thoughts.app.feature.settings.AppLanguageEntryPoint::class.java).appLanguageStore().language.first().code
       val target=if(language=="es") spanish else english
       rule.onNodeWithTag("ask_input").performTextReplacement(if(language=="es") "¿Cuándo es la revisión del lanzamiento?" else "When is the launch review?")
       rule.waitUntil(30000){rule.onAllNodes(hasTestTag("ask_send") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}

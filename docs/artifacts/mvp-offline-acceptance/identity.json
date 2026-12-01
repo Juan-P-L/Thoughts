@@ -1,0 +1,20 @@
+{
+  "base": "21bc2226604a2214458f4b48d08fb006e1e923cb",
+  "sourceFiles": 455,
+  "sourceSha256": "45d95bbce222a48255255766202c2f66db9a96528db19f19fc52dd8a46768054",
+  "physicalSerial": "7ab30a4b",
+  "model": "24129PN74G",
+  "android": "16",
+  "api": 36,
+  "appVersion": "0.1.0",
+  "versionCode": 1,
+  "runtime": "LiteRT-LM0.19.1 CPU",
+  "llm": "gemma-4-e2b-it",
+  "llmBytes": 2588147712,
+  "llmSha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+  "embedding": "embeddinggemma-300m-task-v1",
+  "embeddingBytes": 183816181,
+  "embeddingPinSha256": "913b7a1edc7c7c3d1da3979ec1d0648ed9e0a370f181bb59ab177ca4b97707ad",
+  "appApkSha256": "a8a33e8275f7c8071089bda2d6d3fa3dfcbdb04a8947353ebe199132fb5370fa",
+  "offline": "Owner explicitly reported Todo revisado OK y modo avión activo on2026-12-01. No radio/network state read or changed by agent."
+}

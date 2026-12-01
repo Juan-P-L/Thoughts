@@ -1,0 +1,30 @@
+# Final physical offline MVP: independent validation
+
+- Verdict: **ACCEPT**, reviewed2026-12-01 under the retained same-language English/Spanish MVP contract. The parent may persist acceptance; this record does not change feature status.
+- Target: base21bc2226604a2214458f4b48d08fb006e1e923cb plus the final uncommitted acceptance harness, issue55. Physical7ab30a4b/24129PN74G, Android16/API36, app0.1.0/code1.
+- Independently reproduced455app/src files and exact source-manifest.tsv; canonical SHA256 `45d95bbce222a48255255766202c2f66db9a96528db19f19fc52dd8a46768054`. Current debug APK SHA256 matches identity.json: `a8a33e8275f7c8071089bda2d6d3fa3dfcbdb04a8947353ebe199132fb5370fa`.
+
+## Evidence independently inspected
+
+- Raw strict instrumentation results: integrated loop `OK (1 test)`21.662s; complete production same-language set `OK (1 test)`124.176s; operational UI/native test `OK (1 test)`20.471s; restart seed1.028s and verify7.818s, each `OK (1 test)`; final owned cleanup `OK (1 test)`0.09s. No killed, skipped or unexecuted preparation is counted as a pass.
+- Compared committed-candidate integrated-results, production-results/native-boundary, operational-results/native-boundary and cleanup transcript byte-for-byte against the hostTemp captures; all six match. Reviewed the code that produces those records and its assertions, not just summary counts.
+- Actual editor autosave, owned tag, automatic chunks/vectors and Notes search execute in MainActivity. Real summary is reviewed/edited and saved through GeneratedNoteRepository; origin/result/source relations and saved-note search visibility are asserted. Production backup export remains in memory, filters to owned rows and imports through the production repository; primary fields, tags and provenance round-trip, followed by automatic index completion. This repository seam is not represented as automated SAF-picker proof.
+- Individually reviewed14contextual Ask,2empty cases and8S1-S4 summaries. Expected English/Spanish facts, absent-attendee/artist refusal, irrelevant nonempty context, alternate Tuesday/nine-anchor facts, names/decisions/counts and separate source sections survive, including both long paths. Repeated supported archive filler in long English output is acceptable. Inspected real native prompt/context/sampler records; the owned-ID retrieval filter is explicitly a privacy seam, not product language filtering.
+- Operational proof opens the actual Spanish answer's Sources and correct real editor body, cancels and closes native conversations, then succeeds on Retry in both language directions with retained running/draft snapshots. The small test-only synchronization fix waits for the DataStore shell and reads persisted app language, not Android device locale.
+- Recovery log has distinct PID4517 and4741, post-Application startup verification and owned fixture cleanup. It is actual process-restart proof, not an in-process reinitialization claim.
+- Current Gemma4 E2B pin/production identity, immutable SHA/size and unchanged EmbeddingGemma pin are recorded. The incomplete manual seed is not counted as a test pass; its model assertions precede the already-created journaled fixtures, and independent production LLM verification also occurs in the successful quality suite. No new download or model configuration change occurred.
+- Build/package logs pass; final lint report is0errors/6existingwarnings. No release/main source, runtime/dependency, schema or UI change exists relative to the accepted base. Existing accepted accessibility, initial-English/provider, no-network and fault-recovery gates support their unchanged scope; the historical native guard is not newly claimed to run on this physical ABI. No redundant init/full test/screenshot campaign was needed.
+
+## Genuine manual acceptance and cleanup
+
+The owner answered **Todo revisado OK y modo avión activo** to the final prepared checklist: Notes/editor/search/tags, Settings English/Español/guidance, same-language summaries/save, grounded Ask/refusal/source opening, Stop/Retry, reindex/cancel, SAF export/import and usability/accessibility. This is human-reported acceptance and airplane attestation, not agent TalkBack listening or a radio measurement. It supplements, rather than substitutes for, the raw agent-executed checks.
+
+The manual seed lacked final strict OK and is correctly excluded from passing counts. Final cleanup is independently executed with strict OK: journaled IDs3–6 and clearly owned newer AI rows are purged, prior app language es restored and fixture preferences cleared. Cleanup is scoped by source IDs and creation time; models/setup, unrelated notes, tags/files and backup artifacts are retained. User separately authorized deletion of unimportant notes, but the harness still avoids a library/setup wipe.
+
+## Scope, security and follow-up
+
+No Critical/High/Medium blocking finding. New access is debug-only Hilt/test code; no exported component, permission, remote inference, dependency or production data path was added. Captured payloads contain synthetic fixtures only; the full personal backup stays in memory and is neither exported to evidence nor committed. The runner is bounded and requires strict execution success. No device, connectivity or radio operation was repeated by this validator.
+
+No crash/OOM/ANR was observed in the bounded successful physical checks or reported by the owner; this is not a universal stability/performance guarantee. Translation/mixed-language quality, deferred features and exhaustive benchmarks remain outside the approved MVP.
+
+Parent closure should update the stale PROGRESS header that still calls earlier grounding/language gates unresolved and replace the old last-self-verified header with this final evidence. Existing chronological pending entries are explicitly superseded by manual-result.md and the closure. No independent gate remains pending for this final task; publication still follows the owner's permission policy.
