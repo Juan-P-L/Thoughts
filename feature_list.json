@@ -786,13 +786,16 @@
       "generation-model-qualification",
       "app-language-and-ai-guidance"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "A manual acceptance run passes on a compatible physical phone in airplane mode; evidence identifies the device, Android version, tested app revision, and pinned model versions.",
       "The agreed same-language EN and ES sets pass fact/source review for single, related/unrelated and long summaries plus grounded/contextual-refusal Ask. Verify English default, persisted Settings override independent of device locale, new execution/Retry language snapshots and visible Ask/Transform cross-language guidance.",
       "The retained flows demonstrate responsive UI, usable cancellation, no crashes/OOM/ANR, accessibility, and the previously planned recovery; observed timings are informative, without former numeric acceptance gates."
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-01 independent validator ACCEPT:455app/src SHA25645d95bbce222a48255255766202c2f66db9a96528db19f19fc52dd8a46768054; fresh physical integratedflow/24ENESquality/sourceopen/StopRetry/twoprocessrecovery4517-to-4741/strictcleanup verified. Owner manual review Todo revisado OK y modo avion activo recorded honestly; no radio reads/changes. See docs/validations/mvp-offline-acceptance.md and versioned execution/manual evidence. All retained MVP features accepted; no production changes in finalacceptance.",
+      "2026-12-01 owner final checklist reply Todo revisado OK y modo avión activo closes manual/offline attestation; agent did not query radios or claim listening. Latest testAPK owned cleanup strictOK1test, original language restored and journaled fixtures cleared. See docs/artifacts/mvp-offline-acceptance/manual-result.md. Fresh agent functional phases and unchanged455-file source identity documented; self-verified passing, independent validator pending.",
+      "2026-12-01 fresh physical agent checks PASS: integrated21.662s, full production same-language24cases124.176s, actualUI sources/nativeStop/Retry, restartPID4517-to4741; release sources unchanged, final455app/src hash45d95bbce222a48255255766202c2f66db9a96528db19f19fc52dd8a46768054. Evidence docs/artifacts/mvp-offline-acceptance/. Genuine owner manual walkthrough/airplane attestation and scopedfixturecleanup pending; in_progress, not passing. Manualseed incomplete/not counted as pass."],
     "notes": "This is the final functional/quality acceptance session over implemented slices, not a new implementation epic. Do not mark passing without real physical-device evidence. Redmi Note 8 Pro, exhaustive stress/thermal/battery/scale benchmarks, mandatory 20-30-question algorithm comparisons, and the former numeric thresholds are not required. Deferred Transform controls must be absent. See docs/build-brief.md. Owner-authorized dependency split 2026-11-17: explicit grounded-answer and generation-model-qualification prerequisites retain the semantic gates after Save and Offline depend on the engineering pipeline. All retained final criteria and summary-language prerequisite remain mandatory. Owner scope reductions 2026-11-17 defer saving Ask answers and the saved-note provenance UI; summary saving, existing provenance metadata and on-demand Ask sources remain included."
   }
 ]
