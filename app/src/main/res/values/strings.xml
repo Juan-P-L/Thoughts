@@ -153,7 +153,8 @@
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_appearance_body">The theme follows the system. Dynamic color stays off in the MVP.</string>
     <string name="settings_section_about">About and licenses</string>
-    <string name="settings_section_about_body">App version, model licenses, and the local-only privacy statement.</string>
+    <string name="settings_app_version">App version %1$s</string>
+    <string name="settings_local_privacy">Notes are stored on this device and AI runs locally.</string>
 
     <!-- Editor -->
     <string name="note_editor_title">Note</string>

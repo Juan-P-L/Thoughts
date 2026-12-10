@@ -1,6 +1,7 @@
 package com.thoughts.app.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.thoughts.app.BuildConfig
 import com.thoughts.app.R
 import com.thoughts.app.domain.setup.AiReadinessSnapshot
 import com.thoughts.app.ui.ai.AiCapabilityRow
@@ -64,7 +66,6 @@ private val SettingsSections =
     SettingsSection(R.string.settings_section_data, R.string.settings_section_data_body),
     SettingsSection(R.string.settings_section_language, R.string.settings_section_language_body),
     SettingsSection(R.string.settings_section_appearance, R.string.settings_section_appearance_body),
-    SettingsSection(R.string.settings_section_about, R.string.settings_section_about_body),
   )
 
 /**
@@ -258,6 +259,20 @@ fun SettingsScreen(
             },
           )
         }
+        HorizontalDivider()
+      }
+      item {
+        ListItem(
+          headlineContent = { Text(stringResource(R.string.settings_section_about)) },
+          supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text(stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME))
+              Text(stringResource(R.string.settings_local_privacy))
+              Text(stringResource(R.string.ai_setup_license_scope))
+              Text(stringResource(R.string.ai_setup_license_notice))
+            }
+          },
+        )
         HorizontalDivider()
       }
     }

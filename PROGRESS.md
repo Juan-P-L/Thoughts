@@ -7,7 +7,7 @@
 - Post-change verification path: focused feature checks such as `bash scripts/gw.sh :app:testDebugUnitTest` and `bash scripts/gw.sh :app:connectedDebugAndroidTest` with a device; `./init.sh` is the startup baseline (`gradlew --version` + `assembleDebug`) and is not repeated when those checks already compile the changed variant.
 - Agent Gradle entry point: `bash scripts/gw.sh <tasks>` adds `--no-daemon --console=plain`; `init.sh` passes the same flags. Never pipe Gradle through PowerShell.
 - Current accepted features: `generation-model-qualification` (independent ACCEPT, `2026-11-21`; same-language-v1 contract), `offline-and-no-network-guard` (independent ACCEPT, `2026-11-19`), `ai-settings-and-diagnostics` (independent ACCEPT after repair, `2026-11-17`), `ask-ai-answer-pipeline` (engineering-only independent ACCEPT, `2026-11-17`), `ask-ai-chat-ui` (independent validation, `2026-11-16`), `lexical-scorer` (independent validation, `2026-11-16`), `hnsw-semantic-retrieval` (independent validation, `2026-11-15`), `embedding-pipeline` (independent Codex validation, `2026-11-15`), `summary-source-sections` (independent validation, `2026-11-13`), `summarize-only-transform` (independent validation, `2026-11-12`), `summarize-selection` (independent validation, `2026-11-10`), `ai-readiness-states` (independent validation, `2026-11-10`), `model-pack-download` (original slice and real-artifact extension independently validated, `2026-11-09`), `transform-note-selection` (independent validation, `2026-11-09`), `note-chunking-and-index-state` (independent validation, `2026-11-09`), `home-search` (independent prefix revalidation, `2026-11-09`), `export-import-backup` (post-merge import fix independently revalidated, `2026-11-09`), `tag-management-and-filtering` (independent validation, `2026-11-08`), `note-editor-crud` (`2026-11-07`), `objectbox-domain-storage`, `app-navigation-shell`, `bootstrap-android-project`
-- Current checkout: `main` at `1400e09` (PR #56 merged); README and this state refresh are uncommitted.
+- MVP closure baseline: `main` at `1400e09` (PR #56 merged).
 - Current next step: none for the agreed MVP. All 29 executable feature records are accepted; future work requires a new scoped feature decision.
 - Current blocker: none for the retained MVP contract. Same-language EN/ES is accepted; translation/cross-language/mixed-language quality remains best effort as documented.
 - Last independently accepted at:2026-12-01 final physical acceptance on455app/src SHA25645d95bbce222a48255255766202c2f66db9a96528db19f19fc52dd8a46768054; integratedflow,24qualitycases,operational/recovery/cleanup and owner manual review verified independently. See Session072 and docs/validations/mvp-offline-acceptance.md.
@@ -36,6 +36,12 @@
 - LiteRT-LM `0.19.1`, MediaPipe `tasks-text` `1.2.2`, WorkManager `2.12.0`, DataStore `1.3.0`, kotlinx-serialization-json `1.12.0`.
 
 ## Session Log
+
+### Session 073 — About and licenses
+
+- On `2026-12-11`, completed the inline About and licenses section in Settings on `main` from `4600dee`. It shows the build's version, a localized statement about local storage and processing, and the same model license notices as AI setup. All 29 executable MVP feature records remain accepted.
+- Startup verification: standard `./init.sh` could not resolve the Foojay plugin online. Its Gradle `--version` and `assembleDebug` checks passed through `scripts/gw.sh --offline` with cached dependencies (`thoughts-about-baseline-offline.log` in the host temp directory).
+- Final working-tree verification: `scripts/gw.sh --offline :app:lintDebug --continue :app:testDebugScreenshotTestDefaultTestSuite` passed (lint 0 errors and 6 warnings, screenshots 85/85, `thoughts-about-final-checks.log` in the host temp directory). Updated six existing screenshot references affected by the new section and visually checked the English and Spanish previews.
 
 ### Session 072
 

@@ -310,7 +310,7 @@ None. The project uses the existing Stitch concepts as inspiration; `imagegen` w
 - AI Readiness: state, model versions, index state, last indexed time, reindex action.
 - Data: export, import, storage usage.
 - Appearance: theme (system/light/dark), dynamic color (off by default in the MVP).
-- About: app version, model licenses, open-source licenses, local-only privacy statement.
+- About: the installed app version, a brief local privacy statement, and model license notices are shown directly in Settings in English and Spanish.
 
 ### Empty and Error States
 - No notes: friendly prompt to create the first note, with a FAB and a short example.
