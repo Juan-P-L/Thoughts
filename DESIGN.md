@@ -153,6 +153,8 @@ components:
 
 Thoughts should feel like a quiet, dependable place for private thinking. The interface is a calm Material 3 notes app first; AI appears as a precise, secondary capability woven into capture, selection, and search. Emerald is the product's anchor; a cool sky-cyan marks AI actions so users always know when the model is involved. Nothing in the UI should imply a cloud account, a remote model, or automatic synchronization.
 
+The Android launcher icon uses a white folded note with a T on primary emerald. Its monochrome layer uses the same mark for themed launchers.
+
 ## Existing Design Assets
 
 | Asset | Role | Authority | Notes |

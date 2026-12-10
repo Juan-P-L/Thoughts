@@ -37,6 +37,11 @@
 
 ## Session Log
 
+### Session 074 — Thoughts app icon
+
+- On `2026-12-11`, replaced the default launcher art on `main` from `79150fa` with an original white folded note and a T on primary emerald. The existing normal and round adaptive resources share the same vector and monochrome mark. Removed the legacy launcher bitmaps because the app supports Android API 29 and later. There are no third-party assets or feature status changes.
+- `./init.sh` passed on the base revision. Final working-tree `scripts/gw.sh --offline :app:assembleDebug :app:lintDebug` passed, with 0 lint errors and 6 warnings (`thoughts-icon-checks.log` in the host temp directory). AAPT2 confirmed both adaptive icons and their three layers in the APK. Reviewed host previews with circular, rounded-square, and themed treatments and checked the mark against the centered safe zone.
+
 ### Session 073 — About and licenses
 
 - On `2026-12-11`, completed the inline About and licenses section in Settings on `main` from `4600dee`. It shows the build's version, a localized statement about local storage and processing, and the same model license notices as AI setup. All 29 executable MVP feature records remain accepted.
