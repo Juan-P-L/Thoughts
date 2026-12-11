@@ -17,7 +17,11 @@ AI outputs are drafts for the user to review. The supported quality scope is not
 
 ## Demo
 
-[Watch the demo](docs/demo/Thoughts_demo.mp4) to see how to summarize notes and ask questions offline. The video is in Spanish.
+This demo shows how to summarize notes and ask questions offline. The video is in Spanish.
+
+https://github.com/user-attachments/assets/11046134-abba-47e7-af01-dbaf0ed926f6
+
+[Download the original MP4](https://raw.githubusercontent.com/Juan-P-L/Thoughts/main/docs/demo/Thoughts_demo.mp4).
 
 ## Screenshots
 
