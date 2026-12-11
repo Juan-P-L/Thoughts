@@ -15,6 +15,10 @@ Thoughts is an experimental Android notes app built as a learning project during
 
 AI outputs are drafts for the user to review. The supported quality scope is notes and requests in the same language: English with English, or Spanish with Spanish. Cross-language and mixed-language use may work, but has no quality guarantee. The app displays this guidance in Ask and Transform.
 
+## Demo
+
+[Watch the demo](docs/demo/Thoughts_demo.mp4) to see how to summarize notes and ask questions offline. The video is in Spanish.
+
 ## Screenshots
 
 | Write | Ask with sources | Summarize |
